@@ -68,3 +68,6 @@ tr.sub td { padding-top: 0; border-top: 0; }
 .pb-ln { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed currentColor; opacity: .55; z-index: 1; margin-bottom: 16px; }
 .pb-b { flex: 1; position: relative; border-radius: 4px 4px 0 0; min-width: 0; } .pb-b.o { background: #2e9e5b; } .pb-b.u { background: #c94b4b; } .pb-b.p { background: #8a8a8a; }
 .pb-b b { position: absolute; top: -16px; left: 0; right: 0; text-align: center; font-size: 10px; } .pb-b i { position: absolute; bottom: -16px; left: 0; right: 0; text-align: center; font-size: 8px; font-style: normal; opacity: .7; overflow: hidden; }
+
+/* phones: wide tables scroll inside their card instead of widening the page */
+@media (max-width: 520px) { table.ft { display: block; max-width: 100%; overflow-x: auto; } }

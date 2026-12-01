@@ -43,9 +43,10 @@ function whyMissed(p, g, r) {
 let graded = 0;
 for (const p of Object.values(led.picks)) { if (p.status !== "pending") continue; const g = readJSON(path.join(FD, "games", `${p.gid}.json`), null); if (!g?.teams?.[0] || g.teams[0].score == null || !(g.players || []).length) continue;
   const r = grade(p, g); if (!r) continue; p.status = r.status; p.actual = r.actual; if (r.why) p.why = r.why; if (r.status === "miss") p.why = whyMissed(p, g, r); p.gradedAt = new Date(now).toISOString(); graded++; }
-for (const [k, p] of Object.entries(led.picks)) if (Date.parse(p.date) < now - 90 * DAY) delete led.picks[k];
+// every pick is kept (full history on the site since 2026-12-01; it used to drop picks after 90 days and publish 30)
 writeJSON(LED, led);
-const recent = Object.values(led.picks).filter((p) => Date.parse(p.date) > now - 30 * DAY).sort((a, b) => b.date.localeCompare(a.date) || b.p - a.p);
+const recent = Object.values(led.picks).sort((a, b) => b.date.localeCompare(a.date) || b.p - a.p);
 const done = recent.filter((p) => p.status === "hit" || p.status === "miss"), byKind = {}; for (const p of done) { const k = (byKind[p.kind] ||= { n: 0, hit: 0 }); k.n++; if (p.status === "hit") k.hit++; }
-writeJSON(OUT, { format: 1, note: "Every FIBA pick, frozen at the last run before its game started and graded against the final box score; each miss carries a short reason. No sportsbook data.", updated: new Date(now).toISOString(), record: { n: done.length, hit: done.filter((p) => p.status === "hit").length }, byKind, picks: recent });
+const recIn = (days) => { const d = done.filter((p) => Date.parse(p.date) > now - days * DAY); return { n: d.length, hit: d.filter((p) => p.status === "hit").length }; };
+writeJSON(OUT, { format: 1, note: "Every FIBA pick, frozen at the last run before its game started and graded against the final box score; each miss carries a short reason. No sportsbook data.", updated: new Date(now).toISOString(), record: { n: done.length, hit: done.filter((p) => p.status === "hit").length }, record30: recIn(30), record7: recIn(7), since: done.length ? done[done.length - 1].date : null, byKind, picks: recent });
 console.log(`FIBA picks ledger: ${frozen} frozen, ${fromPrev} from the published list, ${graded} graded`);

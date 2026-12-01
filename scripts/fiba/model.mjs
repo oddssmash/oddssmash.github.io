@@ -36,9 +36,14 @@ const teamLine = (b, side) => { const ps = b.players.filter((p) => p.side === si
 const possOf = (t) => t.fga - t.or + t.to + 0.44 * t.fta;
 
 // ---------------------------------------------------------------- walk-forward replay (team ratings)
+// TOTALS (2026-12-01): on newer games our projected total missed by 14.0 points on average, the plain average of both teams'
+// last 5 game totals by 11.4. The total is pulled toward that recent average by a weight chosen on the older 60% of games
+// and judged on the newest 40%; both scores move by the same amount, so the margin and the win chance do not change.
+const recentTot = (t, n = 5) => (t?.rt?.length >= 3 ? t.rt.slice(-n).reduce((a, v) => a + v, 0) / Math.min(n, t.rt.length) : null);
+function blendTotal(pa, pb, A, B, tw) { const ra = recentTot(A), rb = recentTot(B); if (tw >= 1 || ra == null || rb == null) return [pa, pb]; const shift = ((tw * (pa + pb) + (1 - tw) * (ra + rb) / 2) - (pa + pb)) / 2; return [pa + shift, pb + shift]; }
 function replay(P, record = false) {
   const T = new Map(), lg = { nt: { ppp: 105, pace: 74 }, club: { ppp: 108, pace: 74 } };
-  const team = (tid, kind) => { if (!T.has(tid)) T.set(tid, { tid, kind, off: 0, def: 0, pace: 0, n: 0, last: null, w: 0, l: 0, pf: 0, pa: 0 }); return T.get(tid); };
+  const team = (tid, kind) => { if (!T.has(tid)) T.set(tid, { tid, kind, off: 0, def: 0, pace: 0, n: 0, last: null, w: 0, l: 0, pf: 0, pa: 0, rt: [] }); return T.get(tid); };
   const decay = (t, d) => { if (t.last) { const f = Math.exp(-Math.max(0, (Date.parse(d) - Date.parse(t.last)) / DAY) / P.hl); t.off *= f; t.def *= f; t.pace *= f; } };
   let brier = 0, ll = 0, n = 0, right = 0, mae = 0, tmae = 0; const log = [];
   for (const g of games) {
@@ -46,7 +51,7 @@ function replay(P, record = false) {
     decay(A, g.date); decay(B, g.date);
     const h = homeOf(g), H = P.hca[g.kind], hca = h === 0 ? H : h === 1 ? -H : 0;
     const wA = A.n / (A.n + P.k0) || 0, wB = B.n / (B.n + P.k0) || 0; // thin records are pulled toward average (k0 learned)
-    const pace = L.pace + (A.pace * wA + B.pace * wB) / 2, pa = pace * (L.ppp + A.off * wA - B.def * wB) / 100 + hca / 2, pb = pace * (L.ppp + B.off * wB - A.def * wA) / 100 - hca / 2;
+    const pace = L.pace + (A.pace * wA + B.pace * wB) / 2, pa0 = pace * (L.ppp + A.off * wA - B.def * wB) / 100 + hca / 2, pb0 = pace * (L.ppp + B.off * wB - A.def * wA) / 100 - hca / 2, [pa, pb] = blendTotal(pa0, pb0, A, B, P.tw ?? 1);
     const margin = pa - pb, sd = P.sd * (1 + 1.2 / Math.sqrt(1 + Math.min(A.n, B.n))), pA = Phi(margin / sd);
     const ta = teamLine(g.box, 0), tb = teamLine(g.box, 1), sa = g.box.teams[0].score, sb = g.box.teams[1].score, won = sa > sb ? 1 : 0;
     const warm = A.n >= 3 && B.n >= 3;
@@ -59,14 +64,18 @@ function replay(P, record = false) {
     A.off += ka * (oa - ea) / 2; B.def -= kb * (oa - ea) / 2; B.off += kb * (ob - eb) / 2; A.def -= ka * (ob - eb) / 2;
     A.pace += ka * (poss - pace) / 2; B.pace += kb * (poss - pace) / 2;
     L.ppp += 0.01 * ((oa + ob) / 2 - L.ppp); L.pace += 0.01 * (poss - L.pace);
-    A.n++; B.n++; A.last = B.last = g.date; A.pf += sa; A.pa += sb; B.pf += sb; B.pa += sa; if (won) { A.w++; B.l++; } else { B.w++; A.l++; }
+    A.rt.push(sa + sb); B.rt.push(sa + sb); A.n++; B.n++; A.last = B.last = g.date; A.pf += sa; A.pa += sb; B.pf += sb; B.pa += sa; if (won) { A.w++; B.l++; } else { B.w++; A.l++; }
   }
   return { T, lg, brier: brier / n, ll: ll / n, acc: right / n, mae: mae / n, tmae: tmae / n, n, log };
 }
 // learn the settings: walk-forward grid, best Brier
 const grid = []; for (const k of [0.1, 0.16, 0.24, 0.32, 0.42]) for (const hn of [0, 0.75, 1.5, 2.5]) for (const hc of [2, 3, 4, 5, 6]) for (const hl of [365, 730]) for (const sd of [9, 10.5, 12]) for (const k0 of (process.env.K0 ? [+process.env.K0] : [4, 6, 10])) /* owner rule: thin records are always pulled toward average (at least 4 games' worth); back-test: 90%+ calls went from 87.5% to 90.5% right for +0.002 Brier */ grid.push({ k, hca: { nt: hn, club: hc }, hl, sd, k0 });
 let best = null; for (const P of grid) { const r = replay(P); if (!best || r.brier < best.r.brier) best = { P, r }; }
-const P = best.P, R = replay(P, true);
+const TW = (() => { const tm = (tw) => { const r = replay({ ...best.P, tw }, true), xs = r.log.filter((x) => x.warm), cut = Math.floor(xs.length * 0.6), m = (a) => a.reduce((s0, x) => s0 + Math.abs(x.pa + x.pb - x.g.box.teams[0].score - x.g.box.teams[1].score), 0) / Math.max(1, a.length); return { old: m(xs.slice(0, cut)), recent: m(xs.slice(cut)) }; };
+  const rows = [1, 0.8, 0.6, 0.4, 0.2, 0].map((tw) => ({ tw, ...tm(tw) })), pick = rows.reduce((a, b) => (b.old < a.old ? b : a)), base = rows[0];
+  const adopted = pick.recent < base.recent; console.log(`totals blend: weight on our projection ${pick.tw} (older games ${r1(base.old)} -> ${r1(pick.old)}, newest 40% ${r1(base.recent)} -> ${r1(pick.recent)}, ${adopted ? "adopted" : "not adopted"}); all: ${rows.map((r) => `${r.tw}: ${r1(r.old)}/${r1(r.recent)}`).join(", ")}`);
+  return { tw: adopted ? pick.tw : 1, adopted, rows: rows.map((r) => ({ tw: r.tw, old: r1(r.old), recent: r1(r.recent) })) }; })();
+const P = { ...best.P, tw: TW.tw }, R = replay(P, true);
 console.log("learned", JSON.stringify(P), "Brier", r3(R.brier), "winner", (R.acc * 100).toFixed(1) + "%", "margin MAE", r1(R.mae), "total MAE", r1(R.tmae), "graded", R.n);
 
 // ---------------------------------------------------------------- players (walk-forward per-minute rates)
@@ -197,7 +206,7 @@ for (const g of upcoming) {
   const h = homeOf(g), hca = h === 0 ? P.hca[g.kind] : h === 1 ? -P.hca[g.kind] : 0;
   const wA = (A?.n || 0) / ((A?.n || 0) + P.k0) || 0, wB = (B?.n || 0) / ((B?.n || 0) + P.k0) || 0;
   const offA = (A?.off || 0) * wA, defA = (A?.def || 0) * wA, offB = (B?.off || 0) * wB, defB = (B?.def || 0) * wB, pace = L.pace + ((A?.pace || 0) * wA + (B?.pace || 0) * wB) / 2;
-  const pa = pace * (L.ppp + offA - defB) / 100 + hca / 2, pb = pace * (L.ppp + offB - defA) / 100 - hca / 2, nmin = Math.min(A?.n || 0, B?.n || 0);
+  const [pa, pb] = blendTotal(pace * (L.ppp + offA - defB) / 100 + hca / 2, pace * (L.ppp + offB - defA) / 100 - hca / 2, A, B, P.tw ?? 1), nmin = Math.min(A?.n || 0, B?.n || 0);
   const sd = P.sd * (1 + 1.2 / Math.sqrt(1 + nmin)), pA = Phi((pa - pb) / sd);
   // roster priority: FIBA-posted 12 for this game, then an owner-supplied lineup, then FIBA's roster tracker, then the last game
   const RO = ROSTERS.get(g.id), mA = RO?.a?.length ? null : manualLineup(g.a.code, g.date) || trackerLineup(g, g.a), mB = RO?.b?.length ? null : manualLineup(g.b.code, g.date) || trackerLineup(g, g.b);
@@ -238,7 +247,9 @@ for (const g of upcoming) {
   const fav = pA >= 0.5 ? g.a.name : g.b.name, pf = Math.max(pA, 1 - pA);
   if (nmin >= 3) {
     picks.push({ gid: g.id, date: g.date, comp: g.comp, kind: "winner", pick: `${fav} to win`, p: r3(Math.min(0.92, pf)), game: `${g.a.code || g.a.name} vs ${g.b.code || g.b.name}`, fair: r1(1 / Math.min(0.92, pf) * 100) / 100 });
-    picks.push({ gid: g.id, date: g.date, comp: g.comp, kind: "total", pick: `${rec.proj.over >= 0.5 ? "Over" : "Under"} ${total}`, p: r3(Math.max(rec.proj.over, 1 - rec.proj.over)), game: `${g.a.code || g.a.name} vs ${g.b.code || g.b.name}`, fair: r1(1 / Math.max(rec.proj.over, 1 - rec.proj.over) * 100) / 100 });
+    { const ra = recentTot(A), rb = recentTot(B), tl = ra != null && rb != null ? halfLine((ra + rb) / 2) : null, po = tl == null ? null : share(tt, (t) => t > tl), pt = po == null ? 0 : Math.max(po, 1 - po);
+      // total pick: against both teams' recent average total (a line at our own projection is a coin flip); 58%+ only
+      if (pt >= 0.58) picks.push({ gid: g.id, date: g.date, comp: g.comp, kind: "total", pick: `${po >= 0.5 ? "Over" : "Under"} ${tl}`, p: r3(pt), line: tl, lineWhy: "both teams' average total over their last 5 games", game: `${g.a.code || g.a.name} vs ${g.b.code || g.b.name}`, fair: r1(1 / pt * 100) / 100 }); }
     let perGame = 0;
     for (const p of players.filter((x) => x.gp >= 3 && x.avgPts >= 8 && x.line != null && !x.flagged && !x.noPick).sort((a, b) => Math.abs(b.pOver - 0.5) - Math.abs(a.pOver - 0.5))) { if (perGame >= 2) break; perGame++; const po = p.pOver, side = po >= 0.5 ? "over" : "under", pp = Math.min(p.gp < 10 ? 0.85 : 0.9, Math.max(po, 1 - po)); /* cap: a handful of games cannot support 95% */
       const hl = (PL.get(p.pid)?.log || []).slice(-10).filter((l) => l[5] !== p.line), hov = hl.filter((l) => l[5] > p.line).length; /* his last 10 games at this line (counts only, shown with the pick) */

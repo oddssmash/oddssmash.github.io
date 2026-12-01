@@ -765,9 +765,12 @@ for (const m of UP.matches) {
   if (A && B) { const L = (LN.matches[id] ||= { id, date: m.date, tournament: m.tournament, a: m.a.name, b: m.b.name, bo: m.bo, picks: {}, games: {} }); const st0 = up.series || { score: [0, 0], games: [] };
     if (!up.started && !st0.games.some((g) => g.status !== "next")) { const fav = up.pSeries >= 0.5 ? "a" : "b", fn = fav === "a" ? m.a.name : m.b.name, pf = (x) => (fav === "a" ? x : 1 - x), sc = up.scores, games = (k) => k.split("-").reduce((x, y) => +x + +y, 0);
       L.picks.ml = { pick: `${fn} to win the series`, side: fav, p: r3(Math.min(0.9, pf(up.pSeries))) };
-      if (m.bo === 3) L.picks.hcap = { pick: `${fn} -1.5 maps`, side: fav, line: -1.5, p: r3(fav === "a" ? sc["2-0"] : sc["0-2"]) };
-      if (m.bo === 5) L.picks.hcap = { pick: `${fn} -1.5 maps`, side: fav, line: -1.5, p: r3(fav === "a" ? sc["3-0"] + sc["3-1"] : sc["0-3"] + sc["1-3"]) };
-      if (m.bo === 2) L.picks.hcap = { pick: `${fn} +0.5 maps (no loss)`, side: fav, line: 0.5, p: r3(fav === "a" ? sc["2-0"] + sc["1-1"] : sc["0-2"] + sc["1-1"]) };
+      // map handicap: the side we rate more likely (2026-12-01 fix: it used to always take the favourite at -1.5 maps, even when
+      // our chance of that was under 50%; those picks won 8 of 28)
+      const dn = fav === "a" ? m.b.name : m.a.name, dog = fav === "a" ? "b" : "a", hc = (pFav, favTxt, favLine, dogTxt, dogLine) => (pFav >= 0.5 ? { pick: `${fn} ${favTxt}`, side: fav, line: favLine, p: r3(pFav) } : { pick: `${dn} ${dogTxt}`, side: dog, line: dogLine, p: r3(1 - pFav) });
+      if (m.bo === 3) L.picks.hcap = hc(fav === "a" ? sc["2-0"] : sc["0-2"], "-1.5 maps", -1.5, "+1.5 maps", 1.5);
+      if (m.bo === 5) L.picks.hcap = hc(fav === "a" ? sc["3-0"] + sc["3-1"] : sc["0-3"] + sc["1-3"], "-1.5 maps", -1.5, "+1.5 maps", 1.5);
+      if (m.bo === 2) L.picks.hcap = hc(fav === "a" ? sc["2-0"] + sc["1-1"] : sc["0-2"] + sc["1-1"], "+0.5 maps (no loss)", 0.5, "-0.5 maps (wins 2-0)", -0.5);
       const tl = m.bo === 3 ? 2.5 : m.bo === 5 ? 4.5 : null; if (tl) { const over = Object.entries(sc).reduce((x, [k, v]) => x + (games(k) > tl ? v : 0), 0); L.picks.total = { pick: `${over >= 0.5 ? "Over" : "Under"} ${tl} maps`, over: over >= 0.5, line: tl, p: r3(Math.max(over, 1 - over)) }; }
       const BK = bookFor(m); if (BK) { const src = { book: BK.book, at: BK.fetchedAt }, aIs1 = !BK.swapped, Lget = (k, map) => BK.lines.find((l) => l.kind === k && (map ? l.map === map : !l.map));
         const W = Lget("winner"); if (W) { const o1 = W.outcomes.find((o) => sideOf(o, BK) === "p1") || W.outcomes[0], o2 = W.outcomes.find((o) => sideOf(o, BK) === "p2") || W.outcomes[1], pA = aIs1 ? o1.p : o2.p; L.picks.ml = { ...L.picks.ml, src: { ...src, priceA: aIs1 ? o1.price : o2.price, priceB: aIs1 ? o2.price : o1.price, bookP: r3(fav === "a" ? pA : 1 - pA) } }; }
