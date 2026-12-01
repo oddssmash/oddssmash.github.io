@@ -67,9 +67,26 @@ const LAMBDA = 0.99997, WARMUP = 500, GATE_MIN_N = 1000;
 // Gate thresholds on the out-of-sample t-value. GATE_T0 = 2 instead of 1 because FACTORS holds 19
 // factor-stat pairs tested together; GATE_HYST = how far below GATE_T0 an open gate may fall before it closes.
 const GATE_T0 = 2, GATE_T1 = 3.5, GATE_HYST = 0.5;
+// Matchup layer (owner decision 2026-11-11): zone edge, hot spot vs soft spot, rim-protector and
+// perimeter-defender edges always move the numbers, whatever the gate says. They are applied at their
+// learned (ungated) coefficient with a floor of half the on-paper effect for points (x is in points on
+// paper for zone / rim / perim, so 0.5 = half; hot is an overlap score whose plausible size is 0.3, so
+// its floor is 0.15). Rebounds and three-point attempts have no on-paper scale, so they use the learned
+// coefficient alone. The per-factor and all-factor caps still apply. The floor is a fixed number and the
+// coefficient comes from earlier games only, so the back-test stays leak-free. CL_FLOOR=off = gated as before.
+export const MATCHUP_LAYER = ["zone", "hot", "rim", "perim"];
+const FLOOR = { "zone|pts": 0.5, "hot|pts": 0.15, "rim|pts": 0.5, "perim|pts": 0.5 };
+const FLOOR_ON = process.env.CL_FLOOR !== "off";
+const LAYER = new Set(MATCHUP_LAYER);
+function effCoef(id, stat, s) {
+  if (!FLOOR_ON || !LAYER.has(id)) return s.gate * s.w;
+  const fl = FLOOR[`${id}|${stat}`];
+  return fl != null ? Math.max(s.w, fl) : s.w;
+}
 export const FACTOR_RULES = { partCap: PART_CAP, totalCap: TOTAL_CAP, winsor: WINSOR, noise: NOISE, priorDefault: 0.5, prior: PRIOR, warmupGames: WARMUP, gateMinGames: GATE_MIN_N,
   gate: `0 until the out-of-sample benefit reaches t = ${GATE_T0} (${FACTORS.reduce((n, f) => n + f.stats.length, 0)} effects are tested at once); fully open at t >= ${GATE_T1}; once open it closes again only below t = ${GATE_T0 - GATE_HYST}`,
-  gateT0: GATE_T0, gateT1: GATE_T1, gateClose: GATE_T0 - GATE_HYST };
+  gateT0: GATE_T0, gateT1: GATE_T1, gateClose: GATE_T0 - GATE_HYST,
+  matchupLayer: { factors: MATCHUP_LAYER, floor: FLOOR, on: FLOOR_ON, note: "Owner decision: these four always move the numbers, at their learned coefficient (ungated) with a floor of half the on-paper effect for points; rebounds and three-point attempts use the learned coefficient alone; caps unchanged." } };
 
 export function createFactorEngine({ disabled = new Set(), allOff = false } = {}) {
   const st = {};
@@ -86,7 +103,7 @@ export function createFactorEngine({ disabled = new Set(), allOff = false } = {}
       if (!x || !Number.isFinite(x)) continue;
       for (const stat of f.stats) {
         const s = st[`${f.id}|${stat}`];
-        const v = allOff || disabled.has(f.id) ? 0 : clamp(s.gate * s.w * x, -PART_CAP[stat], PART_CAP[stat]);
+        const v = allOff || disabled.has(f.id) ? 0 : clamp(effCoef(f.id, stat, s) * x, -PART_CAP[stat], PART_CAP[stat]);
         out.parts.push({ f: f.id, stat, x, v }); out[stat] += v;
       }
     }
@@ -130,7 +147,8 @@ export function createFactorEngine({ disabled = new Set(), allOff = false } = {}
   }
 
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  function verdict(s) {
+  function verdict(s, id) {
+    if (FLOOR_ON && LAYER.has(id)) return s.gate >= 0.99 ? "matchup layer: always applied (back-test: helps)" : "matchup layer: always applied at its learned size with a floor (back-test gate alone would hold it lower)";
     if (s.n < GATE_MIN_N + WARMUP) return "not enough games yet";
     if (s.gate >= 0.99) return "helps";
     if (s.open && s.gate > 0) return "small"; // t between the closing limit and the fully-open limit
@@ -141,16 +159,17 @@ export function createFactorEngine({ disabled = new Set(), allOff = false } = {}
     const rows = [];
     for (const f of FACTORS) for (const stat of f.stats) {
       const s = st[`${f.id}|${stat}`], n = Math.max(1, s.n);
-      rows.push({ id: f.id, label: f.label, stat, unit: f.unit, what: f.what, games: s.n, coef: r3(s.w), gate: Math.round(s.gate * 100) / 100, applied: r3(s.gate * s.w),
+      rows.push({ id: f.id, label: f.label, stat, unit: f.unit, what: f.what, games: s.n, coef: r3(s.w), gate: Math.round(s.gate * 100) / 100, applied: r3(effCoef(f.id, stat, s)),
+        layer: FLOOR_ON && LAYER.has(f.id), floor: FLOOR_ON && LAYER.has(f.id) ? FLOOR[`${f.id}|${stat}`] ?? null : null,
         avgAbsX: r3(s.ax / n), avgAbsEffect: r3(s.sv / n), errWithout: r3(s.eWo / n), errWith: r3(s.eW / n), reduction: Math.round((s.eWo - s.eW) / n * 10000) / 10000,
-        t: Math.round(s.t * 10) / 10, verdict: allOff || disabled.has(f.id) ? "switched off for this run" : verdict(s) });
+        t: Math.round(s.t * 10) / 10, verdict: allOff || disabled.has(f.id) ? "switched off for this run" : verdict(s, f.id) });
     }
     const total = {};
     for (const [stat, t] of Object.entries(tot)) if (t.n) total[stat] = { games: t.n, errWithout: r3(t.eWo / t.n), errWith: r3(t.eW / t.n), reduction: Math.round((t.eWo - t.eW) / t.n * 10000) / 10000,
       phases: Object.fromEntries(Object.entries(t.phases).map(([k, p]) => [k, { games: p.n, errWithout: r3(p.eWo / p.n), errWith: r3(p.eW / p.n) }])) };
     return { rows, total };
   }
-  const coef = (f, stat) => { const s = st[`${f}|${stat}`]; return s ? s.gate * s.w : 0; };
+  const coef = (f, stat) => { const s = st[`${f}|${stat}`]; return s ? effCoef(f, stat, s) : 0; };
   const rawCoef = (f, stat) => st[`${f}|${stat}`]?.w || 0;
   return { apply, learn, report, coef, rawCoef, state: st };
 }
