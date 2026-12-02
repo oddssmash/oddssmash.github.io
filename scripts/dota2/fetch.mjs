@@ -30,7 +30,9 @@ const sql = async (q) => { const j = await od("explorer?" + new URLSearchParams(
 const MF = path.join(D, "matches.json"), store = readJSON(MF, { matches: [] });
 const byId = new Map(store.matches.map((m) => [m.id, m]));
 const newest = store.matches.reduce((a, m) => Math.max(a, m.t), 0);
-const from = newest && store.obv === 2 ? newest - 3 * DAY : now - 400 * DAY; // obv: objectives added (Nov 2026); older files are read again once // re-read the last 3 days so late-parsed drafts fill in
+// history length (days of pro games kept): DOTA_HISTORY_DAYS, default 400; older games missing from the file are backfilled once
+// 800 days since 2026-12-02 (same series judged: Brier 0.2005 -> 0.1971 with twice the games)
+const HIST = +(process.env.DOTA_HISTORY_DAYS || 800), oldest = store.matches.reduce((a, m) => Math.min(a, m.t), Infinity);
 const Q = (a, b) => `SELECT m.match_id, m.start_time, m.duration, m.radiant_win, m.radiant_team_id rt, m.dire_team_id dt, m.leagueid, m.series_id, m.series_type,
   (SELECT string_agg(CASE WHEN is_pick THEN 'p' ELSE 'b' END || team || ':' || hero_id, ',' ORDER BY ord) FROM picks_bans pb WHERE pb.match_id = m.match_id) d,
   (SELECT string_agg(pm.account_id || ':' || pm.hero_id || ':' || pm.player_slot || ':' || pm.kills || ':' || pm.deaths || ':' || pm.assists || ':' || pm.gold_per_min || ':' || pm.last_hits, ',') FROM player_matches pm WHERE pm.match_id = m.match_id) pl,
@@ -39,22 +41,27 @@ const Q = (a, b) => `SELECT m.match_id, m.start_time, m.duration, m.radiant_win,
   WHERE m.start_time >= ${a} AND m.start_time < ${b} AND l.tier IN ('premium', 'professional') AND m.radiant_team_id IS NOT NULL AND m.dire_team_id IS NOT NULL AND m.radiant_team_id <> m.dire_team_id
   ORDER BY m.match_id`;
 let added = 0, windows = 0;
-for (let a = from; a < now; a += 20 * DAY) {
-  const rows = await sql(Q(a, Math.min(now + DAY, a + 20 * DAY))); windows++; if (!rows) continue;
+// windows to read: older games still missing (at most 10 windows a run, newest first, so a long backfill spreads over runs and
+// never hits the step time limit), then the newest games
+const wins = [];
+if (newest && store.obv === 2 && oldest > now - (HIST - 5) * DAY) for (let b = oldest + DAY; b > now - HIST * DAY && wins.length < 10; b -= 20 * DAY) wins.push([Math.max(now - HIST * DAY, b - 20 * DAY), b]);
+for (let a = newest && store.obv === 2 ? newest - 3 * DAY : now - HIST * DAY; a < now; a += 20 * DAY) wins.push([a, Math.min(now + DAY, a + 20 * DAY)]);
+for (const [a, b] of wins) {
+  const rows = await sql(Q(a, b)); windows++; if (!rows) continue;
   for (const r of rows) {
     if (r.radiant_win == null) continue;
     const m = { id: +r.match_id, t: +r.start_time, dur: +r.duration, rw: r.radiant_win ? 1 : 0, r: +r.rt, d: +r.dt, lg: +r.leagueid, sid: +r.series_id || 0, st: +r.series_type || 0, dr: r.d || "", pl: r.pl || "", ob: r.ob || "", ga: [r.ga15, r.ga30, r.ga45].map((x) => (x == null ? null : +x)) };
     if (!byId.has(m.id)) added++; byId.set(m.id, m);
   }
 }
-const cutoff = now - 420 * DAY;
+const cutoff = now - (HIST + 20) * DAY;
 store.matches = [...byId.values()].filter((m) => m.t >= cutoff).sort((a, b) => a.t - b.t || a.id - b.id);
 store.obv = 2; store.fetched = new Date().toISOString(); store.source = "OpenDota (opendota.com) public explorer: professional and premium-tier leagues";
 writeJSON(MF, store);
 console.log(`Dota 2 matches: ${added} new over ${windows} windows, ${store.matches.length} on file (${store.matches.filter((m) => m.dr).length} with drafts)`);
 
 // ---------------------------------------------------------------- 2) teams, leagues, players
-const recent = store.matches.filter((m) => m.t > now - 400 * DAY);
+const recent = store.matches.filter((m) => m.t > now - HIST * DAY);
 const teamIds = [...new Set(recent.flatMap((m) => [m.r, m.d]))], leagueIds = [...new Set(recent.map((m) => m.lg))];
 const TF = path.join(D, "teams.json"), teams = readJSON(TF, {});
 for (let i = 0; i < teamIds.length; i += 300) {

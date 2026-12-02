@@ -24,7 +24,8 @@ const r3 = (x) => Math.round(x * 1000) / 1000, r1 = (x) => Math.round(x * 10) / 
 const shr = (w, n, k = 10) => (w + k / 2) / (n + k);
 
 // ---------------------------------------------------------------- load
-const G = readJSON(path.join(D, "matches.json"), { matches: [] }).matches;
+// DOTA_MODEL_DAYS: use only the last N days of games (test runs comparing history lengths); default all on file
+const G = readJSON(path.join(D, "matches.json"), { matches: [] }).matches.filter((m) => !process.env.DOTA_MODEL_DAYS || m.t > Date.now() / 1000 - +process.env.DOTA_MODEL_DAYS * 86400);
 const TEAMS = readJSON(path.join(D, "teams.json"), {}), LEAGUES = readJSON(path.join(D, "leagues.json"), {});
 const HEROES = readJSON(path.join(D, "heroes.json"), { heroes: {} }).heroes, HSTAT = readJSON(path.join(D, "herostats.json"), { heroes: {} }).heroes;
 const PLAYERS = readJSON(path.join(D, "players.json"), { players: {} }).players, PATCHES = readJSON(path.join(D, "patches.json"), { patches: [] }).patches;
@@ -286,6 +287,22 @@ else {
   P.dw = bd.dw; writeJSON(FROZEN_FILE, { date: new Date().toISOString(), P, previous: FZ || null });
 }
 const R = replay(P, true);
+// MONEYLINE TEST (DOTA_ML_TEST=1, prints and exits): series winners on the newest 30% (by date), plus head-to-head and recent
+// form adjustments chosen on the older 70%, and the hit rate by confidence. A test run only; changes nothing.
+if (process.env.DOTA_ML_TEST) {
+  const rows = R.log.filter((x) => x.warm && x.s.complete && !x.s.draw).map((x) => ({ x, a: x.s.a, b: x.s.b, t: x.s.t, p: Math.min(0.99, Math.max(0.01, headline(x.sp))), y: x.s.score[0] > x.s.score[1] ? 1 : 0 }));
+  const H = new Map(), F = new Map(); for (const r of rows) { const k = r.a < r.b ? r.a + "|" + r.b : r.b + "|" + r.a, sg = r.a < r.b ? 1 : -1, h = H.get(k) || []; r.h2h = h.length ? (sg * h.reduce((u, v) => u + v, 0)) / h.length : 0; r.hn = h.length; h.push(sg * (r.y - r.p)); H.set(k, h);
+    const fa = F.get(r.a) || [], fb = F.get(r.b) || []; r.form = (fa.slice(-5).reduce((u, v) => u + v, 0) / Math.max(1, Math.min(5, fa.length))) - (fb.slice(-5).reduce((u, v) => u + v, 0) / Math.max(1, Math.min(5, fb.length))); fa.push(r.y - r.p); fb.push(r.p - r.y); F.set(r.a, fa); F.set(r.b, fb); }
+  const from = process.env.DOTA_ML_FROM ? Date.parse(process.env.DOTA_ML_FROM) / 1000 : null, cut = from ? rows.findIndex((r) => r.t >= from) : Math.floor(rows.length * 0.7), tr = rows.slice(0, cut), te = rows.slice(cut), lgt = (p) => Math.log(p / (1 - p));
+  const adj = (r, bh, bf, kh) => lg(lgt(r.p) + bh * r.h2h * (r.hn / (r.hn + kh)) + bf * r.form), br = (xs, bh, bf, kh) => xs.reduce((u, r) => u + (adj(r, bh, bf, kh) - r.y) ** 2, 0) / xs.length, hit = (xs, bh, bf, kh) => xs.filter((r) => (adj(r, bh, bf, kh) >= 0.5) === (r.y === 1)).length / xs.length;
+  let best = { bh: 0, bf: 0, kh: 2, b: br(tr, 0, 0, 2) }; for (const bh of [0, 0.5, 1, 2, 3]) for (const bf of [0, 0.5, 1, 2]) for (const kh of [1, 2, 4]) { const b = br(tr, bh, bf, kh); if (b < best.b) best = { bh, bf, kh, b }; }
+  console.log(`ML TEST: ${rows.length} series (${tr.length} older, ${te.length} newest); history from ${new Date(G[0].t * 1000).toISOString().slice(0, 10)} (${G.length} games)`);
+  console.log(`  current: newest winners ${(hit(te, 0, 0, 2) * 100).toFixed(1)}%, Brier ${br(te, 0, 0, 2).toFixed(4)}`);
+  console.log(`  + head-to-head x${best.bh} (shrink ${best.kh}) + recent form x${best.bf}: newest winners ${(hit(te, best.bh, best.bf, best.kh) * 100).toFixed(1)}%, Brier ${br(te, best.bh, best.bf, best.kh).toFixed(4)}`);
+  for (const [lo, hi] of [[0.5, 0.6], [0.6, 0.7], [0.7, 0.8], [0.8, 1.01]]) { const xs = te.filter((r) => Math.max(r.p, 1 - r.p) >= lo && Math.max(r.p, 1 - r.p) < hi); console.log(`  newest, we said ${lo * 100}-${Math.min(100, hi * 100)}%: ${xs.length} series, favourite won ${(xs.filter((r) => (r.p >= 0.5) === (r.y === 1)).length / Math.max(1, xs.length) * 100).toFixed(1)}%`); }
+  const ups = te.filter((r) => (r.p >= 0.5) !== (r.y === 1)); console.log(`  newest upsets: ${ups.length}; with a head-to-head edge for the underdog ${ups.filter((r) => (r.p >= 0.5 ? -1 : 1) * r.h2h > 0.1 && r.hn >= 2).length}; underdog in better recent form ${ups.filter((r) => (r.p >= 0.5 ? -1 : 1) * r.form > 0.1).length}`);
+  process.exit(0);
+}
 // FACTOR MODEL: logistic regression on the draft factor differences (Radiant minus Dire) plus the hero/combo/counter edge,
 // with the rating and side as a fixed offset. Ridge-penalised, fitted on the first 70% of drafted games by date and judged on
 // the last 30%. Adopted for draft calls only if it beats the plain draft layer on games it never saw.

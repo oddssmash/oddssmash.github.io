@@ -39,6 +39,14 @@ const ok = (s) => s === "hit" || s === "miss", out = {};
   const LAB = { ml: "Series winner", hcap: "Map handicap", total: "Total maps", game: "Game winner", totalKills: "Total kills", teamKills: "Team kills", killHcap: "Kill handicap", duration: "Duration" };
   out.dota2 = { name: "Dota 2", picks: summary(rows, LAB), book: book.length ? { label: "Lines read from a sportsbook (OddsPapi)", ...summary(book, LAB) } : null, note: "Series and game lines saved before the match or game and graded after. Estimated lines where no book offers one." }; }
 
+// MONEYLINE BY CONFIDENCE (2026-12-02): how often the side we favoured won, by how sure we were, over every past game in each
+// sport's walk-forward history (each game projected only from games before it). Shows where the highest win rate is.
+const BANDS = [[0.5, 0.6], [0.6, 0.7], [0.7, 0.8], [0.8, 1.01]];
+const mlConf = (rows) => (rows.length ? BANDS.map(([lo, hi]) => { const xs = rows.filter((r) => r.p >= lo && r.p < hi); return { band: `${Math.round(lo * 100)}-${hi > 1 ? 100 : Math.round(hi * 100)}%`, n: xs.length, hit: xs.filter((r) => r.won).length }; }) : null);
+{ const nr = read("nba/data/results.json"); if (out.nba && Array.isArray(nr)) out.nba.mlConf = mlConf(nr.filter((g) => /Regular|Playoffs|Play-In/.test(g.phase) && g.pred && g.act).map((g) => ({ p: Math.max(g.pred.pHome, 1 - g.pred.pHome), won: !!g.correct }))); }
+{ const fr = read("fiba/data/results.json"); if (out.fiba && Array.isArray(fr)) out.fiba.mlConf = mlConf(fr.filter((x) => x.graded && x.proj).map((x) => ({ p: Math.max(x.proj.pA, 1 - x.proj.pA), won: !!x.right }))); }
+{ const mh = read("mlbb/data/history.json"); if (out.mlbb && Array.isArray(mh)) out.mlbb.mlConf = mlConf(mh.filter((r) => r[9] === 1 && r[6] !== r[7]).map((r) => ({ p: Math.max(r[8], 1 - r[8]), won: !!r[10] }))); }
+{ const da = read("dota2/data/accuracy.json"); if (out.dota2 && da?.buckets) out.dota2.mlConf = [[0, 1], [1, 2], [2, 3], [3, 5]].map(([i, j]) => { const bs = da.buckets.slice(i, j); return { band: ["50-60%", "60-70%", "70-80%", "80-100%"][[0, 1, 2, 3].indexOf(i)], n: bs.reduce((a, b) => a + b.n, 0), hit: bs.reduce((a, b) => a + b.hit, 0) }; }); }
 const updated = new Date(now).toISOString();
 for (const [k, v] of Object.entries(out)) { const dir = path.join(SITE, k, "data"); if (fs.existsSync(dir)) fs.writeFileSync(path.join(dir, "winrate.json"), JSON.stringify({ updated, ...v })); }
 const tot = (key) => Object.values(out).reduce((a, v) => ({ n: a.n + v.picks[key].n, hit: a.hit + v.picks[key].hit }), { n: 0, hit: 0 });
