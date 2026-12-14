@@ -1,0 +1,5 @@
+{
+  "killsCounted": true,
+  "onePerSeries": false,
+  "note": "Counted-portfolio switches for Dota 2 published picks (read by scripts/dota2/model.mjs). Settled 2026-12-14 by the round-2 decider scripts/dota2/decide-dota.mjs (data/dota2/decide-dota.json finalConfig.pickConfig): kills counted (older nested test: not demonstrably overconfident), no per-series cap (every published pick counts; correlation is handled by series-cluster intervals)."
+}

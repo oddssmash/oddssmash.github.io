@@ -135,10 +135,29 @@ function setTheme(theme, persist = false) {
 
 async function load(p) {
   if (!S.cache.has(p)) {
-    S.cache.set(p, fetch(`data/${p}?v=${encodeURIComponent(S.ver)}`).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); }));
+    let pr = fetch(`data/${p}?v=${encodeURIComponent(S.ver)}`).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
+    if (p === "upcoming.json" || /^upcoming\/\d+\.json$/.test(p)) pr = pr.then(async (d) => { const top = await pubTopPicks(); for (const u of Array.isArray(d) ? d : [d]) pubWin(u, top); return d; });
+    S.cache.set(p, pr);
   }
   return S.cache.get(p);
 }
+// ONE PUBLISHED CHANCE PER MARKET (Gambling Lord QA 2026-12-15, item 2). The chance shown as ours for a market is the calibrated
+// Top-picks chance where a Top pick exists for it (top-picks.json), else the game's published win chance (upcoming pHome, already
+// shrunk x0.85 in the build). Every page reads the game through load(), so the game header, "Our picks, explained", the board,
+// Main lines / Gold and Top picks agree. Any other figure (the simulation's own share, a prop chance with no Top pick) is shown
+// small as "raw simulation". Display only: which picks the rules select is unchanged, and prices never feed a chance.
+function pubTopPicks() { return (S.pubTop ||= load("top-picks.json").then((d) => (S.pubTopList = d?.picks || []), () => (S.pubTopList = []))); }
+function pubWin(u, top) {
+  if (!u?.pred || u.pred.pHomeGame != null) return u;
+  const t = (top || []).find((p) => String(p.game) === String(u.id) && p.market === "ml"); if (!t || t.calP == null) return u;
+  u.pred.pHomeGame = u.pred.pHome; u.pred.pHome = String(t.pick) === String(u.home) ? t.calP : 1 - t.calP; u.pred.pubSrc = "top"; return u;
+}
+// the Top pick for one player prop (same game, player, stat; side and line when given), or null
+const pubProp = (gid, pid, fam, side, line) => (S.pubTopList || []).find((p) => p.player && String(p.game) === String(gid) && String(p.player.id) === String(pid) && p.fam === fam && (side == null || p.side === side) && (line == null || Number(p.line) === Number(line))) || null;
+// BREAK-EVEN (item 1): the hit rate a decimal price needs (1 / price). Shown next to every price; a tag when our chance is under it.
+const beOf = (dec) => (Number(dec) > 1 ? 1 / Number(dec) : null);
+const beTxt = (dec) => (beOf(dec) != null ? `break-even ${pct(beOf(dec))}` : "");
+const beTag = (p, dec) => (p != null && beOf(dec) != null && p < beOf(dec) ? ` <span class="be-tag">below break-even at this price</span>` : "");
 
 const WHY = { pace: "Game pace", shooting: "Shot-making", overtime: "Overtime", turnovers: "Turnovers", lineup: "Who played", other: "Everything else" };
 const WHY_KEYS = Object.keys(WHY);
@@ -167,8 +186,8 @@ const ROUTE_TAB = { games: "games", game: "games", sim: "games", insights: "game
 // OVERALL RECORD CARD (top of the main page): picks saved before the game and graded after, from data/winrate.json
 // (scripts/winrate.mjs). Counts sit next to every percentage so small samples are obvious.
 async function winBanner() {
-  let W; try { W = await load("winrate.json"); } catch { return; }
-  if (!W || app.querySelector(".wr")) return;
+  let W; try { W = await load("winrate.json"); } catch { W = null; }
+  if (app.querySelector(".wr")) return;
   if (!document.getElementById("wr-css")) document.head.insertAdjacentHTML("beforeend", `<style id="wr-css">
 .wr{margin:0 0 16px;padding:14px 16px;border:1px solid var(--line,#8884);border-radius:14px;background:var(--surface,transparent)}
 .wr-top{display:flex;align-items:center;gap:12px}.wr-pct{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1}
@@ -177,18 +196,26 @@ async function winBanner() {
 .wr details{margin-top:8px}.wr summary{cursor:pointer;font-weight:650;font-size:14px;padding:6px 0}
 .wr table{width:100%;border-collapse:collapse;font-size:13px}.wr-tw{overflow-x:auto;max-width:100%}.wr th,.wr td{padding:6px 4px;border-bottom:1px solid var(--line,#8884);text-align:right;vertical-align:top;line-height:1.3}.wr td .sm{margin:0}
 .wr th:first-child,.wr td:first-child{text-align:left;white-space:normal}.wr .sm{font-size:12px;opacity:.75;margin:8px 0 0}</style>`);
+  if (!W) W = { picks: null };
   const pc = (c) => (c.n ? `${Math.round((c.hit / c.n) * 1000) / 10}%` : "–"), ct = (c) => `${c.hit.toLocaleString("en-US")} of ${c.n.toLocaleString("en-US")}`;
   const cell = (c) => (c.n ? `${pc(c)}<br><span class="sm">${c.hit.toLocaleString("en-US")}/${c.n.toLocaleString("en-US")}</span>` : `<span class="sm">none yet</span>`);
   const table = (ms) => `<div class="wr-tw"><table><thead><tr><th>Market</th><th>7 days</th><th>30 days</th><th>All</th></tr></thead><tbody>${ms.map((m) => `<tr><td>${esc(m.label)}</td><td>${cell(m.d7)}</td><td>${cell(m.d30)}</td><td>${cell(m.all)}</td></tr>`).join("")}</tbody></table></div>`;
-  const P = W.picks, small = P.all.n && P.all.n < 30 ? " Small sample so far: read it with care." : "";
-  const html = `<section class="wr" aria-label="Our prediction record">
+  const P = W.picks, small = P && P.all.n && P.all.n < 30 ? " Small sample so far: read it with care." : "";
+  const html = !P ? "" : `<section class="wr" aria-label="Our prediction record">
     <div class="wr-top"><b class="wr-pct">${pc(P.all)}</b><span><b>Our overall record</b><span class="sm" style="margin:0">${P.all.n ? `${ct(P.all)} picks right, all time${P.since ? ` (since ${new Date(P.since).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })})` : ""}` : "No saved pick has been graded yet."}</span></span></div>
     <div class="wr-per"><div><b>${pc(P.d7)}</b><span>last 7 days · ${P.d7.n.toLocaleString("en-US")}</span></div><div><b>${pc(P.d30)}</b><span>last 30 days · ${P.d30.n.toLocaleString("en-US")}</span></div><div><b>${pc(P.all)}</b><span>all time · ${P.all.n.toLocaleString("en-US")}</span></div></div>
     ${P.markets.length ? `<details><summary>By market</summary>${table(P.markets)}</details>` : ""}
     ${W.mlConf && W.mlConf.some((b) => b.n) ? `<details><summary>Moneyline winner by how sure we were</summary><div class="wr-tw"><table><thead><tr><th>We said</th><th>Games</th><th>Favourite won</th></tr></thead><tbody>${W.mlConf.map((b) => `<tr><td>${esc(b.band)}</td><td>${b.n.toLocaleString("en-US")}</td><td>${b.n ? pc(b) : "–"}</td></tr>`).join("")}</tbody></table></div><p class="sm">Every past game, each projected only from games before it. The higher our chance, the more often the favourite won: the strongest moneyline calls are the 70%+ and 80%+ rows.</p></details>` : ""}
     ${W.book && W.book.all.n ? `<details><summary>${esc(W.book.label)}: ${pc(W.book.all)} (${ct(W.book.all)})</summary>${table(W.book.markets)}<p class="sm">Shown separately: the line comes from a sportsbook, our chance at that line is always our own model's.</p></details>` : ""}
     <p class="sm">${esc(W.note)}${small} Statistical analysis only, not betting advice.</p></section>`;
-  app.insertAdjacentHTML("afterbegin", html);
+  // honest headline (2026-12-14): the Top picks back-test and every logged main-line pick, priced 1.55+ with its break-even
+  const HRt = await load("hitrate.json").catch(() => null), bt = HRt?.backTest, mlg = HRt?.mainline, hd = HRt?.headline;
+  const fr = (c) => `${c.hit}/${c.n} (${Math.round((c.hit / c.n) * 1000) / 10}%${c.ci95?.[0] != null ? `, 95% range ${Math.round(c.ci95[0] * 1000) / 10}–${Math.round(c.ci95[1] * 1000) / 10}%` : ""})`;
+  const honest = bt?.n || mlg?.all?.n ? `<section class="wr" aria-label="Pick hit rates"><p style="margin:0"><b>${esc(hd?.label || bt?.label || "Top picks back-test")}:</b> ${hd?.picks ? fr({ hit: hd.hits, n: hd.picks, ci95: hd.ci95 }) : bt?.n ? fr(bt) : "none yet"}${/cluster/.test(hd?.ci95Method || bt?.ci95Method || "") ? " (range resampled by game: picks on one game win or lose together)" : ""}${hd?.picks && bt?.n ? `. Current rules: ${bt.hit}/${bt.n} (${Math.round((bt.hit / bt.n) * 1000) / 10}%), flattered because totals were dropped after seeing these days` : ""}. <a href="#/picks">Top picks ›</a></p>
+    ${mlg?.all?.n ? `<p class="sm">Every logged main-line pick: ${fr(mlg.all)}. Priced 1.55+: ${mlg.priced155?.n ? `${mlg.priced155.hit}/${mlg.priced155.n} (${Math.round((mlg.priced155.hit / mlg.priced155.n) * 1000) / 10}%)${mlg.priced155.breakEven != null ? `, break-even ${Math.round(mlg.priced155.breakEven * 1000) / 10}%` : ""}` : "none yet"}. Top picks priced 1.55+: ${HRt.priced155?.enough ? fr(HRt.priced155) : "too few priced picks yet"}.</p>` : ""}
+    <p class="sm">A back-test, not a track record. Statistical analysis only, not betting advice.</p></section>` : "";
+  if (app.querySelector(".wr")) return;
+  app.insertAdjacentHTML("afterbegin", honest + html);
 }
 async function route() {
   // Each navigation gets a number. A slow page that finishes after the visitor has moved on may
@@ -216,6 +243,7 @@ async function route() {
     if (view === "scout" && arg && seq === S.seq && !app.querySelector(".trust-card")) { try { const pp = await load(`players/${arg}.json`); app.querySelector(".ehead")?.insertAdjacentHTML("afterend", scoutTop(pp)); } catch { /* no profile */ } }
     if (view === "teams" && seq === S.seq && !app.querySelector(".rk")) { const lead = app.querySelector(".lead") || app.querySelector("h1"); lead?.insertAdjacentHTML("afterend", rankingsCard()); teamsTabs(); }
     if ((view || "games") === "games" && seq === S.seq) await winBanner(); // overall record
+    if (seq === S.seq) await winAugment(view, arg); // stats-window cards (team and player pages)
   } catch (e) {
     if (seq === S.seq) app.innerHTML = `<div class="card"><h2>Could not load this page</h2><p class="muted">This item may not be in the latest data refresh, or the connection dropped. (${esc(e.message)})</p><p><a class="go" href="#/games">Back to games</a> <button class="btn" type="button" onclick="location.reload()">Try again</button></p></div>`;
   }
@@ -957,10 +985,13 @@ async function vGames() {
       ${shown.map((k) => { const gs = favGames(groups.get(k)); return `<h2 class="day"><span>${esc(dayLong(gs[0].date))}</span><span class="cnt">${gs.length} ${gs.length === 1 ? "game" : "games"} · ${PHT}</span></h2>${gs.map((g) => (g._past ? pastGameCard(g) : gameCard(g) + labLinks(g))).join("")}`; }).join("")}
       ${!favRows.length ? `<p class="small muted">Tip: tap the star on a team or player page to see their next game here first. Favourites are kept on this device only.</p>` : ""}`;
     app.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { S.gday = b.dataset.day; draw(); app.querySelector(`[data-day="${CSS.escape(S.gday)}"]`)?.focus({ preventScroll: true }); }));
+    chipIntoView(app.querySelector(".dayswitch"));
   };
   draw();
 }
 // A reason sentence shortened for a list card: long bracketed asides are dropped (the game page shows the full sentence).
+// DATE CHIPS OPEN ON TODAY (Gambling Lord QA item 3/8): scroll a chip strip sideways so the selected day is in view (no page scroll).
+function chipIntoView(bar) { if (!bar) return; const b = bar.querySelector('[aria-pressed="true"]'); if (!b || bar.scrollWidth <= bar.clientWidth) return; bar.scrollLeft = Math.max(0, b.offsetLeft - bar.offsetLeft - 8); }
 const briefReason = (t) => String(t ?? "").replace(/\s*\([^()]{40,}\)/g, "").trim();
 // One upcoming game: logos, projected score, win chance, the projected top scorer of each side with his face, and the top reason each side can win.
 // ---- Model lines: spread, moneyline, total and player props derived from our own projection.
@@ -1187,15 +1218,15 @@ async function nbaExplain(g, home, away) {
   const h2h = Array.isArray(g.h2h) && g.h2h.length ? [`Head-to-head this season and last: ${g.h2h.length} meeting(s) in our data.`] : [];
   const risks = [...(g.upset?.flag ? [`Upset watch: ${(g.upset.reasons || []).join("; ")}`] : []), `Close game (within 5) ${pct(g.pred.close)}; blowout (15+) ${pct(g.pred.blowout)}.`, "Late injury news can move this; the projection follows the last posted line-ups."];
   const cards = [];
-  if (c?.winner) { const ph = c.winner.ourProb, favH = ph >= 0.5, raw = Math.max(ph, 1 - ph), p = mlAdj("winner", raw); cards.push({ t: "Moneyline", pick: `${favH ? H.abbr : A.abbr} to win`, p, short: `Projected ${f1(g.pred.hs)}–${f1(g.pred.as)} for ${H.abbr}; the simulation says ${pct(raw)}.`, pts: [`Projected score ${H.abbr} ${f1(g.pred.hs)}, ${A.abbr} ${f1(g.pred.as)} at a pace of ${f1(g.pred.pace)}.`, ...lineups, ...models, ...ctx, ...h2h, rec("winner"), `${c.provider || "Sportsbook"} has ${favH ? H.abbr : A.abbr} at ${pct(favH ? c.winner.bookProb : 1 - c.winner.bookProb)} with its margin removed (for comparison only).`].filter(Boolean), risks }); }
+  if (c?.winner) { const ph0 = c.winner.ourProb, ph = g.pred.pHome, favH = ph >= 0.5, raw = favH ? ph0 : 1 - ph0, p = Math.max(ph, 1 - ph); /* published chance (item 2); the simulation's share is shown as raw */ cards.push({ t: "Moneyline", pick: `${favH ? H.abbr : A.abbr} to win`, p, rawP: raw, short: `Projected ${f1(g.pred.hs)}–${f1(g.pred.as)} for ${H.abbr}.`, pts: [`Projected score ${H.abbr} ${f1(g.pred.hs)}, ${A.abbr} ${f1(g.pred.as)} at a pace of ${f1(g.pred.pace)}.`, ...lineups, ...models, ...ctx, ...h2h, rec("winner"), `${c.provider || "Sportsbook"} has ${favH ? H.abbr : A.abbr} at ${pct(favH ? c.winner.bookProb : 1 - c.winner.bookProb)} with its margin removed (for comparison only).`].filter(Boolean), risks }); }
   if (c?.spread) { const q = c.spread.ourProb, take = q >= 0.5, raw = Math.max(q, 1 - q), p = mlAdj("spread", raw), other = c.spread.team === H.abbr ? A.abbr : H.abbr, ln = c.spread.bookLine, margin = g.pred.hs - g.pred.as;
-    cards.push({ t: "Spread (main line)", pick: take ? `${c.spread.team} ${ln > 0 ? "+" : ""}${ln}` : `${other} ${-ln > 0 ? "+" : ""}${-ln}`, p, short: `We project ${margin >= 0 ? H.abbr : A.abbr} by ${Math.abs(margin).toFixed(1)} against a line of ${c.spread.team} ${ln}.`, pts: [...lineups.slice(0, 4), `Projected margin ${margin >= 0 ? H.abbr : A.abbr} by ${Math.abs(margin).toFixed(1)}; the line is ${c.spread.team} ${ln} (${c.provider || "sportsbook"}, ${dshortSafe(c.fetched)}).`, ...models.slice(0, 3), ...ctx.slice(0, 4), rec("spread")].filter(Boolean), risks: [...risks, "Spreads turn on garbage time and late fouling."] }); }
+    cards.push({ t: "Spread (reference only, no pick)", pick: `Line ${c.spread.team} ${ln > 0 ? "+" : ""}${ln}`, p: null, ref: true, short: `We project ${margin >= 0 ? H.abbr : A.abbr} by ${Math.abs(margin).toFixed(1)} against a line of ${c.spread.team} ${ln}.`, pts: [...lineups.slice(0, 4), `Projected margin ${margin >= 0 ? H.abbr : A.abbr} by ${Math.abs(margin).toFixed(1)}; the line is ${c.spread.team} ${ln} (${c.provider || "sportsbook"}, ${dshortSafe(c.fetched)}).`, ...models.slice(0, 3), ...ctx.slice(0, 4), rec("spread")].filter(Boolean), risks: [...risks, "Spreads turn on garbage time and late fouling."] }); }
   if (c?.total) { const q = c.total.ourProb, ov = q >= 0.5, raw = Math.max(q, 1 - q), p = mlAdj("total", raw), tot = g.pred.hs + g.pred.as;
-    cards.push({ t: "Total (main line)", pick: `${ov ? "Over" : "Under"} ${c.total.bookLine}`, p, short: `We project ${tot.toFixed(1)} points at a pace of ${f1(g.pred.pace)}; line ${c.total.bookLine}.`, pts: [`Projected total ${tot.toFixed(1)}: ${H.abbr} ${f1(g.pred.hs)} + ${A.abbr} ${f1(g.pred.as)}.`, `Matchup pace ${f1(g.pred.pace)} possessions.`, style(home, H.abbr), style(away, A.abbr), ...lineups.filter((x) => /without|ORB/.test(x)), rec("total")].filter(Boolean), risks: ["Shooting variance: a hot or cold night from three swings totals by 10+ points.", "Overtime adds points."] }); }
-  for (const pr of (c?.props || []).map((x) => ({ ...x, q: Math.max(x.ourProbOver, 1 - x.ourProbOver) })).sort((a, b) => b.q - a.q).slice(0, 4)) { const fam = { pts: "pts", reb: "reb", ast: "ast", tpm: "tpm" }[pr.stat] || pr.stat, over = pr.ourProbOver >= 0.5, p = mlAdj(fam, pr.q);
-    cards.push({ t: `${FAM[fam] || pr.stat} prop`, pick: `${pr.n} ${over ? "over" : "under"} ${pr.bookLine}`, p, short: `Our median ${pr.ourMedian ?? "-"} against a line of ${pr.bookLine}.`, pts: [`Simulation median for ${pr.n}: ${pr.ourMedian ?? "-"} ${FAM[fam]?.toLowerCase() || pr.stat}; line ${pr.bookLine} (${c.provider || "sportsbook"}). The simulation says ${pct(pr.q)}.`, rec(fam), ...ctx.slice(0, 2)].filter(Boolean), risks: ["Lineup chemistry (how long a five has played together) is not in our NBA data yet, so it is not counted.", "Minutes: foul trouble, blowouts or a late scratch change the volume.", "Player props carry more noise than game lines."] }); }
+    cards.push({ t: "Total (lean only)", pick: `Lean ${ov ? "over" : "under"} ${c.total.bookLine}`, p: null, lean: true, short: `We project ${tot.toFixed(1)} points at a pace of ${f1(g.pred.pace)}; line ${c.total.bookLine}.`, pts: [`Projected total ${tot.toFixed(1)}: ${H.abbr} ${f1(g.pred.hs)} + ${A.abbr} ${f1(g.pred.as)}.`, `Matchup pace ${f1(g.pred.pace)} possessions.`, style(home, H.abbr), style(away, A.abbr), ...lineups.filter((x) => /without|ORB/.test(x)), rec("total")].filter(Boolean), risks: ["Shooting variance: a hot or cold night from three swings totals by 10+ points.", "Overtime adds points."] }); }
+  for (const pr of (c?.props || []).map((x) => ({ ...x, q: Math.max(x.ourProbOver, 1 - x.ourProbOver) })).sort((a, b) => b.q - a.q).slice(0, 4)) { const fam = { pts: "pts", reb: "reb", ast: "ast", tpm: "tpm" }[pr.stat] || pr.stat, over = pr.ourProbOver >= 0.5, tp = pubProp(g.id, pr.id, fam, over ? "over" : "under", pr.bookLine), p = tp ? tp.calP : mlAdj(fam, pr.q);
+    cards.push({ t: `${FAM[fam] || pr.stat} prop${tp ? " · Top pick" : ""}`, pick: `${pr.n} ${over ? "over" : "under"} ${pr.bookLine}`, p, rawP: pr.q, short: `Our median ${pr.ourMedian ?? "-"} against a line of ${pr.bookLine}.`, pts: [`Simulation median for ${pr.n}: ${pr.ourMedian ?? "-"} ${FAM[fam]?.toLowerCase() || pr.stat}; line ${pr.bookLine} (${c.provider || "sportsbook"}). The simulation says ${pct(pr.q)}.`, rec(fam), ...ctx.slice(0, 2)].filter(Boolean), risks: ["Lineup chemistry (how long a five has played together) is not in our NBA data yet, so it is not counted.", "Minutes: foul trouble, blowouts or a late scratch change the volume.", "Player props carry more noise than game lines."] }); }
   if (!cards.length) return "";
-  return `<section class="card" id="g-why"><h2>Our picks, explained</h2><p class="small muted">Main-line picks for this game. Tap one for the reasons and numbers. Sportsbook lines only choose which line is tested; they never feed our projection.</p>${cards.map((x) => `<details class="xp"><summary><span class="xp-t"><em>${esc(x.t)}</em><b>${esc(x.pick)}</b><span class="small muted">${esc(x.short)}</span></span><span class="xp-p"><b class="num">${pct(x.p)}</b><span class="small muted">fair ${(1 / x.p).toFixed(2)}</span></span><span class="xp-chev" aria-hidden="true">▾</span></summary><div class="xp-b"><h3 class="small">Why</h3><ul class="small">${x.pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul><h3 class="small">What could make it lose</h3><ul class="small">${x.risks.map((p) => `<li>${esc(p)}</li>`).join("")}</ul><p class="small muted">${x.p < 0.55 ? "Under 55%: a coin-flip lean. " : ""}Statistical analysis only, not betting advice.</p></div></details>`).join("")}</section>`;
+  return `<section class="card" id="g-why"><h2>Our picks, explained</h2><p class="small muted">Main-line picks for this game. Tap one for the reasons and numbers. Sportsbook lines only choose which line is tested; they never feed our projection.</p>${cards.map((x) => `<details class="xp"><summary><span class="xp-t"><em>${esc(x.t)}</em><b>${esc(x.pick)}</b><span class="small muted">${esc(x.short)}</span></span><span class="xp-p">${x.p == null ? `<span class="small muted">${x.ref ? "reference" : "lean, no %"}</span>` : `<b class="num">${pct(x.p)}</b><span class="small muted">fair ${(1 / x.p).toFixed(2)}</span>${x.rawP != null && Math.abs(x.rawP - x.p) >= 0.005 ? `<span class="small muted raw-sim">raw simulation ${pct(x.rawP)}</span>` : ""}`}</span><span class="xp-chev" aria-hidden="true">▾</span></summary><div class="xp-b"><h3 class="small">Why</h3><ul class="small">${x.pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul><h3 class="small">What could make it lose</h3><ul class="small">${x.risks.map((p) => `<li>${esc(p)}</li>`).join("")}</ul><p class="small muted">${x.ref ? "Spreads are shown for reference only: our tests found no spread edge, so we never make a spread pick. " : x.lean ? "Totals are shown as a lean only, with no chance figure: our total leans have not held up at the main line. " : x.p < 0.55 ? "Under 55%: a coin-flip lean. " : ""}Statistical analysis only, not betting advice.</p></div></details>`).join("")}</section>`;
 }
 const dshortSafe = (d) => { try { return new Date(d).toLocaleString("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
 async function vGame(id) {
@@ -1218,7 +1249,8 @@ async function vGame(id) {
         <a class="h2-side r" href="#/team/${esc(home.tid)}"><span><b>${esc(T(home.tid).abbr)}</b><strong>${f1(g.pred.hs)}</strong></span>${teamLogo(home.tid, { size: "lg" })}</a>
       </div>
       <div class="h2-wc"><div><small>Win chance</small><strong>${pct(1 - ph)}</strong></div><div class="wp" aria-hidden="true"><span style="flex:${1 - ph}"></span><span style="flex:${ph}"></span></div><div class="r"><small>${esc(T(home.tid).short)}</small><strong>${pct(ph)}</strong></div></div>
-      <p class="small muted" style="margin:8px 0 0;text-align:center">Projected score · <b>${esc(T(fav.tid).name)}</b> favoured (${pct(favP)}${g.pred.pHomeRaw != null ? `; ${pct(fav.tid === home.tid ? g.pred.pHomeRaw : 1 - g.pred.pHomeRaw)} before upset watch, which pulls flagged games toward 50% while the projected score and spread stay as modelled` : ""})${g.venue ? " · " + esc(g.venue) : ""}</p>
+      <p class="small muted" style="margin:8px 0 0;text-align:center">Projected score · <b>${esc(T(fav.tid).name)}</b> favoured (${pct(favP)}${g.pred.pubSrc === "top" ? ", the calibrated Top-picks chance" : ""}${g.pred.pHomeRaw != null && g.pred.pubSrc !== "top" ? `; ${pct(fav.tid === home.tid ? g.pred.pHomeRaw : 1 - g.pred.pHomeRaw)} before upset watch, which pulls flagged games toward 50% while the projected score and spread stay as modelled` : ""})${g.venue ? " · " + esc(g.venue) : ""}</p>
+      ${g.pred.pubSrc === "top" ? `<p class="small muted raw-sim" style="margin:2px 0 0;text-align:center">Raw simulation: game model ${esc(T(fav.tid).abbr)} ${pct(fav.tid === home.tid ? g.pred.pHomeGame : 1 - g.pred.pHomeGame)} before the Top-picks calibration${g.pred.pHomeRaw != null ? ` (${pct(fav.tid === home.tid ? g.pred.pHomeRaw : 1 - g.pred.pHomeRaw)} before upset watch, which pulls flagged games toward 50%)` : ""}.</p>` : ""}
       <div class="chips" style="justify-content:center;margin-top:8px">
         ${confChip(g)}
         <span class="chip">Close game (within 5): ${pct(g.pred.close)}</span>
@@ -3241,7 +3273,7 @@ function cmpCard(c, s) {
     <p class="small">${esc(c.label || "For comparison only. Sportsbook lines are not used by the simulation, the projections or the learning.")}</p>
     <p class="small muted">${esc(c.provider || "Sportsbook")}${c.fetched ? `, fetched ${esc(stamp(c.fetched))}` : ""}. Book chances have the bookmaker margin removed. Nothing in this box changes any other number on the site.</p>
     <div class="tw"><table><thead><tr><th>Market</th><th class="n">Book</th><th class="n">Simulation</th></tr></thead><tbody>
-      ${c.winner ? row(`${esc(c.winner.team)} wins`, pc1(c.winner.bookProb), pc1(c.winner.ourProb), c.winner.note) : ""}
+      ${c.winner ? row(`${esc(c.winner.team)} wins`, pc1(c.winner.bookProb), pc1(mlShrink(c.winner.ourProb)), c.winner.note) : ""}
       ${c.spread ? row(`${esc(c.spread.team)} ${lineTxt(c.spread.bookLine)}`, pc1(c.spread.bookProb), pc1(c.spread.ourProb), c.spread.note) : ""}
       ${c.total ? row(`Over ${nf(c.total.bookLine)}`, pc1(c.total.bookProb), pc1(c.total.ourProb), c.total.note) : ""}
     </tbody></table></div>
@@ -3268,7 +3300,11 @@ async function mlCal() {
   for (const k of ["pts", "reb", "ast", "tpm"]) if (!cal[k] && prior(k) < 1) cal[k] = { k: prior(k), prior: prior(k), n: 0, hit: 0, claim: null };
   return (S.mlCal = cal);
 }
-const mlAdj = (fam, q) => { const c = S.mlCal?.[fam]; return c ? 0.5 + (q - 0.5) * c.k : q; };
+// The winner chance is already shrunk once in the build (logit x0.85, data/decide-nba.json), which replaces this page-side pull for
+// moneylines: applying both would shrink it twice.
+// Same moneyline shrink as the build (scripts/model.mjs, logit x0.85) for the simulation's raw win share.
+const mlShrink = (q) => (q == null || !(q > 0 && q < 1) ? q : 1 / (1 + Math.exp(-0.85 * Math.log(q / (1 - q)))));
+const mlAdj = (fam, q) => { const c = fam === "winner" ? null : S.mlCal?.[fam]; return c ? 0.5 + (q - 0.5) * c.k : q; };
 const mlCalNote = () => { const c = S.mlCal || {}, W = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes", winner: "winners", spread: "spreads", total: "totals" };
   const rows = Object.entries(W).filter(([k]) => c[k] && c[k].n).map(([k, w]) => `${w} ${c[k].hit}/${c[k].n} (we said ${Math.round(c[k].claim * 100)}%, kept ${Math.round(c[k].k * 100)}% of our lean)`);
   return rows.length ? `Our main-line record so far: ${rows.join("; ")}.` : ""; };
@@ -3276,7 +3312,8 @@ const mlCalNote = () => { const c = S.mlCal || {}, W = { pts: "points", reb: "re
 // ---- High-confidence board
 const FAM = { winner: "Winner", spread: "Spread", total: "Game total", teamTotal: "Team total", pts: "Points", reb: "Rebounds", ast: "Assists", tpm: "Threes" };
 async function vBoard() {
-  const [b, odds, mlog] = await Promise.all([load("board.json"), load("odds.json").catch(() => null), load("mainline-log.json").catch(() => null), mlCal()]);
+  const [b, odds, mlog, upl] = await Promise.all([load("board.json"), load("odds.json").catch(() => null), load("mainline-log.json").catch(() => null), load("upcoming.json").catch(() => []), mlCal()]);
+  const UPM = new Map((upl || []).map((u) => [String(u.id), u])); /* published win chance per game (item 2) */
   const picks = b.picks || [];
   const B = S.bd = S.bd || { g: "all", fam: "all", cmp: false, shown: 60, sort: "time" };
   B.mode ||= "main";
@@ -3294,8 +3331,9 @@ async function vBoard() {
     for (const g of games) {
       const sm = S.bdSim?.[g.game], c = sm?.comparison; if (!sm || Date.parse(g.date) < Date.now()) continue;
       const H = T(g.home).abbr, A = T(g.away).abbr, base = { game: g.game, date: g.date, home: g.home, away: g.away };
-      if (c?.winner?.ourProb != null) { const tm = c.winner.team || H, ot = tm === H ? A : H, q = c.winner.ourProb, y = q >= 0.5;
-        out.push({ ...base, fam: "winner", kind: "ml", label: `${y ? tm : ot} to win`, q: Math.max(q, 1 - q), book: c.winner.bookProb == null ? null : y ? c.winner.bookProb : 1 - c.winner.bookProb }); }
+      if (c?.winner?.ourProb != null) { const tm = c.winner.team || H, ot = tm === H ? A : H, s0 = c.winner.ourProb, pu = UPM.get(String(g.game))?.pred?.pHome, pT = pu == null ? mlShrink(s0) : tm === H ? pu : 1 - pu, y = pT >= 0.5, ob = odds?.games?.[g.game];
+        /* published chance (Top pick or game pHome); the simulation's own share is kept as the raw figure */
+        out.push({ ...base, fam: "winner", kind: "ml", label: `${y ? tm : ot} to win`, q: Math.max(pT, 1 - pT), rawSim: y ? s0 : 1 - s0, pub: true, top: UPM.get(String(g.game))?.pred?.pubSrc === "top", dec: ob ? Number(decOdds((y ? tm : ot) === H ? ob.mlHome : ob.mlAway)) || null : null, book: c.winner.bookProb == null ? null : y ? c.winner.bookProb : 1 - c.winner.bookProb }); }
       if (c?.spread?.ourProb != null && c.spread.bookLine != null) { const tm = c.spread.team || H, ot = tm === H ? A : H, q = c.spread.ourProb, l = c.spread.bookLine, y = q >= 0.5;
         out.push({ ...base, fam: "spread", kind: "spread", label: y ? `${tm} ${sgn(l)}` : `${ot} ${sgn(-l)}`, q: Math.max(q, 1 - q), book: c.spread.bookProb == null ? null : y ? c.spread.bookProb : 1 - c.spread.bookProb }); }
       if (c?.total?.ourProb != null && c.total.bookLine != null) { const q = c.total.ourProb, y = q >= 0.5;
@@ -3304,7 +3342,7 @@ async function vBoard() {
          player at the line a book would most likely post, his season average (the same rule as the Picks tab). Marked as an
          estimated line and replaced as soon as the real one appears. */
       const soon = Date.parse(g.date) < Date.now() + 48 * 3600e3; /* estimates only for the next two days */
-      if (soon && c?.winner?.ourProb == null && Number.isFinite(sm.pHome)) { const y = sm.pHome >= 0.5; out.push({ ...base, fam: "winner", kind: "ml", est: true, label: `${y ? H : A} to win`, q: Math.max(sm.pHome, 1 - sm.pHome), book: null }); }
+      if (soon && c?.winner?.ourProb == null && Number.isFinite(sm.pHome)) { const pu = UPM.get(String(g.game))?.pred?.pHome, smP = pu ?? mlShrink(sm.pHome), y = smP >= 0.5; out.push({ ...base, fam: "winner", kind: "ml", est: true, label: `${y ? H : A} to win`, q: Math.max(smP, 1 - smP), rawSim: y ? sm.pHome : 1 - sm.pHome, pub: true, book: null }); }
       if (soon && !(Array.isArray(c?.props) && c.props.length)) for (const pl of sm.players || []) {
         if ((pl.proj?.min || 0) < 20 || (pl.pDnp || 0) > 0.25) continue; const sp = S.P?.[String(pl.id)], cu = sp?.cur, b = cu && cu[0] >= 5 ? { pts: cu[2], reb: cu[3], ast: cu[4] } : seasonLine(sp); if (!b) continue; /* this season once he has 5+ games, else blended with last */
         for (const fam of ["pts", "reb", "ast"]) { const avg = b[fam]; if (!(avg >= (fam === "pts" ? 6 : 2))) continue; const L = Math.floor(avg) + 0.5;
@@ -3316,14 +3354,16 @@ async function vBoard() {
         const pl = (sm.players || []).find((p) => String(p.id) === String(x.id)); if (!pl || (pl.proj?.min || 0) < 20 || (pl.pDnp || 0) > 0.25) continue;
         if (devCheck(S.bdGames?.[g.game], x.id, x.stat)?.unexplained) continue; /* projection far from his average with no named reason */
         const ov = x.ourProbOver >= 0.5;
-        out.push({ ...base, fam: x.stat, kind: "props", label: `${x.n} ${ov ? "over" : "under"} ${x.bookLine} ${ML_WORD[x.stat]}`, q: Math.max(x.ourProbOver, 1 - x.ourProbOver), median: x.ourMedian, player: { id: x.id, n: x.n, t: pl.side === 0 ? g.home : g.away, projMin: pl.proj?.min } });
+        const tp = pubProp(g.game, x.id, x.stat, ov ? "over" : "under", x.bookLine), pp = odds?.games?.[g.game]?.props?.[x.id]; void pp;
+        out.push({ ...base, fam: x.stat, kind: "props", label: `${x.n} ${ov ? "over" : "under"} ${x.bookLine} ${ML_WORD[x.stat]}`, q: Math.max(x.ourProbOver, 1 - x.ourProbOver), topP: tp ? tp.calP : null, topPrices: tp?.prices || null, median: x.ourMedian, player: { id: x.id, n: x.n, t: pl.side === 0 ? g.home : g.away, projMin: pl.proj?.min } });
       }
     }
-    for (const r of out) { r.raw = r.q; r.q = mlAdj(r.fam, r.q); r.tier = r.est ? "Estimate" : ML_TIER(r.q); } /* an estimated line never gets a confidence tier */
+    for (const r of out) { r.raw = r.pub ? r.rawSim : r.q; r.q = r.pub ? r.q : r.topP != null ? r.topP : mlAdj(r.fam, r.q); r.tier = r.est ? "Estimate" : r.kind === "spread" ? "Reference only" : r.kind === "total" ? "Lean only" : ML_TIER(r.q); }
+    /* an estimated line never gets a confidence tier; spreads are reference only and totals leans only: no % and no tier (item 5) */
     return out;
   };
   const recCell = (r) => {
-    { if (r.est) return ""; const a = tierRec[r.kind][r.tier]; if (!a && (r.kind === "spread" || r.kind === "total") && !Object.keys(tierRec[r.kind]).length) { const R0 = mlog?.record?.[r.kind]; return R0?.n ? `${R0.hit}/${R0.n}<i>all ${r.kind}s</i>` : `<span class="muted">-</span>`; } return a ? `${a[0]}/${a[1]}<i>${Math.round((a[0] / a[1]) * 100)}% hit</i>` : `<span class="muted">-</span>`; }
+    { if (r.est || r.kind === "spread" || r.kind === "total") return ""; const a = tierRec[r.kind][r.tier]; if (!a && (r.kind === "spread" || r.kind === "total") && !Object.keys(tierRec[r.kind]).length) { const R0 = mlog?.record?.[r.kind]; return R0?.n ? `${R0.hit}/${R0.n}<i>all ${r.kind}s</i>` : `<span class="muted">-</span>`; } return a ? `${a[0]}/${a[1]}<i>${Math.round((a[0] / a[1]) * 100)}% hit</i>${a[1] >= 5 && a[0] / a[1] < 0.5 ? `<i class="be-tag">this tier has a poor record (${a[0]}/${a[1]})</i>` : ""}` : `<span class="muted">-</span>`; }
   };
   const games = [...new Map(picks.map((p) => [p.game, p])).values()].sort((x, y) => Date.parse(x.date) - Date.parse(y.date));
   const cmpCell = (p) => {
@@ -3346,9 +3386,9 @@ async function vBoard() {
     const famBtns = `<div class="filters" role="group" aria-label="Filter by market">${["all", ...Object.keys(FAM)].filter((k) => k === "all" || famCount(k)).map((k) => `<button class="fbtn" type="button" data-fam="${k}" aria-pressed="${B.fam === k}">${k === "all" ? "All markets" : FAM[k]} <span class="cnt">${famCount(k)}</span></button>`).join("")}</div>`;
     const gl = B.mode === "main" ? games.filter((g) => M.some((r) => r.game === g.game)) : games, gameSel = `<label class="small" for="bd-g">Game</label>
         <select class="field" id="bd-g"><option value="all">All games (${gl.length})</option>${gl.map((g) => `<option value="${esc(g.game)}"${B.g === g.game ? " selected" : ""}>${abbr(g.away)} at ${abbr(g.home)} · ${esc(day(g.date))} ${esc(time(g.date))}</option>`).join("")}</select>`;
-    const tc = { High: "good", Medium: "", Lean: "warn", Estimate: "" }, nTier = (t) => M.filter((r) => r.tier === t).length, loading = !S.bdSimDone && !M.length;
+    const tc = { High: "good", Medium: "", Lean: "warn", Estimate: "", "Reference only": "", "Lean only": "" }, nTier = (t) => M.filter((r) => r.tier === t).length, loading = !S.bdSimDone && !M.length;
     const mainHtml = `<p class="lead">Confidence judged at the <b>sportsbook's main line</b>: the line you would actually see (e.g. 22.5 points), not an easier alternative line. <b>High</b> = our chance 70%+, <b>Medium</b> 62-70%, <b>Lean</b> 55-62%.</p>
-      <p class="small muted">Main lines are set close to even, so 70%+ there is rare and means much more than 95% at a line far below it. <b>Each chance is adjusted by our own record at main lines</b> (the simulation's figure is shown under it): where our past leans did not hold up, the chance is pulled toward 50%. The book only chooses which line is tested: the chance is our own simulation, never the odds. Past record = how our graded main-line picks in the same tier did (last 21 days; small samples so far). Statistical analysis only, not betting advice.</p>
+      <p class="small muted">Main lines are set close to even, so 70%+ there is rare and means much more than 95% at a line far below it. <b>Each chance is adjusted by our own record at main lines</b> (the raw simulation figure is shown under it): where our past leans did not hold up, the chance is pulled toward 50%. Winners show our published chance (the calibrated Top-picks chance where there is a Top pick, else the game's win chance), the same figure as the game page; props with a Top pick show the Top-picks chance. Spreads are reference only and totals leans only: no % and no tier. Break-even = the hit rate a price needs (1 ÷ price). The book only chooses which line is tested: the chance is our own simulation, never the odds. Past record = how our graded main-line picks in the same tier did (last 21 days; small samples so far). Statistical analysis only, not betting advice.</p>
       ${mlCalNote() ? `<details class="more"><summary class="small">Our main-line record by market</summary><p class="small">${esc(mlCalNote())}</p></details>` : ""}
       <div class="statgrid" style="grid-template-columns:repeat(3,1fr)">${["High", "Medium", "Lean"].map((t) => `<div class="stat"><b>${nTier(t)}</b><span>${t}${tierRec.props[t] ? ` · props ${tierRec.props[t][0]}/${tierRec.props[t][1]} before` : ""}</span></div>`).join("")}</div>
       ${M.some((r) => r.est) ? `<div class="note"><b>Some sportsbook lines are not posted yet.</b> For those games the board shows our winner and each player at the line a book would most likely post (his season average), only where our chance is 65% or more. They are marked "Estimate", get no confidence tier or past record, and switch to the real main line as soon as it appears, usually the day before the game.</div>` : ""}
@@ -3357,8 +3397,8 @@ async function vBoard() {
         <div class="filters" role="group" aria-label="Sort"><button class="fbtn" type="button" data-sort="time" aria-pressed="${B.sort === "time"}">By tip-off</button><button class="fbtn" type="button" data-sort="p" aria-pressed="${B.sort === "p"}">By chance</button></div>
       </div>
       <div class="card"><div class="tw"><table class="bd"><thead><tr><th>Pick at the main line</th><th class="n">Ours</th><th class="n">Confidence<i>past record, same tier</i></th></tr></thead><tbody>
-        ${loading ? `<tr><td colspan="3" class="empty">Loading the main lines…</td></tr>` : rowsM.slice(0, B.shown).map((r) => `<tr><td><b>${esc(r.label)}</b><div class="small muted">${r.player ? `${abbr(r.player.t)}, ${f0(r.player.projMin)} min projected${r.median != null ? `, our median ${esc(r.median)}` : ""} · ` : ""}${r.book != null ? `book's fair chance ${pct(r.book)} · ` : ""}${r.est ? `<span class="est-tag">${r.kind === "ml" ? "book line not posted" : `est. line, avg ${f1(r.estAvg)}`}</span> · ` : ""}<a href="#/sim/${esc(r.game)}">${abbr(r.away)} at ${abbr(r.home)}</a> · ${esc(day(r.date))} ${esc(timePH(r.date))}</div></td>
-          <td class="n"><b>${pc1(r.q)}</b>${Math.abs(r.raw - r.q) >= 0.005 ? `<i>sim ${pct(r.raw)}</i>` : ""}</td><td class="n"><span class="chip ${tc[r.tier]}">${r.tier}</span><br>${recCell(r)}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No pick at 55%+ in this filter.</td></tr>`}
+        ${loading ? `<tr><td colspan="3" class="empty">Loading the main lines…</td></tr>` : rowsM.slice(0, B.shown).map((r) => `<tr><td><b>${esc(r.label)}</b><div class="small muted">${r.player ? `${abbr(r.player.t)}, ${f0(r.player.projMin)} min projected${r.median != null ? `, our median ${esc(r.median)}` : ""} · ` : ""}${r.top ? "Top pick (calibrated chance) · " : ""}${r.dec ? `price ${r.dec.toFixed(2)} · ${beTxt(r.dec)}${beTag(r.q, r.dec)} · ` : ""}${r.topPrices?.length === 2 ? `Top pick · prices ${r.topPrices.map((v) => Number(v).toFixed(2)).join(" / ")} (over/under order not labelled by the feed) · break-even ${r.topPrices.map((v) => pct(1 / v)).join(" / ")} · ` : ""}${r.book != null && r.kind !== "spread" && r.kind !== "total" ? `book's fair chance ${pct(r.book)} · ` : ""}${r.est ? `<span class="est-tag">${r.kind === "ml" ? "book line not posted" : `est. line, avg ${f1(r.estAvg)}`}</span> · ` : ""}<a href="#/sim/${esc(r.game)}">${abbr(r.away)} at ${abbr(r.home)}</a> · ${esc(day(r.date))} ${esc(timePH(r.date))}</div></td>
+          <td class="n">${r.kind === "spread" ? `<span class="small muted">reference only</span>` : r.kind === "total" ? `<span class="small muted">lean, no %</span>` : `<b>${pct(r.q)}</b>${r.raw != null && Math.abs(r.raw - r.q) >= 0.005 ? `<i>raw simulation ${pct(r.raw)}</i>` : ""}`}</td><td class="n">${r.kind === "spread" || r.kind === "total" ? `<span class="small muted">no tier</span>` : `<span class="chip ${tc[r.tier]}">${r.tier}</span><br>${recCell(r)}`}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No pick at 55%+ in this filter.</td></tr>`}
       </tbody></table></div>
       ${rowsM.length > B.shown ? `<button class="btn block" type="button" id="bd-more">Show ${Math.min(100, rowsM.length - B.shown)} more of ${rowsM.length - B.shown}</button>` : ""}
       <p class="small muted" style="margin-top:10px">${rowsM.length} picks at 55%+${rowsM.some((r) => r.est) ? ` (${rowsM.filter((r) => r.est).length} at an estimated line)` : ""}. Players projected under 20 minutes, likely to sit, or with a projection far from their average and no named reason are left out. Player chances at main lines ran a few points high in past games; the past record column shows the real rate.</p></div>
@@ -3445,6 +3485,7 @@ async function vInsights(id) {
   const D = I.disagreement || {}, TR = I.trust || {};
   app.innerHTML = `${labBack}<h1>Insights</h1>
     <p class="lead">For each upcoming game: the most similar past games and how they ended, and where the five rating systems disagree. Context only; nothing here changes a projection.</p>
+    <p class="small muted disc">Statistical analysis only, not betting advice.</p>
     <div class="lab-jump"><a class="btn" href="#/breakout">Breakout watch</a><a class="btn" href="#/today">What changed</a><a class="btn" href="#/compare">Compare</a></div>
     ${[...groups.values()].map((list) => `<h2 class="day"><span>${esc(dayLong(list[0].date))}</span><span class="cnt">${list.length} ${list.length === 1 ? "game" : "games"} · ${PHT}</span></h2>
       ${list.map((g) => `<a class="card ins-c" href="#/insights/${esc(g.id)}"><div class="g-top"><span class="when">${esc(timePH(g.date))}</span>${g.splitWinner ? `<span class="chip warn">Systems split on the winner</span>` : `<span>Projected ${mgTxt(g.margin, g.home, g.away)}</span>`}</div>
@@ -3467,7 +3508,7 @@ function trustSummary(TR) {
     <p class="small muted">The labels describe the model's recent record on each player, not the player.</p></section>`;
 }
 async function insightGame(I, id) {
-  const sim = await load(`sim/${id}.json`).catch(() => null);
+  const sim = await load(`sim/${id}.json`).catch(() => null), pubUp = (await load("upcoming.json").catch(() => [])).find((u) => String(u.id) === String(id)); /* published win chance (item 2) */
   const gi = (I.games || []).find((g) => g.id === id);
   const sm = I.similar?.games?.[id], dg = I.disagreement?.games?.[id];
   if (!gi && !sm && !dg) throw new Error("this game is not in the analysis views");
@@ -3481,6 +3522,7 @@ async function insightGame(I, id) {
   const bar = (l, v, extra = "") => { const w = Math.min(50, (Math.abs(v) / scale) * 50); return `<div class="bar dbar"><span>${esc(l)}</span><span class="track"><span class="fill ${v >= 0 ? "pos" : "neg"}" style="width:${w.toFixed(1)}%"></span></span><span class="val">${mgTxt(v, H, A)}${extra}</span></div>`; };
   app.innerHTML = `<a class="back" href="#/insights">‹ Insights</a>
     <h1>${abbr(A)} at ${abbr(H)}: similar games and disagreement</h1>
+    <p class="small muted disc">Statistical analysis only, not betting advice.</p>
     <p class="muted small">${gi ? `${esc(dayLong(gi.date))} · ${esc(timePH(gi.date))}` : ""}</p>
     <p class="row wrap" style="gap:0 18px"><a class="go" href="#/game/${esc(id)}">Game page ›</a><a class="go" href="#/sim/${esc(id)}">Simulation ›</a></p>
 
@@ -3492,7 +3534,7 @@ async function insightGame(I, id) {
       <details class="more"><summary>Weights and records</summary><div class="tw"><table class="lab-t"><thead><tr><th>System</th><th class="n">Margin</th><th class="n">Weight</th><th class="n">Part</th><th class="n">This season<i>winner / miss</i></th></tr></thead><tbody>
         ${dg.systems.map((x) => `<tr><td>${esc(x.label)}</td><td class="n">${sg(x.margin)}</td><td class="n">${f1(x.weight * 100)}%</td><td class="n">${sg(x.part)}</td><td class="n">${pct(x.thisSeason?.winnerAcc)} / ${f1(x.thisSeason?.marginMAE)}</td></tr>`).join("")}
         <tr><td>Home court, referees, situations</td><td class="n"></td><td class="n"></td><td class="n">${sg(dg.blend.otherAdj)}</td><td></td></tr>
-        <tr><td><b>Published</b></td><td class="n"><b>${sg(dg.blend.margin)}</b></td><td></td><td class="n">${sg(dg.blend.partsSum + dg.blend.otherAdj)}</td><td class="n">${abbr(H)} ${pct(dg.blend.pHome)}</td></tr>
+        <tr><td><b>Published</b></td><td class="n"><b>${sg(dg.blend.margin)}</b></td><td></td><td class="n">${sg(dg.blend.partsSum + dg.blend.otherAdj)}</td><td class="n">${abbr(H)} ${pct(pubUp?.pred?.pHome ?? dg.blend.pHome)}${pubUp?.pred?.pubSrc === "top" ? `<i>Top-picks chance; game model ${pct(pubUp.pred.pHomeGame)}</i>` : ""}</td></tr>
         ${sim ? `<tr><td>Simulation</td><td class="n">${sg(sim.forecast?.margin?.mean ?? sim.margin)}</td><td class="n">-</td><td class="n">-</td><td class="n">${abbr(H)} ${pct(sim.forecast?.pHome ?? sim.pHome)}</td></tr>` : ""}
       </tbody></table></div>
       <p class="small muted">Margins are home minus road. The published margin is not an average: the back-test stacks the five systems with weights that add up to about ${f1(dg.systems.reduce((a, x) => a + x.weight, 0))}, because each alone is too cautious. The simulation starts from the published projection, so it mostly agrees with it; it adds spread, not a separate opinion.</p></details>
@@ -3649,6 +3691,7 @@ async function boot() {
     app.innerHTML = `<div class="card"><h2>Data is not available yet</h2><p class="muted">Run the data refresh, then reload. (${esc(e.message)})</p></div>`;
     return;
   }
+  drawWinbar();
   wireScouting();
   wireFavs();
   wireSearch();
@@ -3754,8 +3797,14 @@ function pickWhy(pick, sim, gameRaw) {
 }
 // ---- Picks: track record (every pick frozen before tip-off, graded after the final, followed live while in play)
 // against the sportsbook main lines: moneyline, pre-game spread, total and high-value props, game by game
-function mainlineCard(ML) {
+function mainlineCard(ML, HRt, RES) {
   if (!ML?.games?.length) return "";
+  // round-3 QA item 4: what this card covers vs the full archive, computed from the data (mainline-log.json, hitrate.json
+  // mainline.byMarket, results.json); the gap is named when the newest saved line is older than the newest graded game
+  const scope = (() => { const ts = ML.games.map((g) => Date.parse(g.date)).filter(Number.isFinite), t0 = Math.min(...ts), t1 = Math.max(...ts), md = { month: "short", day: "numeric" };
+    const A = HRt?.mainline?.all, P = HRt?.mainline?.byMarket?.prop?.all, fr = (r) => `${r.hit}/${r.n}${r.n ? ` (${pct(r.hit / r.n)})` : ""}`;
+    const gT = Math.max(...(RES || []).filter((r) => r.act).map((r) => Date.parse(r.date)).filter(Number.isFinite)), gap = Number.isFinite(gT) && gT > t1 && dayKey(new Date(gT).toISOString()) !== dayKey(new Date(t1).toISOString());
+    return `This card covers only the last 21 days of saved game lines (${fmtD(new Date(t0).toISOString(), md)} to ${fmtD(new Date(t1).toISOString(), md)}).${A && P ? ` Props are counted in the full archive: every logged main-line pick ${fr(A)}, of which player props ${fr(P)}.` : ""}${gap ? ` No lines saved after ${fmtD(new Date(t1).toISOString(), md)}; the newest graded game is ${fmtD(new Date(gT).toISOString(), md)}.` : ""}`; })();
   const ab = (id) => (S.teams || []).find((t) => String(t.id) === String(id))?.abbr || id, R = ML.record;
   const tile = (k, l) => { const r = R[k]; return `<div class="stat"><b>${r.n ? pct(r.hit / r.n) : "-"}</b><span>${l} · ${r.hit}/${r.n}${r.push ? ` · ${r.push} push` : ""}</span></div>`; };
   const chip = (st, txt) => `<span class="ml-c ${st === "hit" ? "ok" : st === "miss" ? "no" : ""}"><b>${st === "hit" ? "✓" : st === "miss" ? "✗" : st === "push" ? "=" : "–"}</b> ${txt}</span>`;
@@ -3769,14 +3818,24 @@ function mainlineCard(ML) {
       ${props.length ? `<details class="ml-pd"><summary class="small">Player props at the main line</summary><ul class="plain">${props.map((x) => `<li class="small">${x.status === "hit" ? "✓" : x.status === "miss" ? "✗" : "="} <b>${esc(x.player.n)}</b> ${x.side} ${x.line} ${famN[x.fam] || x.fam} · we said ${pct(x.p)} · final ${x.actual}</li>`).join("")}</ul></details>` : ""}</li>`; };
   return `<div class="card ml-card"><h2>Against the sportsbook main lines</h2>
     <div class="statgrid sg4">${tile("ml", "Moneyline")}${tile("spread", "Spread")}${tile("total", "Total")}${tile("props", "Player props")}</div>
-    <p class="small muted">Last 21 days. ${esc(ML.note)} Player props: our chance at the main prop line was 60%+ on one side. Hit rates leave pushes out.</p>
+    <p class="small ml-scope">${esc(scope)}</p>
+    <p class="small muted">Last 21 days. ${esc(ML.note)} Player props: our chance at the main prop line was 60%+ on one side. Hit rates leave pushes out. Statistical analysis only, not betting advice.</p>
     ${Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])).map(([d, arr], i) => `<details${i === 0 ? " open" : ""}><summary><b>${esc(fmtD(arr[0].date, { weekday: "short", month: "short", day: "numeric" }))}</b> <span class="small muted">· ${dayRec(arr)}</span></summary><ul class="plain">${arr.map(gameRow).join("")}</ul></details>`).join("")}</div>`;
 }
 async function vPicksLog() {
   const log = await load("picks-log.json").catch(() => null), ML = await load("mainline-log.json").catch(() => null);
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  // TRACK RECORD AGREES WITH TOP PICKS (Gambling Lord QA item 9): published Top picks are frozen before tip-off and graded after
+  // the final (hitrate.json published, top-picks.json); they are listed here as pending instead of "starts with the next update".
+  const [HRt, TPd, RES] = await Promise.all([load("hitrate.json").catch(() => null), load("top-picks.json").catch(() => null), load("results.json").catch(() => [])]);
+  const pubC = HRt?.published, pend = (TPd?.picks || []).filter((p) => Date.parse(p.date) > Date.now());
+  const FAMW2 = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
+  const topCard = pubC ? `<section class="card"><h2>Published Top picks</h2><p class="big-n">${pubC.n ? `${pubC.hit}/${pubC.n} <span class="small muted">graded after the final (${pct(pubC.hit / pubC.n)})</span>` : `<span class="small">None graded yet.</span>`} <span class="small muted">· ${num(pubC.pending || 0)} pending${pubC.voidedOut ? ` · ${num(pubC.voidedOut)} voided (player Out on the official report)` : ""}</span></p>
+    ${pend.length ? `<details class="more"><summary class="small">${pend.length} published picks waiting for tip-off</summary><ul class="plain pl-list">${pend.map((p) => `<li class="pl-r"><span class="pl-t"></span><span class="pl-m"><span class="t1">${p.player ? `${esc(p.player.n)} ${esc(p.side)} ${esc(p.line)} ${FAMW2[p.fam] || esc(p.fam)}` : `${esc(T(p.pick).abbr)} to win`}</span><span class="t2">${esc(T(p.away).abbr)} @ ${esc(T(p.home).abbr)} · ${esc(fmtD(p.date, { weekday: "short", hour: "numeric", minute: "2-digit" }))} · we said ${pct(p.calP)}</span></span></li>`).join("")}</ul></details>` : ""}
+    <p class="small muted">Each Top pick is frozen at the last update before its tip-off and graded after the final. The Top picks tab shows the back-test separately (a back-test, not a track record).</p></section>` : "";
+  const disc = `<p class="small muted disc">Statistical analysis only, not betting advice.</p>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const bind = () => app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; clearInterval(S.pkLogTimer); vPicks(); }));
-  if (!log?.picks?.length) { app.innerHTML = `<h1>Picks</h1>${tabs}<div class="card"><p class="small">The track record starts with the next update: every pick is saved at the last run before its game starts, then graded after the final.</p></div>`; bind(); return; }
+  if (!log?.picks?.length) { app.innerHTML = `<h1>Picks</h1>${tabs}${topCard}${mainlineCard(ML, HRt, RES) || ""}<div class="card"><h2>Our picks (85%+ lines)</h2><p class="small">None saved yet for these lines: each one is saved at the last run before its game starts, then graded after the final.</p></div>${disc}`; bind(); return; }
   const ab = (id) => (S.teams || []).find((t) => String(t.id) === String(id))?.abbr || id, now = Date.now();
   const started = log.picks.filter((p) => p.status === "pending" && Date.parse(p.date) <= now && Date.parse(p.date) > now - 8 * 3600000);
   const liveIds = [...new Set(started.map((p) => p.game))], L = {};
@@ -3803,13 +3862,13 @@ async function vPicksLog() {
   if (!S.recView) { try { S.recView = localStorage.getItem("nba-rec-view") || "book"; } catch { S.recView = "book"; } }
   const book = S.recView === "book";
   const viewSw = `<div class="filters rv-sw" role="group" aria-label="Grade the track record"><button class="fbtn" type="button" data-rv="book" aria-pressed="${book}">Against the sportsbook</button><button class="fbtn" type="button" data-rv="ours" aria-pressed="${!book}">Our own pick lines</button></div><p class="small muted rv-note">${book ? "Graded at the bookmaker's main line saved before tip-off: moneyline, spread, total and high-value props." : "Graded at the lines we picked ourselves (85%+ chance), not the sportsbook's."}</p>`;
-  app.innerHTML = `<h1>Picks</h1>${tabs}${viewSw}${book ? mainlineCard(ML) || `<div class="card"><p class="small">The sportsbook scorecard fills in after the next finished games with a saved main line.</p></div>` : ""}<div class="rv-ours"${book ? " hidden" : ""}>
+  app.innerHTML = `<h1>Picks</h1>${tabs}${topCard}${viewSw}${book ? mainlineCard(ML, HRt, RES) || `<div class="card"><p class="small">The sportsbook scorecard fills in after the next finished games with a saved main line.</p></div>` : ""}<div class="rv-ours"${book ? " hidden" : ""}>
     <div class="card"><h2>Our picks (85%+ lines), last 21 days</h2><p class="big-n">${log.record.n ? `${log.record.hit}/${log.record.n} <span class="small muted">picks hit (${pct(log.record.hit / log.record.n)})</span>` : `<span class="small">First grades come in after the next finished games.</span>`}</p>
       ${Object.keys(log.byFamily || {}).length ? `<div class="statgrid sg4">${Object.entries(log.byFamily).map(([k, v]) => `<div class="stat"><b>${pct(v.hit / v.n)}</b><span>${esc(famName[k] || k)} · ${v.hit}/${v.n}</span></div>`).join("")}</div>` : ""}
       <p class="small muted">${esc(log.note)}</p></div>
     ${liveRows.length ? `<div class="card"><h2>Live now <span class="small muted">· ${liveRows.filter((x) => x.st.tag === "hit").length} hit already, ${liveRows.filter((x) => x.st.tag === "pace").length} on pace, ${liveRows.filter((x) => x.st.tag === "behind").length} behind</span></h2><ul class="plain pl-list">${liveRows.map((x) => row(x.p, x.st)).join("")}</ul><p class="small muted">Straight from the live box score, refreshed every 30 seconds while this page is open. "On pace" scales the current number to a full game.</p></div>` : ""}
     ${today.length ? `<details class="card"><summary><b>Not started yet</b> <span class="small muted">· ${today.length} picks saved so far; each is frozen at the last update before its tip-off</span></summary><ul class="plain pl-list">${today.map((p) => row(p, { tag: "pending", txt: fmtD(p.date, { weekday: "short", hour: "numeric", minute: "2-digit" }) })).join("")}</ul></details>` : ""}
-    ${Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])).map(([d, arr]) => `<details class="card"${d === Object.keys(byDay).sort().pop() ? " open" : ""}><summary><b>${esc(fmtD(arr[0].date, { weekday: "short", month: "short", day: "numeric" }))}</b> <span class="small muted">· ${rec(arr)}</span></summary><ul class="plain pl-list">${arr.sort((a, b) => (a.status === "miss") - (b.status === "miss") || b.p - a.p).map((p) => row(p, { tag: p.status, txt: (p.actual != null ? `final ${p.fam === "spread" || p.fam === "winner" ? `margin ${p.actual >= 0 ? "+" : ""}${p.actual}` : p.actual}` : p.why || "") + (p.status === "miss" && p.why ? ` · Why we missed: ${p.why}` : "") })).join("")}</ul></details>`).join("")}</div>`;
+    ${Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])).map(([d, arr]) => `<details class="card"${d === Object.keys(byDay).sort().pop() ? " open" : ""}><summary><b>${esc(fmtD(arr[0].date, { weekday: "short", month: "short", day: "numeric" }))}</b> <span class="small muted">· ${rec(arr)}</span></summary><ul class="plain pl-list">${arr.sort((a, b) => (a.status === "miss") - (b.status === "miss") || b.p - a.p).map((p) => row(p, { tag: p.status, txt: (p.actual != null ? `final ${p.fam === "spread" || p.fam === "winner" ? `margin ${p.actual >= 0 ? "+" : ""}${p.actual}` : p.actual}` : p.why || "") + (p.status === "miss" && p.why ? ` · Why we missed: ${p.why}` : "") })).join("")}</ul></details>`).join("")}</div>${disc}`;
   app.querySelectorAll("[data-rv]").forEach((b) => b.addEventListener("click", () => { S.recView = b.dataset.rv; try { localStorage.setItem("nba-rec-view", S.recView); } catch {} vPicksLog(); }));
   bind();
   clearInterval(S.pkLogTimer); if (liveRows.length) S.pkLogTimer = setInterval(() => { if (S.pkKind === "log" && /^#\/picks/.test(location.hash || "#/picks")) vPicksLog(); else clearInterval(S.pkLogTimer); }, 30000);
@@ -3819,22 +3878,24 @@ async function vPicksLog() {
 // more, one per player. Prices only filter the list; they never change our chance.
 async function vTopProps() {
   const D = await load("props-top.json").catch(() => null), FAM = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const C = D?.calibration?.byBand?.["60+"];
   const card = (x, i) => `<li class="pl-r ok"><span class="pl-t"><b>${i + 1}</b></span><span class="pl-m"><span class="t1">${esc(x.player.n)} ${x.side} ${esc(x.line)} ${FAM[x.fam] || x.fam}</span>
-    <span class="t2">Our chance <b>${pct(x.p)}</b> · fair odds ${x.fairOdds.toFixed(2)} · sportsbook prices ${(x.prices || []).map((v) => v.toFixed(2)).join(" / ")} · ${esc(T(x.player.t).abbr || "")} · ${esc(T(x.away).abbr || "")} at ${esc(T(x.home).abbr || "")} · ${esc(new Date(x.date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</span>
+    <span class="t2">Our chance <b>${pct(x.p)}</b> · fair odds ${x.fairOdds.toFixed(2)} · sportsbook prices ${(x.prices || []).map((v) => v.toFixed(2)).join(" / ")} (over/under order not labelled by the feed; break-even ${(x.prices || []).map((v) => pct(1 / v)).join(" / ")})${x.prices?.length === 2 && x.p < 1 / Math.max(...x.prices) ? `<span class="be-tag">below break-even at this price</span>` : ""} · ${esc(T(x.player.t).abbr || "")} · ${esc(T(x.away).abbr || "")} at ${esc(T(x.home).abbr || "")} · ${esc(new Date(x.date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</span>
     <span class="t2">${x.why.map(esc).join(" · ")}</span><span class="t2 muted">QA: ${x.qa.games} games, ${x.qa.minutes} min a game, projection ${x.mean} vs line ${esc(x.line)}: all checks passed</span></span></li>`;
   app.innerHTML = `<h1>Picks</h1>${tabs}<div class="card"><h2>Top 10 player props <span class="small muted">· price 1.70 or more</span></h2>
     ${D?.top?.length ? `<ul class="plain pl-list">${D.top.map(card).join("")}</ul>${D.top.length < 10 ? `<p class="small">Only ${D.top.length} props pass every check right now; the list is not padded to 10.</p>` : ""}` : `<p class="small">No prop passes every check right now. Lines usually appear on the morning of game day.</p>`}
     <p class="small muted">How a prop gets here: expected stat = per-minute rate x expected minutes (starter or bench) x what the opponent allows x home, plus minutes freed by teammates who are out, corrected for our past bias, then a chance from the player's own spread of results. Chances are sized to the real sportsbook main lines we graded${C ? `: props at 60%+ hit ${C.hit}/${C.n} (${pct(C.hit / C.n)})` : ""}. ${esc(D?.oddsNote || "")} Statistical analysis only, not betting advice.</p>
     ${D?.updated ? `<p class="small muted">Updated ${esc(new Date(D.updated).toLocaleString())}</p>` : ""}</div>`;
   app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; vPicks(); }));
+  await winAugment("top10");
 }
 async function vPicks() {
   const [board] = await Promise.all([load("board.json"), mlCal()]);
   const days = [...new Set(board.picks.map((p) => dayKey(p.date)))].sort();
-  S.pkDay = days.includes(S.pkDay) ? S.pkDay : days[0];
-  S.pkKind = S.pkKind || "main"; S.pkBand = S.pkBand || "all";
+  { const td = dayKey(new Date().toISOString()); S.pkDay = days.includes(S.pkDay) ? S.pkDay : days.includes(td) ? td : days.find((d) => d >= td) || days[0]; } /* open on Today */
+  S.pkKind = S.pkKind || "t70"; S.pkBand = S.pkBand || "all";
+  if (S.pkKind === "t70") return vTopPicks();
   if (S.pkKind === "log") return vPicksLog();
   if (S.pkKind === "top10") return vTopProps();
   if (S.pkBlend === undefined) { try { S.pkBlend = localStorage.getItem("pkBlend") === "1"; } catch { S.pkBlend = false; } }
@@ -3918,7 +3979,8 @@ const up = await load("upcoming.json").catch(() => []);
       if (gm.date && Date.parse(gm.date) < Date.now()) continue;
       const H = T(gm.home).abbr, A = T(gm.away).abbr;
       const base = { gid, home: gm.home, away: gm.away, date: gm.date };
-      if (c?.winner?.ourProb != null) { const ph = gm.pred.pHome, home = ph >= 0.5; out.push({ ...base, kind: "Moneyline", pick: `${home ? H : A} to win`, p: mlAdj("winner", Math.max(ph, 1 - ph)), praw: Math.max(ph, 1 - ph), book: home ? c.winner.bookProb : 1 - c.winner.bookProb, ours: `our margin ${home ? H : A} by ${f1(Math.abs(gm.pred.hs - gm.pred.as))}${gm.pred.pHomeRaw != null ? `; ${Math.round((home ? gm.pred.pHomeRaw : 1 - gm.pred.pHomeRaw) * 100)}% before upset watch, ${Math.round(Math.max(ph, 1 - ph) * 100)}% after` : ""}` }); }
+      if (c?.winner?.ourProb != null) { const ph = gm.pred.pHome, home = ph >= 0.5, pg = gm.pred.pHomeGame ?? ph, top = gm.pred.pubSrc === "top"; /* published chance (item 2): Top pick where one exists, else the game's pHome */
+        out.push({ ...base, kind: "Moneyline", pick: `${home ? H : A} to win`, p: Math.max(ph, 1 - ph), praw: home ? c.winner.ourProb : 1 - c.winner.ourProb, top, book: home ? c.winner.bookProb : 1 - c.winner.bookProb, ours: `our margin ${home ? H : A} by ${f1(Math.abs(gm.pred.hs - gm.pred.as))}${top ? `; published chance ${pct(Math.max(ph, 1 - ph))} is the calibrated Top-picks chance (game model ${pct(home ? pg : 1 - pg)})` : ""}${gm.pred.pHomeRaw != null ? `; game model ${pct(home ? gm.pred.pHomeRaw : 1 - gm.pred.pHomeRaw)} before upset watch, ${pct(home ? pg : 1 - pg)} after` : ""}` }); }
       if (c?.spread?.ourProb != null) { const q = c.spread.ourProb, l = c.spread.bookLine, team = c.spread.team, other = team === H ? A : H; const takeTeam = q >= 0.5;
         out.push({ ...base, kind: "Spread", pick: takeTeam ? `${team} ${l > 0 ? "+" : ""}${l}` : `${other} ${-l > 0 ? "+" : ""}${-l}`, p: mlAdj("spread", Math.max(q, 1 - q)), praw: Math.max(q, 1 - q), book: takeTeam ? c.spread.bookProb : 1 - c.spread.bookProb, ours: `our margin ${gm.pred.hs >= gm.pred.as ? H : A} by ${f1(Math.abs(gm.pred.hs - gm.pred.as))}` }); }
       if (c?.total?.ourProb != null) { const q = c.total.ourProb; out.push({ ...base, kind: "Total", pick: `${q >= 0.5 ? "Over" : "Under"} ${c.total.bookLine}`, p: mlAdj("total", Math.max(q, 1 - q)), praw: Math.max(q, 1 - q), book: q >= 0.5 ? c.total.bookProb : 1 - c.total.bookProb, ours: `our total ${f1(gm.pred.hs + gm.pred.as)}` }); }
@@ -3945,9 +4007,10 @@ const up = await load("upcoming.json").catch(() => []);
       }
       let vote = 0; // > 0: the first price is the over
       for (const [k, pr] of pairs) { const m = miles.get(k); if (m == null || pr.length < 2) continue; const t = amP(m), a = amP(pr[0]), b = amP(pr[1]); if (t == null || a == null || b == null) continue; vote += Math.abs(a - t) < Math.abs(b - t) ? 1 : -1; }
-      const firstOver = vote >= 0, out = new Map();
-      for (const [k, pr] of pairs) { if (pr.length < 2) continue; const [ath, fam, line] = k.split("|"); out.set(`${ath}|${fam}`, { line: Number(line), over: firstOver ? pr[0] : pr[1], under: firstOver ? pr[1] : pr[0] }); }
-      out.vote = vote; out.book = it.provider.name; return out;
+      // round-3 QA item 3: a tied vote (including no milestone to compare) means the side is unknown: no side is named, no Gold
+      const firstOver = vote >= 0, tie = vote === 0, at = Date.now(), out = new Map();
+      for (const [k, pr] of pairs) { if (pr.length < 2) continue; const [ath, fam, line] = k.split("|"); out.set(`${ath}|${fam}`, { line: Number(line), over: firstOver ? pr[0] : pr[1], under: firstOver ? pr[1] : pr[0], tie, a: pr[0], b: pr[1], at }); }
+      out.vote = vote; out.tie = tie; out.at = at; out.book = it.provider.name; return out;
     } catch { return null; }
   };
   const PROPODDS = Object.fromEntries(await Promise.all(gids.filter((id) => !(GAME[id]?.date && Date.parse(GAME[id].date) < Date.now())).map(async (id) => [id, await Promise.race([loadPropOdds(id), new Promise((res) => setTimeout(() => res(null), 7000))])])));
@@ -3967,7 +4030,7 @@ const up = await load("upcoming.json").catch(() => []);
   const tick = (ok) => (ok ? '<b class="up">✓</b>' : '<b class="down">✗</b>');
   const goldTests = (x) => `<ul class="plain gw-tests">
       <li>${tick(x.gap != null && x.gap >= QUAL.gap)} Difference: our ${pct(x.p)} vs the book's fair ${x.book != null ? pct(x.book) : "-"} (gap ${x.gap != null ? (x.gap > 0 ? "+" : "") + Math.round(x.gap * 100) : "-"} percentage points; needs +3)</li>
-      <li>${tick(x.ev != null && x.ev >= QUAL.ev)} Price: offered odds ${x.dec != null ? x.dec.toFixed(2) : "-"} vs our fair odds ${(1 / x.p).toFixed(2)} (offered must beat ours by about 2%)${S.pkBlend && x.ev != null ? ` · EV ${(x.ev * 100).toFixed(1)}%` : ""}</li>
+      <li>${tick(x.ev != null && x.ev >= QUAL.ev)} Price: offered odds ${x.dec != null ? `${x.dec.toFixed(2)} (${beTxt(x.dec)})` : "-"} vs our fair odds ${(1 / x.p).toFixed(2)} (offered must beat ours by about 2%)${S.pkBlend && x.ev != null ? ` · EV ${(x.ev * 100).toFixed(1)}%` : ""}</li>
       <li>${tick(x.dec != null && x.dec >= GOLD.minOdds)} Odds ${x.dec != null ? x.dec.toFixed(2) : "-"} (needs 1.60+)</li>
       <li>${tick(x.p >= GOLD.minP)} Our chance ${pct(x.p)} (needs 55%+)</li>
       <li>${tick(x.gap != null && Math.abs(x.gap) < QUAL.maxGap)} Difference under 10 percentage points (bigger ones usually mean news we do not have)</li>
@@ -3980,7 +4043,7 @@ const up = await load("upcoming.json").catch(() => []);
     const pl = gm?.teams?.flatMap((t) => (t.players || []).map((p) => ({ ...p, tid: t.tid }))).find((p) => String(p.id) === String(x.pl.id));
     const opp = gm?.teams?.find((t) => t.tid !== pl?.tid);
     const d = x.pl.dist?.[x.fam] || [], side = x.over ? "Over" : "Under";
-    const summary = `${side} ${x.line}: we project ${esc(x.median ?? "-")} (80% range ${esc(d[3] ?? "-")}-${esc(d[6] ?? "-")}) in about ${f0(x.pl.proj?.min || pl?.min || 0)} minutes. We say ${pct(x.p)}${x.src === "est" ? ` at his season-average line (${f1(x.estAvg)}); the bookmaker has not posted this prop yet, so there are no odds to compare` : `, the book ${x.book != null ? pct(x.book) : "-"}`}${x.hold != null ? `; holds in ${pct(x.hold)} of the game scripts` : ""}${S.pkBlend && x.ev != null ? `; EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}% at ${x.dec.toFixed(2)}` : x.dec ? `; odds ${x.dec.toFixed(2)} vs our fair ${(1 / x.p).toFixed(2)}` : ""}.`;
+    const summary = `${side} ${x.line}: we project ${esc(x.median ?? "-")} (80% range ${esc(d[3] ?? "-")}-${esc(d[6] ?? "-")}) in about ${f0(x.pl.proj?.min || pl?.min || 0)} minutes. We say ${pct(x.p)}${x.src === "est" ? ` at his season-average line (${f1(x.estAvg)}); the bookmaker has not posted this prop yet, so there are no odds to compare` : `, the book ${x.book != null ? pct(x.book) : "-"}`}${x.hold != null ? `; holds in ${pct(x.hold)} of the game scripts` : ""}${S.pkBlend && x.ev != null ? `; EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}% at ${x.dec.toFixed(2)}` : x.dec ? `; odds ${x.dec.toFixed(2)} (${beTxt(x.dec)}) vs our fair ${(1 / x.p).toFixed(2)}${x.p < 1 / x.dec ? "; below break-even at this price" : ""}` : ""}.`;
     const parts = [];
     if (x.src !== "est") parts.push(`<h4>Gold tests</h4>${goldTests(x)}`); else parts.push(`<h4>Our pick before the bookmaker posts</h4><p>Tested at ${esc(x.line)}, just above or below his season average of ${f1(x.estAvg)}, which is where books usually set the line. Gold needs real odds, so this pick can turn gold only after the bookmaker posts.</p>`);
     parts.push(`<h4>Our projection</h4><p>${f0(x.pl.proj?.min || pl?.min || 0)} minutes · average ${f1(x.mean)} · median ${esc(x.median ?? "-")} · 80% range ${esc(d[3] ?? "-")} to ${esc(d[6] ?? "-")} ${x.word}.${x.thr.length ? ` Chance of reaching: ${x.thr.map(([t, q]) => `${t}+ ${pct(q)}`).join(", ")}.` : ""}</p>${pl ? `<p class="small muted">${propReason(pl)}</p>` : ""}`);
@@ -4027,7 +4090,7 @@ const up = await load("upcoming.json").catch(() => []);
     const gm = GAME[x.gid], sim = SIM[x.gid]; if (!gm) return "";
     const H = T(gm.home).abbr, A = T(gm.away).abbr, l = (x.pick.match(/([+-]?\d+(?:\.\d+)?)\s*$/) || [])[1], line = l != null ? Number(l) : null;
     const pickHome = x.pick.startsWith(H + " "), pickTeam = pickHome ? String(gm.home) : x.pick.startsWith(A + " ") ? String(gm.away) : null;
-    const summary = `${esc(x.pick)}: ${esc(x.ours)}. We say ${pct(x.p)}, the book ${x.book != null ? pct(x.book) : "-"}${x.hold != null ? `; holds in ${pct(x.hold)} of the game scripts` : ""}${S.pkBlend && x.ev != null ? `; EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}% at ${x.dec?.toFixed(2)}` : x.dec ? `; odds ${x.dec.toFixed(2)} vs our fair ${(1 / x.p).toFixed(2)}` : ""}.`;
+    const summary = `${esc(x.pick)}: ${esc(x.ours)}. We say ${pct(x.p)}, the book ${x.book != null ? pct(x.book) : "-"}${x.hold != null ? `; holds in ${pct(x.hold)} of the game scripts` : ""}${S.pkBlend && x.ev != null ? `; EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}% at ${x.dec?.toFixed(2)}` : x.dec ? `; odds ${x.dec.toFixed(2)} (${beTxt(x.dec)}) vs our fair ${(1 / x.p).toFixed(2)}${x.p < 1 / x.dec ? "; below break-even at this price" : ""}` : ""}.`;
     const parts = [`<h4>Gold tests</h4>${goldTests(x)}`];
     parts.push(`<h4>Our projection</h4><p>${esc(A)} ${f1(gm.pred.as)} - ${f1(gm.pred.hs)} ${esc(H)} · ${esc(H)} wins ${pct(gm.pred.pHome)} · pace ${f1(gm.pred.pace)} · close game ${pct(gm.pred.close)} · blowout ${pct(gm.pred.blowout)}.</p>`);
     const rows = (sim?.scenarios || []).filter((sc) => sc.freq >= 0.01 && sc.pHome != null).sort((a, b) => b.freq - a.freq).map((sc) => {
@@ -4086,15 +4149,16 @@ const up = await load("upcoming.json").catch(() => []);
             Object.assign(ref, { line: L, pOver: pO, src: "est" });
             if (mlAdj(fam, Math.max(pO, 1 - pO)) < 0.58) continue; // too close to call at his usual line (after calibration)
           }
-          const over = ref.pOver >= 0.5, praw = Math.max(ref.pOver, 1 - ref.pOver), p = mlAdj(fam, praw);
+          const over = ref.pOver >= 0.5, praw = Math.max(ref.pOver, 1 - ref.pOver), tp = ref.src === "book" ? pubProp(gid, pl.id, fam, over ? "over" : "under", ref.line) : null, p = tp ? tp.calP : mlAdj(fam, praw); /* item 2: the Top-picks chance where there is a Top pick */
           const thr = (pl.thr?.[fam] || []).filter(([x]) => Math.abs(x - ref.line) <= (fam === "pts" || fam === "pra" ? 10 : 3)).slice(0, 4);
-          const x = { gid, pl, fam, word, line: ref.line, over, p, praw, median: ref.median, mean: pl.dist?.[fam]?.[0], thr, src: ref.src, home: sim.home ?? GAME[gid]?.home, away: sim.away ?? GAME[gid]?.away, date: GAME[gid]?.date, estAvg };
+          const x = { gid, pl, fam, word, line: ref.line, over, p, praw, top: !!tp, median: ref.median, mean: pl.dist?.[fam]?.[0], thr, src: ref.src, home: sim.home ?? GAME[gid]?.home, away: sim.away ?? GAME[gid]?.away, date: GAME[gid]?.date, estAvg };
           const po = PROPODDS[gid]?.get(`${pl.id}|${fam}`);
-          if (po && po.line === ref.line) { x.price = over ? po.over : po.under; const bo = noVig(po.over, po.under); x.book = bo == null ? null : over ? bo : 1 - bo; x.bk = `Over ${po.line} ${decOdds(po.over)} · Under ${po.line} ${decOdds(po.under)}`; }
+          if (po && po.line === ref.line && po.tie) { x.tie = true; x.bkAt = po.at; x.bk = `${po.line}: ${decOdds(po.a)} / ${decOdds(po.b)} (over/under side unknown: ESPN's milestone lines did not settle the order)`; }
+          else if (po && po.line === ref.line) { x.price = over ? po.over : po.under; const bo = noVig(po.over, po.under); x.book = bo == null ? null : over ? bo : 1 - bo; x.bk = `Over ${po.line} ${decOdds(po.over)} · Under ${po.line} ${decOdds(po.under)}`; x.bkAt = po.at; }
           x.dec = decOf(x.price); edgeOf(x);
           x.hold = propHold(gid, pl.id, fam, ref.line, over);
           x.dv = devCheck(GAME[gid], pl.id, fam);
-          x.gold = x.qual && x.dec != null && x.dec >= GOLD.minOdds && x.p >= GOLD.minP && !x.wrong && x.hold != null && x.hold >= GOLD.minHold && !x.dv?.unexplained;
+          x.gold = x.qual && x.dec != null && x.dec >= GOLD.minOdds && x.p >= GOLD.minP && !x.wrong && x.hold != null && x.hold >= GOLD.minHold && !x.dv?.unexplained && !x.tie;
           out.push(x);
         }
       }
@@ -4121,7 +4185,7 @@ const up = await load("upcoming.json").catch(() => []);
       const altTxt = (x) => (top.player ? x.label.replace(top.player.n, "").trim() : x.label);
       return `<details class="card pick"><summary>
         <div class="pick-h">${who}<span class="pick-p ${top.p >= 0.95 ? "nc" : ""}">${pct(top.p)}<i class="pick-raw">sim ${pct(top.raw)}</i></span></div>
-        <span class="conf ${top.p >= 0.95 ? "nc" : ""}">${top.p >= 0.95 ? "95%+ near-certain" : "85%+ confidence"}</span>${meter(top.p)}<div class="pick-l"><b>${esc(top.label)}</b></div>
+        <span class="conf ${top.p >= 0.95 ? "nc" : ""}">${top.p >= 0.95 ? "95%+ (our chance)" : "85%+ (our chance)"}</span>${meter(top.p)}<div class="pick-l"><b>${esc(top.label)}</b></div>
         ${g.length > 1 || main ? `<div class="pick-alt">${main ? `<span>Main line ${esc(main.line)}: over ${pct(main.pOver)}</span>` : ""}${g.slice(1, 4).map((x) => `<span>Alt ${esc(altTxt(x))}: ${pct(x.p)}</span>`).join("")}</div>` : ""}
         <div class="pick-why small">${esc(pickLine(top, raw))} <span class="why-l">Why? ›</span></div>
         <div class="pick-m small muted">${esc(T(top.away).abbr)} at ${esc(T(top.home).abbr)} · ${esc(timePH(top.date))} · picks like this came true ${top.hit?.rate != null ? `${esc(top.hit.rate)}%` : "-"} of the time (${num(top.hit?.n || 0)} past picks, ${esc(top.hit?.band || "")})</div>
@@ -4134,54 +4198,56 @@ const up = await load("upcoming.json").catch(() => []);
     const parlays = [["Safest 2 legs", pickLegs(2, 0.92)], ["Balanced 3 legs", pickLegs(3, 0.9)], ["Bigger 4 legs", pickLegs(4, 0.88)]].filter(([, l]) => l);
     const pr = (l) => l.reduce((s2, x) => s2 * x.p, 1), hr = (l) => l.reduce((s2, x) => s2 * ((x.hit?.rate ?? x.p * 100) / 100), 1);
     const sameGame = gids.flatMap((id) => (SIM[id]?.joint || []).slice(0, 2).map((j) => ({ ...j, game: id })));
-    const dayName = (d) => fmtD(board.picks.find((p) => dayKey(p.date) === d).date, { weekday: "short", month: "short", day: "numeric" });
+    const dayName = (d) => (d === dayKey(new Date().toISOString()) ? "Today" : d === dayKey(new Date(Date.now() + 864e5).toISOString()) ? "Tomorrow" : fmtD(board.picks.find((p) => dayKey(p.date) === d).date, { weekday: "short", month: "short", day: "numeric" }));
     app.innerHTML = `${labBack}<h1>Picks</h1>
       <p class="lead">Every player and team prop the simulation puts at 85% or more, with alternative lines and the reasons behind each: the projection, how it holds up in each simulated scenario, his strengths and weaknesses in tonight's spots, coach habits, and hot and cold zones. Times are PH time.</p>
       <div class="note"><b>Nothing here is 100%.</b> Questionable players and near-automatic low lines are left out of the suggested parlays. In the back-test, picks the simulation called 95%+ came true ${band95 ? `${esc(band95.happened)}%` : "about 94%"} of the time${band95 ? ` (${num(band95.n)} picks), so about 1 in ${Math.max(2, Math.round(100 / Math.max(0.5, 100 - band95.happened)))} still missed` : ""}. Player props came true a little less often than stated; team picks were close to stated. Statistical analysis only, not betting advice.</div>
       <div class="filters" role="group" aria-label="Day">${days.map((d) => `<button class="fbtn" type="button" data-pk-day="${esc(d)}" aria-pressed="${d === S.pkDay}">${esc(dayName(d))}</button>`).join("")}</div>
       <label class="small low-tog blend-tog"><input type="checkbox" data-blend-tog ${S.pkBlend ? "checked" : ""}> Show EV figures (expected value from our chance, and a market-blended version). Off by default: we compare lines and our record, not profit.</label>
-      <div class="filters" role="group" aria-label="Prop type">${[["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>
       ${S.pkKind === "main" ? (() => {
         const ml = mainLines(), flaggedML = ml.filter((x) => x.dv?.unexplained && x.p >= 0.55), shown = ml.filter((x) => x.p >= 0.55 && !x.dv?.unexplained).sort((a, b) => (b.gold - a.gold) || (b.qual - a.qual) || (b.p - a.p)).slice(0, 60);
-        const gml = gameMain();
-        const gcard = (x) => `<div class="card pick ml${x.gold ? " gold" : ""}" data-gs="g|${esc(x.gid)}|${esc(x.kind)}">${x.gold ? `<div class="gold-tag">★ Worth a look: edge + odds ${esc(x.dec.toFixed(2))} + ${pct(x.p)} to hit</div>` : ""}<div class="pick-h">${teamLogo(x.home, { size: "sm" })}<span><b>${esc(x.kind)}</b><span class="small muted"> ${esc(T(x.away).abbr)} at ${esc(T(x.home).abbr)}</span></span><span class="pick-p">${pct(x.p)}</span></div>
+        const gmlAll = gameMain(), gml = gmlAll.filter((x) => x.kind === "Moneyline"); // spreads: reference only; totals: leans only (below)
+        const gref = gmlAll.filter((x) => x.kind !== "Moneyline");
+        const gcard = (x) => `<div class="card pick ml${x.gold ? " gold" : ""}" data-gs="g|${esc(x.gid)}|${esc(x.kind)}">${x.gold ? `<div class="gold-tag">★ Gold: our chance ${pct(x.p)} vs the book's fair ${pct(x.book)} · odds ${esc(x.dec.toFixed(2))} (${beTxt(x.dec)})</div>` : ""}<div class="pick-h">${teamLogo(x.home, { size: "sm" })}<span><b>${esc(x.kind)}</b><span class="small muted"> ${esc(T(x.away).abbr)} at ${esc(T(x.home).abbr)}</span></span><span class="pick-p">${pct(x.p)}</span></div>
           <span class="conf ${x.p >= 0.65 ? "nc" : ""}">${x.p >= 0.7 ? "strong lean" : x.p >= 0.6 ? "lean" : x.p >= 0.53 ? "slight lean" : "coin-flip"}</span>${meter(x.p)}
           <div class="pick-l"><b>${esc(x.pick)}</b> <span class="small muted">at the sportsbook main line</span></div>
           ${(() => { const gm3 = GAME[x.gid], ob = ODDS?.games?.[x.gid]; if (!gm3) return ""; const H3 = T(gm3.home).abbr, A3 = T(gm3.away).abbr, om = gm3.pred.hs - gm3.pred.as, ot = gm3.pred.hs + gm3.pred.as;
             const ours = x.kind === "Total" ? `total ${f1(ot)}` : `${om >= 0 ? H3 : A3} −${f1(Math.abs(om))}`;
-            const rawT = x.praw != null && Math.abs(x.praw - x.p) >= 0.005 ? ` (simulation ${pct(x.praw)}, adjusted by our main-line record)` : "";
+            const rawT = x.praw != null && Math.abs(x.praw - x.p) >= 0.005 ? ` (raw simulation ${pct(x.praw)}${x.kind === "Moneyline" ? "" : ", adjusted by our main-line record"})` : "";
             const oursP = x.kind === "Moneyline" ? ` · ${esc(x.pick.replace(" to win", ""))} ${pct(x.p)}${rawT} · fair odds ${(1 / x.p).toFixed(2)}` : ` · our side ${pct(x.p)}${rawT} · fair odds ${(1 / x.p).toFixed(2)}`;
-            const main = !ob ? "not posted yet" : x.kind === "Total" ? `total ${ob.total} · over ${decOdds(ob.overOdds)} / under ${decOdds(ob.underOdds)}` : x.kind === "Spread" ? `${H3} ${ob.spreadHome > 0 ? "+" : ""}${ob.spreadHome} · ${decOdds(ob.spreadOddsHome)} / ${A3} ${decOdds(ob.spreadOddsAway)}` : `${H3} ${decOdds(ob.mlHome)} / ${A3} ${decOdds(ob.mlAway)} (line ${H3} ${ob.spreadHome > 0 ? "+" : ""}${ob.spreadHome})`;
+            const be2 = (a) => `${decOdds(a)} (${beTxt(decOdds(a))})`, main = !ob ? "not posted yet" : x.kind === "Total" ? `total ${ob.total} · over ${be2(ob.overOdds)} / under ${be2(ob.underOdds)}` : x.kind === "Spread" ? `${H3} ${ob.spreadHome > 0 ? "+" : ""}${ob.spreadHome} · ${be2(ob.spreadOddsHome)} / ${A3} ${be2(ob.spreadOddsAway)}` : `${H3} ${be2(ob.mlHome)} / ${A3} ${be2(ob.mlAway)} (line ${H3} ${ob.spreadHome > 0 ? "+" : ""}${ob.spreadHome})`;
             const gap = !ob ? null : x.kind === "Total" ? Math.abs(ot - ob.total) : Math.abs(om - -ob.spreadHome);
             return `<div class="ol-box"><div><span class="ol-k">Our line</span> <b>${esc(ours)}${oursP}</b></div><div class="ref"><span class="ol-k mkt">Main line</span> ${esc(main)}${ob?.fetched ? ` <span class="muted">(as of ${esc(new Date(ob.fetched).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }))} PH)</span>` : ""}</div>${gap != null ? `<div class="small muted">Difference: ${f1(gap)} points. ${esc(discLabel(PTREC, x.kind === "Total" ? "total" : "spread", gap))}</div>` : ""}</div>`; })()}
-          <div class="pick-alt"><span>${esc(x.ours)}</span>${x.book != null ? `<span>book's fair chance ${pct(x.book)}</span>` : ""}<span class="${x.book != null && x.p - x.book >= 0.05 ? "up" : ""}">gap ${x.book != null ? (x.p - x.book > 0 ? "+" : "") + Math.round((x.p - x.book) * 100) : "-"}</span>${x.price != null ? `<span>odds ${esc(decOdds(x.price))}</span>` : ""}${S.pkBlend && x.ev != null ? `<span class="${x.ev > 0 ? "up" : "down"}">EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}%</span>` : ""}${S.pkBlend && x.book != null && decOdds(x.price) !== "-" ? `<span class="blend-ev">market-blended EV ${(() => { const v = (0.3 * x.p + 0.7 * x.book) * Number(decOdds(x.price)) - 1; return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; })()}</span>` : ""}</div>
+          <div class="pick-alt"><span>${esc(x.ours)}</span>${x.book != null ? `<span>book's fair chance ${pct(x.book)}</span>` : ""}<span class="${x.book != null && x.p - x.book >= 0.05 ? "up" : ""}">gap ${x.book != null ? (x.p - x.book > 0 ? "+" : "") + Math.round((x.p - x.book) * 100) : "-"}</span>${x.price != null ? `<span>odds ${esc(decOdds(x.price))} · ${beTxt(decOdds(x.price))}</span>` : ""}${S.pkBlend && x.ev != null ? `<span class="${x.ev > 0 ? "up" : "down"}">EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}%</span>` : ""}${S.pkBlend && x.book != null && decOdds(x.price) !== "-" ? `<span class="blend-ev">market-blended EV ${(() => { const v = (0.3 * x.p + 0.7 * x.book) * Number(decOdds(x.price)) - 1; return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; })()}</span>` : ""}</div>${x.price != null ? beTag(x.p, decOdds(x.price)) : ""}
           ${x.hold != null ? `<div class="small">Scenario check: our side is ahead in <b>${pct(x.hold)}</b> of the game scripts (likelihood-weighted; the scripts overlap, so this is a robustness check, not a probability)${x.libFor || x.libAgainst ? ` · scenario library: ${x.libFor} for, ${x.libAgainst} against` : ""}</div>` : ""}
-          <div class="small ${x.qual ? "qual" : "muted"}">${x.wrong ? `⚠ Big difference: our chance is ${Math.round(Math.abs(x.gap) * 100)} percentage points from the bookmaker's${x.mgap != null ? ` (${f1(Math.abs(x.mgap))} points apart on the line)` : ""}. Check the latest injury news first.` : x.qual ? "✓ Meaningful difference: our chance is 3-10 percentage points above the bookmaker's, at a price worth it by our numbers." : "Small difference at this price."}</div>
+          <div class="small ${x.qual ? "qual" : "muted"}">${x.wrong ? `⚠ Big difference: our chance is ${Math.round(Math.abs(x.gap) * 100)} percentage points from the bookmaker's${x.mgap != null ? ` (${f1(Math.abs(x.mgap))} points apart on the line)` : ""}. Check the latest injury news first.` : x.qual ? `✓ Our chance ${pct(x.p)} vs the book's fair ${pct(x.book)} (3-10 points apart).` : "Small difference at this price."}</div>
           ${x.mgap != null && Math.abs(x.mgap) >= 6 && !x.wrong ? `<div class="small" style="color:var(--warn)">⚠ Our margin differs from the bookmaker's by ${f1(Math.abs(x.mgap))} points. Check the latest injury report before trusting our number.</div>` : ""}
           ${gameWhy(x)}
           <div class="pick-m small muted">${x.date ? esc(timePH(x.date)) + " · " : ""}<a href="#/game/${esc(x.gid)}">Game page ›</a></div></div>`;
-        const card = (x) => `<div class="card pick ml${x.gold ? " gold" : ""}" data-gs="p|${esc(x.gid)}|${esc(x.pl.id)}|${esc(x.fam)}">${x.gold ? `<div class="gold-tag">★ Worth a look: edge + odds ${esc(x.dec.toFixed(2))} + ${pct(x.p)} to hit</div>` : ""}<div class="pick-h">${avatar(x.pl.id, x.pl.n, { size: "sm" })}<span><b>${esc(x.pl.n)}</b><span class="small muted"> ${esc(T(x.pl.side === 0 ? x.home : x.away).abbr || "")} · ${esc(x.word)}</span></span><span class="pick-p">${pct(x.p)}</span></div>
+        const card = (x) => `<div class="card pick ml${x.gold ? " gold" : ""}" data-gs="p|${esc(x.gid)}|${esc(x.pl.id)}|${esc(x.fam)}">${x.gold ? `<div class="gold-tag">★ Gold: our chance ${pct(x.p)} vs the book's fair ${pct(x.book)} · odds ${esc(x.dec.toFixed(2))} (${beTxt(x.dec)})</div>` : ""}<div class="pick-h">${avatar(x.pl.id, x.pl.n, { size: "sm" })}<span><b>${esc(x.pl.n)}</b><span class="small muted"> ${esc(T(x.pl.side === 0 ? x.home : x.away).abbr || "")} · ${esc(x.word)}</span></span><span class="pick-p">${pct(x.p)}</span></div>
           <span class="conf ${x.p >= 0.65 ? "nc" : ""}">${x.p >= 0.7 ? "strong lean" : x.p >= 0.62 ? "lean" : "slight lean"}</span>${meter(x.p)}
           <div class="pick-l"><b>${x.over ? "Over" : "Under"} ${esc(x.line)} ${esc(x.word)}</b> <span class="small ${x.src === "est" ? "est-tag" : "muted"}">${x.src === "est" ? `our pick at his average (${f1(x.estAvg)}: this season blended with last while this season is short) · bookmaker line not posted yet` : "sportsbook main line"}</span></div>
-          <div class="ol-box"><div><span class="ol-k">Our line</span> median ${esc(x.median ?? "-")} · ${x.over ? "over" : "under"} ${esc(x.line)} ${pct(x.p)}${Math.abs(x.praw - x.p) >= 0.005 ? ` (simulation ${pct(x.praw)}, adjusted by our main-line record)` : ""} · fair odds ${(1 / x.p).toFixed(2)}</div>${x.bk ? `<div><span class="ol-k mkt">Main line</span> ${esc(x.bk)}</div>` : `<div><span class="ol-k mkt">Main line</span> not posted yet</div>`}</div>
-          ${x.price != null ? `<div class="pick-alt"><span>odds ${esc(decOdds(x.price))}</span><span>book's fair chance ${pct(x.book)}</span><span class="${(x.gap ?? 0) >= 0.05 ? "up" : ""}">gap ${(x.gap > 0 ? "+" : "") + Math.round(x.gap * 100)}</span>${S.pkBlend && x.ev != null ? `<span class="${x.ev > 0 ? "up" : "down"}">EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}%</span>` : ""}${S.pkBlend && x.book != null && decOdds(x.price) !== "-" ? `<span class="blend-ev">market-blended EV ${(() => { const v = (0.3 * x.p + 0.7 * x.book) * Number(decOdds(x.price)) - 1; return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; })()}</span>` : ""}</div>` : ""}
+          <div class="ol-box"><div><span class="ol-k">Our line</span> median ${esc(x.median ?? "-")} · ${x.over ? "over" : "under"} ${esc(x.line)} ${pct(x.p)}${x.top ? " (Top pick, calibrated chance)" : ""}${Math.abs(x.praw - x.p) >= 0.005 ? ` (raw simulation ${pct(x.praw)}${x.top ? "" : ", adjusted by our main-line record"})` : ""} · fair odds ${(1 / x.p).toFixed(2)}</div>${x.bk ? `<div><span class="ol-k mkt">Main line</span> ${esc(x.bk)}</div><div class="small muted inf-note">${x.tie ? "Over/under order could not be inferred from ESPN's milestone lines, so no side is named and no Gold tag" : "over/under order inferred from ESPN's milestone lines"}${x.bkAt ? ` · prices read ${esc(new Date(x.bkAt).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }))} PH` : ""}</div>` : `<div><span class="ol-k mkt">Main line</span> not posted yet</div>`}</div>
+          ${x.price != null ? `${beTag(x.p, decOdds(x.price))}<div class="pick-alt"><span>odds ${esc(decOdds(x.price))} · ${beTxt(decOdds(x.price))}</span><span>book's fair chance ${pct(x.book)}</span><span class="${(x.gap ?? 0) >= 0.05 ? "up" : ""}">gap ${(x.gap > 0 ? "+" : "") + Math.round(x.gap * 100)}</span>${S.pkBlend && x.ev != null ? `<span class="${x.ev > 0 ? "up" : "down"}">EV ${x.ev > 0 ? "+" : ""}${(x.ev * 100).toFixed(1)}%</span>` : ""}${S.pkBlend && x.book != null && decOdds(x.price) !== "-" ? `<span class="blend-ev">market-blended EV ${(() => { const v = (0.3 * x.p + 0.7 * x.book) * Number(decOdds(x.price)) - 1; return (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; })()}</span>` : ""}</div>` : ""}
           ${x.hold != null ? `<div class="small">Scenario check: his average is on our side in <b>${pct(x.hold)}</b> of the game scripts (likelihood-weighted robustness check, not a probability)</div>` : ""}
-          ${x.price != null ? `<div class="small ${x.qual ? "qual" : "muted"}">${x.wrong ? `⚠ Big difference: ${Math.round(Math.abs(x.gap) * 100)} percentage points from the bookmaker's chance. Check the latest news first.` : x.qual ? "✓ Meaningful difference (3-10 percentage points above the bookmaker)." : "No qualifying edge at this price."}</div>` : ""}
+          ${x.price != null ? `<div class="small ${x.qual ? "qual" : "muted"}">${x.wrong ? `⚠ Big difference: ${Math.round(Math.abs(x.gap) * 100)} percentage points from the bookmaker's chance. Check the latest news first.` : x.qual ? `✓ Our chance ${pct(x.p)} vs the book's fair ${pct(x.book)} (3-10 points apart).` : "No qualifying edge at this price."}</div>` : ""}
           <div class="pick-alt"><span>Our median ${esc(x.median ?? "-")}${x.mean != null ? ` · average ${f1(x.mean)}` : ""}</span>${x.thr.map(([t, q]) => `<span>${esc(t)}+: ${pct(q)}</span>`).join("")}</div>
           ${x.dv ? `<div class="small" style="color:${x.dv.unexplained ? "var(--warn)" : "inherit"}">${x.dv.unexplained ? "⚠ Check this one:" : "Note:"} we project ${f1(x.dv.proj)} vs his average ${f1(x.dv.avg)} ${esc(x.dv.basis)} (${x.dv.dev > 0 ? "+" : ""}${Math.round(x.dv.dev * 100)}%). ${x.dv.unexplained ? "No injury, minutes or role reason explains a gap this size, so it is kept out of gold picks, 85%+ lists and parlays." : `Reason: ${esc(x.dv.reasons.join(", "))}.`}</div>` : ""}
           ${propWhy(x)}
           <div class="pick-m small muted">${esc(T(x.away).abbr)} at ${esc(T(x.home).abbr)}${x.date ? ` · ${esc(timePH(x.date))}` : ""} · <a href="#/game/${esc(x.gid)}">Game page ›</a></div></div>`;
-        return `${gml.some((x) => x.gold) || ml.some((x) => x.gold) ? `<div class="gold-strip"><b>★ Gold picks</b>${gml.filter((x) => x.gold).map((x) => `<details class="gs-i"><summary><span>${esc(x.pick)}</span> <i>${esc(T(x.away).abbr)}@${esc(T(x.home).abbr)} · odds ${esc(x.dec.toFixed(2))} · ${pct(x.p)} · robust in ${pct(x.hold)} of scripts</i></summary><p class="small">${goldGameSum(x)}</p><a class="go small" href="#/game/${esc(x.gid)}">Game page ›</a> <button class="btn sm" type="button" data-gs-go="g|${esc(x.gid)}|${esc(x.kind)}">Full analysis ›</button></details>`).join("")}${ml.filter((x) => x.gold).slice(0, 12).map((x) => `<details class="gs-i"><summary><span>${esc(shortName(x.pl.n))} ${x.over ? "over" : "under"} ${esc(x.line)} ${esc(x.word)}</span> <i>odds ${esc(x.dec.toFixed(2))} · ${pct(x.p)} · robust in ${pct(x.hold)} of scripts</i></summary><p class="small">${goldPropSum(x)}</p><a class="go small" href="#/game/${esc(x.gid)}">Game page ›</a> <button class="btn sm" type="button" data-gs-go="p|${esc(x.gid)}|${esc(x.pl.id)}|${esc(x.fam)}">Full analysis ›</button></details>`).join("")}<span class="small muted">Gold = our chance 3-10 points above the bookmaker's main line at a price that is worth it by our numbers, decimal odds 1.60+, our chance 55%+, robust in 60%+ of the game scripts and tonight's scenario library not against it. Statistical comparison, not betting advice.</span></div>` : `<div class="note small">No gold picks on this day: nothing combines a meaningful difference (3-10 points), odds of 1.60+, a 55%+ chance and support across our scenarios.</div>`}
+        return `${gml.some((x) => x.gold) || ml.some((x) => x.gold) ? `<div class="gold-strip"><b>★ Gold picks</b>${gml.filter((x) => x.gold).map((x) => `<details class="gs-i"><summary><span>${esc(x.pick)}</span> <i>${esc(T(x.away).abbr)}@${esc(T(x.home).abbr)} · our chance ${pct(x.p)} vs the book's fair ${pct(x.book)} · odds ${esc(x.dec.toFixed(2))}, ${beTxt(x.dec)} · our side ahead in ${pct(x.hold)} of the game scripts (robustness check, not a probability)</i></summary><p class="small">${goldGameSum(x)}</p><a class="go small" href="#/game/${esc(x.gid)}">Game page ›</a> <button class="btn sm" type="button" data-gs-go="g|${esc(x.gid)}|${esc(x.kind)}">Full analysis ›</button></details>`).join("")}${ml.filter((x) => x.gold).slice(0, 12).map((x) => `<details class="gs-i"><summary><span>${esc(shortName(x.pl.n))} ${x.over ? "over" : "under"} ${esc(x.line)} ${esc(x.word)}</span> <i>our chance ${pct(x.p)}${x.top ? " (Top pick)" : ""} vs the book's fair ${pct(x.book)} · odds ${esc(x.dec.toFixed(2))}, ${beTxt(x.dec)} · his average on our side in ${pct(x.hold)} of the game scripts (robustness check, not a probability)</i></summary><p class="small">${goldPropSum(x)}</p><a class="go small" href="#/game/${esc(x.gid)}">Game page ›</a> <button class="btn sm" type="button" data-gs-go="p|${esc(x.gid)}|${esc(x.pl.id)}|${esc(x.fam)}">Full analysis ›</button></details>`).join("")}<span class="small muted">${ml.some((x) => x.gold) ? (() => { const at = Math.max(0, ...ml.filter((x) => x.gold && x.bkAt).map((x) => x.bkAt)); return `Player prop prices: over/under order inferred from ESPN's milestone lines${at ? `, prices read ${esc(new Date(at).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }))} PH` : ""}; a prop whose order the milestone lines do not settle names no side and is never Gold. `; })() : ""}Gold = our chance 3-10 points above the book's fair chance (its price with the margin removed) at the main line, decimal odds 1.60+, our chance 55%+, our side ahead in 60%+ of the game scripts and tonight's scenario library not against it. Our chance is the published one (the calibrated Top-picks chance where there is a Top pick). Break-even = the hit rate a price needs (1 ÷ price). Statistical analysis only, not betting advice.</span></div>` : `<div class="note small">No gold picks on this day: nothing combines a meaningful difference (3-10 points), odds of 1.60+, a 55%+ chance and support across our scenarios.</div>`}
           <h2 class="pk-sec">Game lines</h2>
           ${gml.length && !gml.some((x) => x.qual) ? `<div class="note"><b>No qualifying edge today.</b> On every game line our chance is within 5 points of the bookmaker's fair chance or the expected value is under +3%. A high chance alone is not an edge.</div>` : ""}
           ${gml.length ? gml.map(gcard).join("") : `<p class="empty">No sportsbook game lines for this day yet (they usually post a day or two before).</p>`}
-          <h2 class="pk-sec">Player props</h2><p class="small muted">Prices are compared as odds: our fair odds (1 ÷ our chance) against the offered odds. The bookmaker is a reference and never changes our numbers. A difference of 10+ percentage points in chance is flagged as a big difference, never as an edge. Expected-value figures appear only with the "Show EV figures" switch. Player prop prices come from the same bookmaker's pre-game prop feed; the over/under order is checked against its milestone prices. Statistical comparison, not betting advice.</p>
+          ${gref.length ? `<div class="card"><h3>Spreads and totals</h3><ul class="plain">${gref.map((x) => `<li class="small">${esc(T(x.away).abbr)} at ${esc(T(x.home).abbr)} · <b>${x.kind === "Spread" ? "Spread" : "Total"}</b> ${x.kind === "Spread" ? `line ${(() => { const ob = ODDS?.games?.[x.gid]; return ob && Number.isFinite(ob.spreadHome) ? `${esc(T(x.home).abbr)} ${ob.spreadHome > 0 ? "+" : ""}${ob.spreadHome}` : "-"; })()} · ${esc(x.ours)} <span class="muted">(reference only, no pick)</span>` : `${esc(x.pick.startsWith("Over") ? "lean over" : "lean under")} ${esc(x.pick.split(" ")[1])} · ${esc(x.ours)} <span class="muted">(lean only, no %)</span>`}</li>`).join("")}</ul><p class="small muted">Spreads are reference only: our tests found no spread edge, so we never make a spread pick. Totals are shown as leans only, without a chance figure. Statistical analysis only, not betting advice.</p></div>` : ""}
+          <h2 class="pk-sec">Player props</h2><p class="small muted">Prices are compared as odds: our fair odds (1 ÷ our chance) against the offered odds. The bookmaker is a reference and never changes our numbers. A difference of 10+ percentage points in chance is flagged as a big difference, never as an edge. Expected-value figures appear only with the "Show EV figures" switch. Player prop prices come from the same bookmaker's pre-game prop feed; the over/under order is inferred from ESPN's milestone lines (when they do not settle it, no side is named and the prop cannot be Gold). Statistical comparison, not betting advice.</p>
           <p class="small muted">Player props at the <b>sportsbook's main line</b> (the line you would actually see, e.g. 22.5 points), with our lean and our chance from 10,000 simulations. The book only sets which line is tested: our chance is our own model, never the odds. These sit between 55% and 75% because main lines are set close to even; that is normal. Each chance is adjusted by how our past main-line picks in that stat really did, so stats where our leans have not held up sit closer to 50%. The chips show our chance at nearby lines.</p>${mlCalNote() ? `<details class="more"><summary class="small">Our main-line record by market</summary><p class="small">${esc(mlCalNote())}</p></details>` : ""}
           ${shown.length ? shown.map(card).join("") : `<p class="empty">No player picks for this day yet: games that have started are left out (open the game's Live tab instead). Our own main line for every player is on each game page (Players tab).</p>`}
           ${flaggedML.length ? `<details class="more"><summary>⚠ ${flaggedML.length} flagged props kept out (projection 30%+ from the season average with no named reason)</summary><ul class="plain small">${flaggedML.map((x) => `<li>${esc(x.pl.n)}: ${x.over ? "over" : "under"} ${esc(x.line)} ${esc(x.word)} · we project ${f1(x.dv.proj)} vs his average ${f1(x.dv.avg)} (${x.dv.dev > 0 ? "+" : ""}${Math.round(x.dv.dev * 100)}%)</li>`).join("")}</ul><p class="small muted">These may be right (a role change we have not named) or a data problem. Check the news before trusting them.</p></details>` : ""}
           ${ml.length > shown.length + flaggedML.length ? `<p class="small muted">${ml.length - shown.length - flaggedML.length} more lines are close to 50/50 and left out.</p>` : ""}`;
       })()
-      : S.pkKind !== "parlay" ? `<div class="filters" role="group" aria-label="Confidence">${[["all", "85% and up"], ["95", "Near-certain 95%+"], ["85", "85-94%"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-band="${k}" aria-pressed="${S.pkBand === k}">${l}</button>`).join("")}</div>
+      : S.pkKind !== "parlay" ? `<div class="filters" role="group" aria-label="Confidence">${[["all", "85% and up"], ["95", "95%+ (our chance)"], ["85", "85-94%"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-band="${k}" aria-pressed="${S.pkBand === k}">${l}</button>`).join("")}</div>
         <label class="small low-tog"><input type="checkbox" id="pk-low" ${S.pkLow ? "checked" : ""}> Include very safe lines (far below the player's main line, e.g. 10+ points when his line is 22.5)</label>
         <p class="small muted">${cards.length} ${cards.length === 1 ? "pick" : "picks"}. The big number is the chance adjusted for how often the simulation's figures really came true for that market in past games (the raw simulation figure is under it; player props run a few points over-confident, so they are pulled down). Tap a pick for why. "Alt" lines are other versions of the same prop.</p>
         ${cards.slice(0, 80).map(card).join("") || `<p class="empty">No picks in this filter.</p>`}${cards.length > 80 ? `<p class="small muted">Showing the 80 strongest of ${cards.length}.</p>` : ""}`
@@ -4190,6 +4256,7 @@ const up = await load("upcoming.json").catch(() => []);
           <div class="statgrid" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><b>${pct(pr(l))}</b><span>Adjusted chance</span></div><div class="stat"><b>${pct(hr(l))}</b><span>Using past hit rates</span></div></div></div>`).join("") || `<p class="empty">Not enough strong legs (88%+ after adjustment, no questionable players, no low lines) in separate games on this day.</p>`}
         ${sameGame.length ? `<div class="card"><h2>Same-game combinations</h2><p class="small muted">These legs are linked (a team win and its star scoring big tend to go together), so their chance is counted directly from the 10,000 simulated games, never multiplied. Shown for information, not as picks: most are well under 50%, and where the two numbers are close the legs barely affect each other.</p><ul class="plain">${sameGame.map((j) => `<li class="spread"><span>${esc(j.label)} <span class="muted">(${esc(T(GAME[j.game]?.away).abbr)} at ${esc(T(GAME[j.game]?.home).abbr)})</span></span><span class="num">${pct(j.p)} <span class="muted">vs ${pct(j.ifUnrelated)} if unrelated</span></span></li>`).join("")}</ul></div>` : ""}`}`;
     app.querySelectorAll("[data-pk-day]").forEach((b) => b.addEventListener("click", () => { S.pkDay = b.dataset.pkDay; route(); }));
+    chipIntoView(app.querySelector('.filters[aria-label="Day"]'));
     app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; if (S.pkKind === "log" || S.pkKind === "top10") vPicks(); else draw(); }));
     app.querySelectorAll("[data-gs-go]").forEach((b) => b.addEventListener("click", () => { const c = app.querySelector(`[data-gs="${b.dataset.gsGo}"]`); if (!c) return; c.querySelector(".gw-more")?.setAttribute("open", ""); window.scrollTo({ top: c.getBoundingClientRect().top + window.scrollY - 80, behavior: "auto" }); }));
     app.querySelector("[data-blend-tog]")?.addEventListener("change", (e) => { S.pkBlend = e.target.checked; try { localStorage.setItem("pkBlend", S.pkBlend ? "1" : ""); } catch { /* */ } draw(); });
@@ -4457,26 +4524,29 @@ function linesBlock(g, L) { const o = S.oddsPub?.games?.[g.id], ph = g.pred.pHom
   // book's line (margin spread about 13 points, total about 18, as in our game-page simulations)
   const SDM = 13, SDT = 18, pCover = Number.isFinite(o?.spreadHome) ? 1 - pNorm((-o.spreadHome - pm) / SDM) : null, pOver = Number.isFinite(o?.total) ? 1 - pNorm((o.total - pt) / SDT) : null;
   const gapS = Number.isFinite(o?.spreadHome) ? Math.abs(pm + o.spreadHome) : 0; // our margin vs the book's line
-  const call = o ? [{ t: ph >= 0.5 ? `${H} ML` : `${A} ML`, p: mlAdj("winner", Math.max(ph, 1 - ph)) }, pCover != null ? { t: pCover >= 0.5 ? `${H} ${o.spreadHome > 0 ? "+" : ""}${o.spreadHome}` : `${A} ${-o.spreadHome > 0 ? "+" : ""}${-o.spreadHome}`, p: mlAdj("spread", Math.max(pCover, 1 - pCover)), big: gapS >= 5 } : null, pOver != null ? { t: `${pOver >= 0.5 ? "Over" : "Under"} ${o.total}`, p: mlAdj("total", Math.max(pOver, 1 - pOver)) } : null].filter(Boolean) : [];
+  // spreads: reference only (no call); totals: a lean only, no chance figure (2026-12-14)
+  void gapS; const call = o ? [{ t: ph >= 0.5 ? `${H} ML` : `${A} ML`, p: mlAdj("winner", Math.max(ph, 1 - ph)) }, pOver != null ? { t: `${pOver >= 0.5 ? "Over" : "Under"} ${o.total}`, p: null, lean: true } : null].filter(Boolean) : [];
   const tone = (q) => (q >= 0.75 ? "c-green" : q >= 0.5 ? "c-yellow" : q < 0.4 ? "c-red" : "");
   /* FINISHED GAME: grade each call against the final score and each prop against the final box score (hit, miss or push) */
   const lv = (S.liveData?.games || []).find((x) => x.id === g.id && x.state === "post"), fin = lv ? { hs: +lv.hs, as: +lv.as } : null;
   const mark = (r) => (r == null ? "" : r === "push" ? '<b class="hm push">• Push</b> ' : r ? '<b class="hm up">✓</b> ' : '<b class="hm dn">✗</b> ');
   if (fin && o) { const m = fin.hs - fin.as, tot = fin.hs + fin.as;
     call[0].r = (m > 0) === (ph >= 0.5);
-    if (pCover != null && call[1]) { const cv = pCover >= 0.5 ? m + o.spreadHome : -(m + o.spreadHome); call[1].r = cv === 0 ? "push" : cv > 0; }
     const tc = call.find((c) => /^(Over|Under) /.test(c.t)); if (tc) { const d = tc.t.startsWith("Over") ? tot - o.total : o.total - tot; tc.r = d === 0 ? "push" : d > 0; } }
   // top player props at the SPORTSBOOK MAIN LINE: our chance at the book's own line, Over or Under, one per player and stat
   const famN = { pts: "pts", reb: "reb", ast: "ast", tpm: "3PM" }, seenP = new Set();
   const picks = (S.boardPub?.picks || []).filter((q) => String(q.game) === String(g.id) && q.player && q.comparison?.bookLine != null && q.comparison.ourProbAtBookLine != null).map((q) => { const c = q.comparison.ourProbAtBookLine; return { pid: String(q.player.id), k: q.player.id + "|" + q.fam, n: q.player.n, fam: q.fam, line: q.comparison.bookLine, side: c >= 0.5 ? "Over" : "Under", p: mlAdj(q.fam, Math.max(c, 1 - c)) }; }).sort((a, b) => b.p - a.p).filter((q) => (seenP.has(q.k) ? false : seenP.add(q.k))).slice(0, 3);
   for (const q of picks) { const h = hrOf(g.id, q.pid, q.fam); if (h && h.line === q.line) q.l10 = q.side === h.side ? h.l10 : [h.l10[1] - h.l10[0], h.l10[1]]; }
+  // round-3 QA item 2: after the three are chosen (selection unchanged), show the published Top-picks chance where a Top pick exists
+  // for the same player, stat, side and line, as the board does; otherwise label the figure as the raw simulation
+  for (const q of picks) { const tp = pubProp(g.id, q.pid, q.fam, q.side.toLowerCase(), q.line); if (tp && tp.calP != null) { q.p = tp.calP; q.top = true; } }
   if (lv?.box) for (const q of picks) { const b = lv.box[q.pid], v = b ? b[["pts", "reb", "ast", "tpm"].indexOf(q.fam)] : null; if (v != null) { const d = q.side === "Over" ? v - q.line : q.line - v; q.r = d === 0 ? "push" : d > 0; q.act = v; } }
   return `<div class="gl-t"><div class="gl-r gl-h"><span></span><span>Ours</span><span>Sportsbook</span></div>
     <div class="gl-r"><span>Moneyline</span><span>${esc(A)} ${ml(fairML(1 - ph))} · ${esc(H)} ${ml(fairML(ph))}</span><span>${o ? `${esc(A)} ${ml(o.mlAway)} · ${esc(H)} ${ml(o.mlHome)}` : "-"}</span></div>
     <div class="gl-r"><span>Spread</span><span>${esc(T(L.fav).abbr)} ${spreadTxt(L.spread)}</span><span>${o && Number.isFinite(o.spreadHome) ? `${esc(H)} ${o.spreadHome > 0 ? "+" : ""}${o.spreadHome}` : "-"}</span></div>
     <div class="gl-r"><span>Total</span><span>${L.total.toFixed(1)}</span><span>${o && Number.isFinite(o.total) ? o.total : "-"}</span></div></div>
-    ${call.length ? `<div class="gc-x gl-call"><b>${fin && o ? `Our call at the main line · ${call.filter((c) => c.r === true).length}/${call.filter((c) => c.r != null && c.r !== "push").length} hit` : "Our call at the main line"}:</b> ${call.map((c) => `<span class="chip ${c.big ? "" : tone(c.p)}"${c.big ? ' title="We disagree with the line by 5+ points: in our graded games such spread calls covered only about a third of the time, usually because of late news we did not have"' : ""}>${mark(c.r)}${esc(c.t)} · ${pct(c.p)}${c.big ? " · ⚠ 5+ pts off the line, low trust" : ""}</span>`).join(" ")}</div>` : ""}
-    <div class="gc-x gl-call"><b>${picks.some((q) => q.r != null) ? `Top props at the main line · ${picks.filter((q) => q.r === true).length}/${picks.filter((q) => q.r != null && q.r !== "push").length} hit` : "Top props at the main line"}:</b> ${picks.length ? picks.map((q) => `<span class="chip ${tone(q.p)}">${mark(q.r)}${esc(shortName(q.n))} ${q.side} ${q.line} ${famN[q.fam] || q.fam} · ${pct(q.p)}${q.l10 ? ` <span class="hm-a">L10 ${q.l10[0]}/${q.l10[1]}</span>` : ""}${q.act != null ? ` <span class="hm-a">(${q.act})</span>` : ""}</span>`).join(" ") : `<span class="small muted">no sportsbook prop lines posted yet</span>`}</div>`; }
+    ${call.length ? `<div class="gc-x gl-call"><b>${fin && o ? `Our call at the main line · ${call.filter((c) => c.r === true).length}/${call.filter((c) => c.r != null && c.r !== "push").length} hit` : "Our call at the main line"}:</b> ${call.map((c) => `<span class="chip ${c.big || c.p == null ? "" : tone(c.p)}"${c.big ? ' title="We disagree with the line by 5+ points: in our graded games such spread calls covered only about a third of the time, usually because of late news we did not have"' : ""}>${mark(c.r)}${c.lean ? `total lean: ${esc(c.t)} (no %)` : `${esc(c.t)} · ${pct(c.p)}`}</span>`).join(" ")} <span class="small muted">Spread: reference only, no pick.</span></div>` : ""}
+    <div class="gc-x gl-call"><b>${picks.some((q) => q.r != null) ? `Top props at the main line · ${picks.filter((q) => q.r === true).length}/${picks.filter((q) => q.r != null && q.r !== "push").length} hit` : "Top props at the main line"}:</b> ${picks.length ? picks.map((q) => `<span class="chip ${tone(q.p)}">${mark(q.r)}${esc(shortName(q.n))} ${q.side} ${q.line} ${famN[q.fam] || q.fam} · ${pct(q.p)} <span class="hm-a">${q.top ? "Top pick" : "raw simulation"}</span>${q.l10 ? ` <span class="hm-a">L10 ${q.l10[0]}/${q.l10[1]}</span>` : ""}${q.act != null ? ` <span class="hm-a">(${q.act})</span>` : ""}</span>`).join(" ") : `<span class="small muted">no sportsbook prop lines posted yet</span>`}</div>`; }
 // HIT RATES (scripts/hitrates.mjs): how often a player or team beat tonight's sportsbook main line in past games.
 // Counts only, shown next to our projections; the model never uses them.
 const HR_FAM = { pts: "Points", reb: "Rebounds", ast: "Assists", tpm: "3PT made" };
@@ -4494,7 +4564,7 @@ async function hitFill(gid) { const box = document.getElementById("g-hit"); if (
     const teamRows = (G.team || []).map((x) => `<div class="hr-row"><div class="hr-top">${teamLogo(x.t)}<div><b>${esc(T(x.t).abbr)}</b><div class="hr-line">${x.kind === "tt" ? `${x.side} ${x.line} team total` : `${x.side === "Cover" ? "Covers" : "Fails to cover"} ${x.line > 0 ? "+" : ""}${x.line}`}</div></div></div><div class="hr-cells">${hrCell(x.l5, "L5")}${hrCell(x.l10, "L10")}${hrCell(x.l20, "L20")}${hrCell(x.vs, "vs " + T(x.t === G.home ? G.away : G.home).abbr)}${hrCell(x.ha, x.home ? "Home" : "Away")}</div></div>`).join("");
     box.innerHTML = `<section class="card" id="g-hitc"><h2>Hit rates at the sportsbook main line</h2>
       <p><a class="go" href="#/cheats">Cheatsheet for every game ›</a></p>
-      <p class="small muted">How often each player beat tonight's book line in his past games (L5, L10, L20 = last 5, 10, 20 games). Green 75%+, yellow 50%+, red under 40%. Counts only: shown next to our projections, never used by the model. Pushes are left out.</p>
+      <p class="small muted">How often each player beat tonight's book line in his past games (L5, L10, L20 = last 5, 10, 20 games). Green 75%+, yellow 50%+, red under 40%. Counts only: shown next to our projections, never used by the model. Pushes are left out.${G.outProps?.length ? ` Left off, listed Out: ${esc([...new Set(G.outProps.map((x) => `${x.n} (${x.out})`))].join(", "))}.` : ""} Statistical analysis only, not betting advice.</p>
       <div class="filters" role="group" aria-label="Stat">${[["all", "All"], ["pts", "Points"], ["reb", "Rebounds"], ["ast", "Assists"], ["tpm", "3PT"]].map(([k, l]) => `<button class="fbtn" type="button" data-hrf="${k}" aria-pressed="${st.fam === k}">${l}</button>`).join("")}<button class="fbtn" type="button" data-hrm aria-pressed="${st.min > 0}">L10 75%+ only</button></div>
       ${list.length ? list.map(hrPropRow).join("") : '<p class="small muted">No props match.</p>'}
       ${teamRows ? `<h3 style="margin-top:14px">Team total and spread</h3>${teamRows}` : ""}</section>`; };
@@ -4533,7 +4603,8 @@ async function barsFill(p, ng) { const box = document.getElementById("p-bars"); 
 async function vCheats() {
   if (!S.hr) S.hr = await load("hitrates.json").catch(() => null);
   const games = S.hr?.games || {}, all = [], teams = [];
-  for (const [gid, G] of Object.entries(games)) { for (const x of G.props) all.push({ ...x, gid, date: G.date }); for (const x of G.team || []) teams.push({ ...x, gid, date: G.date, opp: x.t === G.home ? G.away : G.home }); }
+  const outN = []; /* props of players listed Out (hitrates.json outProps, item 4): never in the lists, named below */
+  for (const [gid, G] of Object.entries(games)) { for (const x of G.props) if (!x.out) all.push({ ...x, gid, date: G.date }); for (const x of G.outProps || []) outN.push({ ...x, gid }); for (const x of G.team || []) teams.push({ ...x, gid, date: G.date, opp: x.t === G.home ? G.away : G.home }); }
   const st = S.chs || (S.chs = { bar: 1, day: "all" });
   const draw = () => {
     const ok = (a, minN) => a && a[1] >= minN && a[0] / a[1] >= st.bar, byRate = (k) => (a, b) => b[k][0] / b[k][1] - a[k][0] / a[k][1] || b[k][1] - a[k][1];
@@ -4551,10 +4622,12 @@ async function vCheats() {
     app.innerHTML = `<h1>Cheatsheet</h1>
       <p class="lead">Today's and tomorrow's sportsbook main-line props, grouped by the games they hit in. Tap one for the game page with every split.</p>
       <p class="small muted">Counts of past games only (pushes left out). They are shown next to our projections and are never used by the model. A perfect run in a small sample often ends, so check our chance on the game page too.</p>
+      <p class="small muted disc">Statistical analysis only, not betting advice.</p>
       <div class="filters" role="group" aria-label="Hit rate">${[[1, "Hit every game"], [0.8, "80%+"]].map(([v, l]) => `<button class="fbtn" type="button" data-chb="${v}" aria-pressed="${st.bar === v}">${l}</button>`).join("")}</div>
       ${all.length || teams.length ? "" : '<p class="muted">The sportsbook has not posted prop lines for the next games yet. Check back after the next refresh.</p>'}
       ${G.map(([h, list, f]) => list.length ? `<section class="card"><h2>${h} <span class="cnt">${list.length}</span></h2>${list.slice(0, 12).map((x) => row(x, f(x))).join("")}</section>` : "").join("")}
       ${tRows.length ? `<section class="card"><h2>Team form · last 10 <span class="cnt">${tRows.length}</span></h2>${tRows.map((x) => `<a class="ch-r" href="#/game/${esc(x.gid)}">${teamLogo(x.t)}<span><b>${esc(T(x.t).abbr)}</b> ${x.kind === "tt" ? `${x.side} ${x.line} team total` : `${x.side === "Cover" ? "" : "fails "}${x.line > 0 ? "+" : ""}${x.line} spread`}<small class="muted"> · vs ${esc(T(x.opp).abbr)}</small></span><span class="chip ${hrTone(x.l10)}">${x.l10[0]}/${x.l10[1]}</span></a>`).join("")}</section>` : ""}
+      ${outN.length ? `<details class="more"><summary class="small">${outN.length} props left off: players listed Out</summary><ul class="plain small">${outN.map((x) => `<li>${esc(x.n)} (${esc(T(x.t).abbr)}) ${x.side} ${x.line} ${HR_FAM[x.fam]} · <b>${esc(x.out)}</b></li>`).join("")}</ul><p class="small muted">Same rule as the Top picks: Out on the newest official NBA injury report before tip-off, or Out / Doubtful on the injury list. Their hit rates are not shown in the lists above.</p></details>` : ""}
       <p class="small muted">Updated ${S.hr?.generated ? esc(ago2(S.hr.generated)) : "-"}.</p>`;
     app.querySelectorAll("[data-chb]").forEach((b) => b.addEventListener("click", () => { st.bar = +b.dataset.chb; draw(); }));
   };
@@ -4880,14 +4953,21 @@ function simPlayersCard(sim, g) {
 // ================================================================ "Our predictions" card at the top of a game page
 function preQuarters(g) {
   const h = g.teams.find((t) => t.isHome), a = g.teams.find((t) => !t.isHome);
-  const qh = h?.quarters?.proj, qa = a?.quarters?.proj; if (!qh || !qa) return "";
+  const qh0 = h?.quarters?.proj, qa0 = a?.quarters?.proj; if (!qh0 || !qa0) return "";
   const H = T(g.home).abbr, A = T(g.away).abbr;
+  // 2026-12-14 (data/decide-nba.json finalConfig.pregameQuarterFactors): each quarter's total = projected game total x QF[q] / 4
+  // (Q1 0.9975, Q2 1.01, Q3 1.0231, Q4 0.9694, fitted on Oct 20-Nov 30, lower quarter-total error on December); each team keeps its
+  // own share of that quarter from its scoring pattern.
+  const QF = [0.9975, 1.01, 1.0231, 0.9694], tot = qh0.reduce((t, v) => t + v, 0) + qa0.reduce((t, v) => t + v, 0);
+  const qf = (q) => (tot * QF[q] / 4) / Math.max(0.1, qh0[q] + qa0[q]), qh = qh0.map((v, q) => v * qf(q)), qa = qa0.map((v, q) => v * qf(q));
   const win = (m, sd) => { const p = 1 - pNorm(-m / sd); return Math.abs(p - 0.5) < 0.02 ? "even" : `${esc(p >= 0.5 ? H : A)} ${pct(Math.max(p, 1 - p))}`; };
-  const row = (lab, x, y, sd) => `<tr><td>${lab}</td><td class="n">${f1(y)}</td><td class="n">${f1(x)}</td><td class="n">${f1(x + y)}<br><span class="muted small">line ${Math.round(x + y - 0.5) + 0.5}</span></td><td class="n">${win(x - y, sd)}</td></tr>`;
+  // leans: Q1 against our own line only; 1st half "not proven"; never a Q4 or 2nd-half lean (bs2r2-nba-08: only the Q1 and
+  // half under-bias held, and only the Q1 one on December games)
+  const row = (lab, x, y, sd, lean) => `<tr><td>${lab}</td><td class="n">${f1(y)}</td><td class="n">${f1(x)}</td><td class="n">${f1(x + y)}<br><span class="muted small">${lean === "none" ? "projection only" : `our line ${Math.round(x + y - 0.5) + 0.5}`}</span></td><td class="n">${lean === "none" ? '<span class="muted small">no lean</span>' : `${win(x - y, sd)}${lean === "np" ? '<br><span class="muted small">not proven</span>' : ""}`}</td></tr>`;
   return `<h3>Quarters and halves</h3><div class="tw"><table class="lvq"><thead><tr><th></th><th class="n">${esc(A)}</th><th class="n">${esc(H)}</th><th class="n">Total</th><th class="n">Wins it</th></tr></thead><tbody>
-    ${[0, 1, 2, 3].map((q) => row(`Q${q + 1}`, qh[q], qa[q], 7)).join("")}
-    ${row("1st half", qh[0] + qh[1], qa[0] + qa[1], 9.5).replace("<tr>", '<tr class="half">')}${row("2nd half", qh[2] + qh[3], qa[2] + qa[3], 9.5).replace("<tr>", '<tr class="half">')}
-  </tbody></table></div><p class="small muted">From each team's quarter-by-quarter scoring pattern in our replay (fast starters, strong closers, bench-heavy quarters). Lines sit at our projection.</p>`;
+    ${[0, 1, 2, 3].map((q) => row(`Q${q + 1}`, qh[q], qa[q], 7, q === 3 ? "none" : q === 0 ? "ok" : "np")).join("")}
+    ${row("1st half", qh[0] + qh[1], qa[0] + qa[1], 9.5, "np").replace("<tr>", '<tr class="half">')}${row("2nd half", qh[2] + qh[3], qa[2] + qa[3], 9.5, "none").replace("<tr>", '<tr class="half">')}
+  </tbody></table></div><p class="small muted">Quarter totals = our projected game total split by the league quarter pattern (Q1 0.998, Q2 1.010, Q3 1.023, Q4 0.969 of an average quarter); each team's share follows its own quarter-by-quarter scoring. Lines are our own projection, not a sportsbook line. Q1: in past games the real Q1 total came in under our own Q1 line more often than not; this is a note against our own line, not a pick. Q2, Q3 and 1st half: not proven. No Q4 or 2nd-half leans are shown. Statistical analysis only, not betting advice.</p>`;
 }
 // Our line first (bold), the bookmaker's main line beside it as a reference only, the difference in plain points and our
 // record at that size of difference. Nothing here changes a projection.
@@ -4897,7 +4977,7 @@ function lineTable(g) {
   const sp = (m) => `${m >= 0 ? H : A} −${f1(Math.abs(m))}`;
   const bm = o && Number.isFinite(o.spreadHome) ? -o.spreadHome : null;
   const rows = [
-    ["Winner", `${esc(fav)} ${Math.round(fp * 100)}% · fair ${(1 / fp).toFixed(2)}`, o ? `${esc(H)} ${decOdds(o.mlHome)} / ${esc(A)} ${decOdds(o.mlAway)}` : "-"],
+    ["Winner", `${esc(fav)} ${pct(fp)} · fair ${(1 / fp).toFixed(2)}${g.pred.pubSrc === "top" ? ` <span class="muted small">(Top-picks chance; raw simulation ${esc(fav)} ${pct(favH ? g.pred.pHomeGame : 1 - g.pred.pHomeGame)})</span>` : ""}`, o ? `${esc(H)} ${decOdds(o.mlHome)} <span class="small">(${beTxt(decOdds(o.mlHome))})</span> / ${esc(A)} ${decOdds(o.mlAway)} <span class="small">(${beTxt(decOdds(o.mlAway))})</span>${beTag(fp, decOdds(favH ? o.mlHome : o.mlAway))}` : "-"],
     ["Spread", `${esc(sp(om))} <span class="muted small">(as a line: ${esc(om >= 0 ? H : A)} −${(Math.round(Math.abs(om) - 0.5) + 0.5).toFixed(1)})</span>`, bm != null ? esc(bm === 0 ? "pick'em" : sp(bm)) : "-"],
     ["Total", `${f1(ot)} <span class="muted small">(as a line: ${(Math.round(ot - 0.5) + 0.5).toFixed(1)})</span>`, o && Number.isFinite(o.total) ? esc(o.total) : "-"],
   ];
@@ -4907,7 +4987,7 @@ function lineTable(g) {
   const asOf = o?.fetched ? new Date(o.fetched).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   return `<div class="lt"><table class="lt-t"><thead><tr><th></th><th>Our line</th><th class="ref">Main line (reference)</th></tr></thead><tbody>
       ${rows.map(([k, a, b]) => `<tr><td>${k}</td><td><b>${a}</b></td><td class="ref">${b}</td></tr>`).join("")}</tbody></table>
-    <p class="small muted">Our numbers are the projected margin and total; "as a line" is the same number rounded to a half point, which is what the "Our predictions" rows and the takeaway use. The win chance here is our model's; the Simulation tab shows the 10,000-game simulation's own figure, which can differ by a point or two.</p>
+    <p class="small muted">Our numbers are the projected margin and total; "as a line" is the same number rounded to a half point, which is what the "Our predictions" rows and the takeaway use. The win chance here is our published chance (the calibrated Top-picks chance where there is a Top pick, else the game model); the Simulation tab shows the 10,000-game simulation's own figure (raw simulation), which can differ by a few points. Break-even = the hit rate a price needs (1 ÷ price).</p>
     ${o ? `${diff ? `<p class="small"><b>Difference:</b> ${diff}.</p>` : ""}${rec.length ? `<p class="small muted"><i>${rec.map(esc).join(" · ")}</i></p>` : ""}
       ${(dS != null && Math.abs(dS) >= 10) || (dT != null && Math.abs(dT) >= 10) ? `<p class="small" style="color:var(--warn)">⚠ When we differ by 10+ points, check the latest injury news first.</p>` : ""}
       <p class="small muted">Main line as of ${esc(asOf || "-")} PH (${esc(o.provider || "sportsbook")}). Reference only: it never changes our projections.</p>` : `<p class="small muted">The sportsbook has not posted a line for this game yet.</p>`}</div>`;
@@ -4916,7 +4996,7 @@ function predictionsCard(g, sim, board) {
   const L = gameLines(g), home = g.home, away = g.away;
   const pFav = L.pFav, favT = T(L.fav).abbr, dog = L.fav === home ? away : home;
   const sl = sim?.lines || {};
-  const coverFav = sl.spread ? (L.fav === home ? sl.spread.pHomeCovers : sl.spread.pAwayCovers) : null;
+
   const tot = sl.total, tt = sl.teamTotals || {};
   const lean = (pOver) => (pOver == null ? "" : pOver >= 0.5 ? `Over ${pct(pOver)}` : `Under ${pct(1 - pOver)}`);
   const strength = (p) => (p >= 0.75 ? "strong" : p >= 0.6 ? "lean" : "coin-flip");
@@ -4929,7 +5009,7 @@ function predictionsCard(g, sim, board) {
   const WORD = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes", pra: "pts+reb+ast" };
   for (const c of (sim?.comparison?.props || []).filter((x) => WORD[x.stat] && x.ourProbOver != null && !devCheck(g, x.id, x.stat)?.unexplained && !(x.ourMedian != null && x.bookLine && Math.abs(x.ourMedian - x.bookLine) > Math.max(PROP_GAP[x.stat] || 2, 0.2 * x.bookLine))) /* sanity: our median 20%+ away from the main line is more likely our data than a real edge (combined props included) */.map((x) => ({ ...x, q: Math.max(x.ourProbOver, 1 - x.ourProbOver) })).filter((x) => x.q >= 0.6).sort((a, b) => b.q - a.q)) {
     if (seen.has(String(c.id))) continue; seen.add(String(c.id));
-    best.push({ label: `${c.n} ${c.ourProbOver >= 0.5 ? "over" : "under"} ${c.bookLine} ${WORD[c.stat]}`, p: c.q, player: { id: c.id, n: c.n }, mainLine: true, median: c.ourMedian });
+    { const tp = pubProp(g.id, c.id, c.stat, c.ourProbOver >= 0.5 ? "over" : "under", c.bookLine); best.push({ label: `${c.n} ${c.ourProbOver >= 0.5 ? "over" : "under"} ${c.bookLine} ${WORD[c.stat]}`, p: tp ? tp.calP : c.q, rawP: tp ? c.q : null, top: !!tp, player: { id: c.id, n: c.n }, mainLine: true, median: c.ourMedian }); }
     if (best.length === 3) break;
   }
   for (const p of props) { if (best.length >= 3) break; if (seen.has(String(p.player.id))) continue; seen.add(String(p.player.id)); best.push(p); }
@@ -4942,13 +5022,13 @@ function predictionsCard(g, sim, board) {
     ${lineTable(g)}
     ${row("Moneyline", `${esc(favT)} to win`, `fair odds ${esc(T(L.fav).abbr)} ${mlTxt(pFav)} · ${esc(T(dog).abbr)} ${mlTxt(1 - pFav)} · ${strength(pFav)}`, pFav)}
     ${(() => { const c = sim?.comparison; if (c?.spread?.ourProb == null) return ""; const q = c.spread.ourProb, l = c.spread.bookLine, tm = c.spread.team, oth = tm === T(home).abbr ? T(away).abbr : T(home).abbr, take = q >= 0.5;
-      return row("Spread", `${esc(take ? tm : oth)} ${(take ? l : -l) > 0 ? "+" : ""}${take ? l : -l}`, `sportsbook main line · our margin ${esc(T(L.fav).abbr)} by ${f1(Math.abs(g.pred.hs - g.pred.as))} · ${strength(Math.max(q, 1 - q))}`, Math.max(q, 1 - q)); })() || `${coverFav != null && coverFav < 0.5 ? row("Spread", `${esc(T(dog).abbr)} +${L.spread.toFixed(1)}`, `covers in ${pct(1 - coverFav)} of simulations · our line, so close to even`, 1 - coverFav) : row("Spread", `${esc(favT)} ${spreadTxt(L.spread)}`, coverFav != null ? `covers in ${pct(coverFav)} of simulations · our line, so close to even` : "set at our projected margin", coverFav)}`}
+      return row("Spread", `line ${esc(tm)} ${l > 0 ? "+" : ""}${l}`, `sportsbook main line · our margin ${esc(T(L.fav).abbr)} by ${f1(Math.abs(g.pred.hs - g.pred.as))} · reference only, no pick`, null); })() || row("Spread", `${esc(favT)} ${spreadTxt(L.spread)}`, "our projected margin · reference only, no pick", null)}
     ${(() => { const c = sim?.comparison; if (c?.total?.ourProb == null) return ""; const q = c.total.ourProb;
-      return row("Game total", `${q >= 0.5 ? "Over" : "Under"} ${c.total.bookLine}`, `sportsbook main line · our projected total ${f1(g.pred.hs + g.pred.as)}`, Math.max(q, 1 - q)); })() || `${row("Game total", `${L.total.toFixed(1)} · ${tot?.pOver != null ? esc(lean(tot.pOver)) : "even"}`, `projected ${f1(g.pred.hs + g.pred.as)} points`, tot?.pOver != null ? Math.max(tot.pOver, 1 - tot.pOver) : null)}`}
-    ${row("Team totals", `${esc(T(away).abbr)} ${tt.away?.line ?? f1(g.pred.as)} · ${esc(T(home).abbr)} ${tt.home?.line ?? f1(g.pred.hs)}`, `${esc(T(away).abbr)} ${esc(lean(tt.away?.pOver))} · ${esc(T(home).abbr)} ${esc(lean(tt.home?.pOver))}`, null)}
+      return row("Game total", `${q >= 0.5 ? "Over" : "Under"} ${c.total.bookLine}`, `sportsbook main line · our projected total ${f1(g.pred.hs + g.pred.as)} · lean only, no %`, null); })() || `${row("Game total", `${L.total.toFixed(1)} · ${tot?.pOver != null ? (tot.pOver >= 0.5 ? "Over" : "Under") : "even"}`, `projected ${f1(g.pred.hs + g.pred.as)} points · lean only, no %`, null)}`}
+    ${row("Team totals", `${esc(T(away).abbr)} ${tt.away?.line ?? f1(g.pred.as)} · ${esc(T(home).abbr)} ${tt.home?.line ?? f1(g.pred.hs)}`, `${esc(T(away).abbr)} ${tt.away?.pOver == null ? "" : tt.away.pOver >= 0.5 ? "Over" : "Under"} · ${esc(T(home).abbr)} ${tt.home?.pOver == null ? "" : tt.home.pOver >= 0.5 ? "Over" : "Under"} · lean only, no %`, null)}
     ${preQuarters(g)}
     <h3>Best player props</h3>
-    ${best.length ? best.map((p) => `<div class="pr-prop">${p.player ? avatar(p.player.id, p.player.n, { size: "sm" }) : ""}<span><b>${esc(p.label)}</b><i>${p.mainLine ? `sportsbook main line · our median ${esc(p.median ?? "-")}` : p.lean ? "main line, simulation lean" : `adjusted for past accuracy · picks like this came true ${p.hit?.rate != null ? esc(p.hit.rate) + "%" : "-"}`}</i></span><span class="pr-p">${pct(p.p)}</span></div>`).join("") : `<p class="small muted">No strong player prop for this game.</p>`}
+    ${best.length ? best.map((p) => `<div class="pr-prop">${p.player ? avatar(p.player.id, p.player.n, { size: "sm" }) : ""}<span><b>${esc(p.label)}</b><i>${p.mainLine ? `sportsbook main line · our median ${esc(p.median ?? "-")} · ${p.top ? `Top pick, calibrated chance (raw simulation ${pct(p.rawP)})` : "raw simulation"}` : p.lean ? "main line, raw simulation lean" : `adjusted for past accuracy · picks like this came true ${p.hit?.rate != null ? esc(p.hit.rate) + "%" : "-"}`}</i></span><span class="pr-p">${pct(p.p)}</span></div>`).join("") : `<p class="small muted">No strong player prop for this game.</p>`}
     <p class="small muted" style="margin-top:8px">Every chance here comes only from our model and 10,000 simulations. Where the sportsbook has posted a main line, that is the line we test (so you see the number you would actually face); the odds never change our projections, simulations or learning. Without a sportsbook line, our own main line is used, which sits near 50% by design. The Picks tab has main-line leans, 85%+ props and parlays. Not betting advice.</p>
     <a class="go" href="#/picks">All picks ›</a></div>`;
 }
@@ -5072,6 +5152,12 @@ function liveModel(g, L) {
       else if (idle >= 10) hurt.set(id, { out: false, why: `no minutes for ${f0(idle)} game minutes: possible injury, minutes cut` }); } }
   const goneLive = new Set([...L.box.entries()].filter(([id, b]) => b.pf >= 6 || b.ej || hurt.get(id)?.out).map(([id]) => id));
   const lateQ = L.period >= 4 || (L.period === 3 && rem < 0.3);
+  // LIVE FIXES (2026-12-14, scripts/n3-live-apply.mjs; this season, kept only when not worse on the December games):
+  // player minutes / scoring settings by stage (bs7 frozen fits): from the half (HP) and from the 4th quarter (QP). Blowout rule:
+  // a lead of L+ cuts starters' (26+ min) remaining minutes to bS and bench to bB (the old bench boosts of x1.25 / x1.6 were too big).
+  // Points Brier at half -0.00247 (newer -0.00141), after Q3 -0.00483 (newer -0.00632); assists after Q3 -0.0052 (newer -0.0038).
+  const HP = { wK: 0.6, wCap: 0.35, c: 0.15, m: 1.2, cap: 0.92, L: 24, bS: 0.6, bB: 1 }, QP = { wK: 0.2, wCap: 0.2, c: 0, m: 1.3, cap: 0.95, L: 15, bS: 0.45, bB: 0.85 };
+  const LP = elapsed >= 0.7 ? QP : elapsed >= 0.45 ? HP : null; // tested at half and after Q3 only; earlier the old settings stay
   for (const t of [away, home]) {
     const myLead = t.isHome ? lead : -lead;
     for (const p of (t.players || []).filter((x) => x.min >= 8)) {
@@ -5079,13 +5165,14 @@ function liveModel(g, L) {
       const why = [];
       // Minutes left: his usual share of the game, blended with tonight's actual rotation (counts more as the game goes on).
       const shPre = Math.min(1, p.min / 48), shNow = Math.min(1, c.min / Math.max(1, elapsed * 48));
-      const wMin = c.min > 0 ? Math.min(0.65, elapsed * 0.9) : 0;
+      const wMin = c.min > 0 ? (LP ? Math.min(LP.wCap, elapsed * LP.wK) : Math.min(0.65, elapsed * 0.9)) : 0;
       let restMin = rem * 48 * ((1 - wMin) * shPre + wMin * shNow);
       if (wMin > 0.2 && shNow > shPre * 1.25) why.push(`playing more than usual tonight (${c.min} min so far)`);
       else if (wMin > 0.2 && shNow < shPre * 0.7 && c.min > 0) why.push(`playing less than usual tonight (${c.min} min so far)`);
       if (c.dnp || c.ej || c.pf >= 6) { restMin = 0; why.push(c.pf >= 6 ? "fouled out" : c.ej ? "ejected" : "has not played"); }
       else if (hurt.get(String(p.id))?.out) { restMin = 0; why.push(hurt.get(String(p.id)).why); }
-      else if (c.min === 0 && elapsed > 0.45) { restMin = 0; why.push("has not played yet: treated as out"); }
+      // not used by the half: no longer 0% (21 of 183 such players still went over); 40% of his usual minutes (fitted Oct-Nov)
+      else if (c.min === 0 && elapsed > 0.45) { restMin *= 0.4; why.push("has not played yet: remaining minutes cut to 40% of usual"); }
       else {
         if (hurt.has(String(p.id))) { restMin *= 0.4; why.push(hurt.get(String(p.id)).why); }
         if (c.pf >= 5 && rem > 0.1) { restMin *= 0.55; why.push(`${c.pf} fouls: minutes cut`); }
@@ -5099,9 +5186,8 @@ function liveModel(g, L) {
           if (rec && !bo.small && rec.games >= 5) {
             restMin = Math.max(0, restMin + rec.min * lateShare * (blowout ? 1 : 0.6));
             why.push(`${bigLead ? "big lead" : "big deficit"}: in his ${rec.games} games like this he played ${rec.min > 0 ? "+" : ""}${f1(rec.min)} min`);
-          } else if (blowout) { if (p.min >= 26) { restMin *= 0.45; why.push(bigLead ? "blowout lead: likely rests" : "blowout deficit: may be pulled"); } else { restMin *= 1.6; why.push("blowout: extra garbage-time minutes"); } }
-        } else if (blowout && p.min < 26) { restMin *= 1.6; why.push("blowout: extra garbage-time minutes"); }
-        else if (!lateQ && L.period >= 2 && Math.abs(lead) >= 18) { if (p.min >= 30) { restMin *= 0.7; why.push(`${Math.abs(lead)}-point game by the half: regulars scored 70% of their usual second half in past games like this`); } else { restMin *= 1.25; why.push("lopsided by the half: bench minutes rise"); } }
+          } else if (LP && Math.abs(lead) >= LP.L) { restMin *= p.min >= 26 ? LP.bS : LP.bB; why.push(p.min >= 26 ? `${Math.abs(lead)}-point game: starters' remaining minutes x${LP.bS}` : LP.bB !== 1 ? `${Math.abs(lead)}-point game: bench minutes x${LP.bB}` : `${Math.abs(lead)}-point game`); }
+        } else if (LP && Math.abs(lead) >= LP.L) { restMin *= p.min >= 26 ? LP.bS : LP.bB; if (p.min >= 26 || LP.bB !== 1) why.push(p.min >= 26 ? `${Math.abs(lead)}-point game: starters' remaining minutes x${LP.bS} (past games like this)` : `${Math.abs(lead)}-point game: bench minutes x${LP.bB}`); }
         if (tight) {
           const tf = fl?.tight4th;
           if (tf && !tf.small && tf.games >= 8 && p.min >= 26) { restMin *= 1.15; why.push(`tight 4th: closes games for his team (${tf.games} close 4th quarters on record)`); }
@@ -5119,14 +5205,15 @@ function liveModel(g, L) {
       for (const d of p.dm?.defenders || []) if (goneLive.has(String(d.id)) && d.share >= 10 && d.vsExpPct < -3) { absAdj += (p.pts || 0) * (-d.vsExpPct / 100) * (d.share / 100) * rem; why.push(`main defender ${shortName(d.n)} is out of the game`); }
       const rate = (k) => (p[k] || 0) / Math.max(1, p.min) + (k === "pts" ? ptsAdj36 / 36 : 0);
       // small carry-over of his scoring so far vs expected (see LIVE TESTS above); none once he is out
-      const gapP = (c.pts || 0) - (p.pts || 0) * elapsed, carry = restMin > 0 ? (elapsed <= 0.55 ? 0.1 : 0.05) * gapP : 0;
-      if (Math.abs(gapP) >= 6 && restMin > 0) why.push(`${gapP > 0 ? "above" : "below"} his expected points so far by ${f0(Math.abs(gapP))}: keeps ${Math.round((elapsed <= 0.55 ? 0.1 : 0.05) * 100)}% of that for the rest of the game`);
+      const cK = LP ? LP.c : elapsed <= 0.55 ? 0.1 : 0.05, gapP = (c.pts || 0) - (p.pts || 0) * elapsed, carry = restMin > 0 ? cK * gapP : 0;
+      if (Math.abs(gapP) >= 6 && restMin > 0 && cK > 0) why.push(`${gapP > 0 ? "above" : "below"} his expected points so far by ${f0(Math.abs(gapP))}: keeps ${Math.round(cK * 100)}% of that for the rest of the game`);
       const proj = (k) => Math.max(c[k] || 0, (c[k] || 0) + rate(k) * restMin + (k === "pts" ? absAdj + carry : 0));
       const line = Math.round((p.pts || 0) - 0.5) + 0.5;
       const sdP = Math.max(0.6, (((p.hi ?? p.pts + 7) - (p.lo ?? p.pts - 7)) / 2.56) * Math.sqrt(Math.max(0.01, restMin / Math.max(1, p.min))));
-      const pOver = c.pts > line ? 1 : restMin === 0 ? 0 : Math.min(0.92, Math.max(0.08, 1 - pNorm((line - proj("pts")) / (sdP * 1.2))));
+      const sM = LP ? LP.m : 1.2, cap = LP ? LP.cap : 0.92;
+      const pOver = c.pts > line ? 1 : restMin === 0 ? 0 : Math.min(cap, Math.max(1 - cap, 1 - pNorm((line - proj("pts")) / (sdP * sM))));
       if ((c.tpa || 0) >= 5 && p.tpa > 0.5) { const norm = (p.tpm || 0) / p.tpa, now = c.tpm / c.tpa; if (Math.abs(now - norm) >= 0.2) why.push(`${now > norm ? "hot" : "cold"} from three (${c.tpm}/${c.tpa} vs his usual ${pct(norm)}): rest of game assumes normal shooting`); }
-      players.push({ id: p.id, n: p.n, t: t.tid, cur: c, restMin, pre: p, scen: p.scen || [], trust: p.trust, live: { pts: proj("pts"), reb: proj("reb"), ast: proj("ast"), tpm: proj("tpm") }, line, pOver, why });
+      players.push({ id: p.id, n: p.n, t: t.tid, cur: c, restMin, pre: p, sM, cap, scen: p.scen || [], trust: p.trust, live: { pts: proj("pts"), reb: proj("reb"), ast: proj("ast"), tpm: proj("tpm") }, line, pOver, why });
     }
   }
   const ex = liveExtras(g, L, { players, home, away, rem, elapsed, lead, preM, preTot, restH, restA, projH, projA, margin, sd, pHome, live48, blowout, closeLate, ot });
@@ -5140,8 +5227,11 @@ function livePlayerProps(p) {
   for (const [k, base] of [["pts", null], ["reb", 1.15], ["ast", 1.2], ["tpm", 1.1]]) {
     const pre = p.pre[k] || 0; if (k !== "pts" && pre < 1) continue;
     const line = half(pre), proj = p.live[k], cur = p.cur[k] || 0;
-    const sdK = 1.2 * (k === "pts" ? Math.max(0.6, (((p.pre.hi ?? pre + 7) - (p.pre.lo ?? pre - 7)) / 2.56) * frac) : Math.max(0.35, base * Math.sqrt(Math.max(0.5, pre)) * frac));
-    const pOver = cur > line ? 1 : p.restMin === 0 ? 0 : Math.min(0.92, Math.max(0.08, 1 - pNorm((line - proj) / sdK)));
+    // spread multiplier / cap: points use the stage settings (after Q3: 1.3 / 0.95); assists stay at the tested 1.2 / 0.92 at every
+    // stage (2026-12-14 fix: they used to take the points settings after Q3, which n3-live-apply never tested; data/decide-nba.json)
+    const sdK = (k === "pts" ? p.sM || 1.2 : 1.2) * (k === "pts" ? Math.max(0.6, (((p.pre.hi ?? pre + 7) - (p.pre.lo ?? pre - 7)) / 2.56) * frac) : Math.max(0.35, base * Math.sqrt(Math.max(0.5, pre)) * frac));
+    const cp = k === "pts" ? p.cap || 0.92 : 0.92;
+    const pOver = cur > line ? 1 : p.restMin === 0 ? 0 : Math.min(cp, Math.max(1 - cp, 1 - pNorm((line - proj) / sdK)));
     out[k] = { line, proj, cur, pOver, sd: sdK };
   }
   const pra = (p.live.pts || 0) + (p.live.reb || 0) + (p.live.ast || 0), praPre = (p.pre.pts || 0) + (p.pre.reb || 0) + (p.pre.ast || 0), praCur = (p.cur.pts || 0) + (p.cur.reb || 0) + (p.cur.ast || 0);
@@ -5158,6 +5248,12 @@ function liveExtras(g, L, c) {
   const qH = home.quarters?.proj || Array(4).fill(g.pred.hs / 4), qA = away.quarters?.proj || Array(4).fill(g.pred.as / 4);
   const lsH = L.ls?.h || [], lsA = L.ls?.a || [];
   const share = (q) => (per > 4 || done ? 0 : q < per - 1 ? 0 : q === per - 1 ? qRem : 1);
+  const nqAdj = (() => { const tb0 = L.tb || {}; const fx = (m, k) => n0(String(m?.[k] || "0-0").split("-")[1]);
+    if (!tb0.h || !tb0.a || elapsed <= 0) return null; const mins = elapsed * 48, QF0 = [1.036, 0.997, 1.01, 0.957];
+    const paceShots = (fx(tb0.h, "fieldGoalsMade-fieldGoalsAttempted") + fx(tb0.a, "fieldGoalsMade-fieldGoalsAttempted") + 0.44 * (fx(tb0.h, "freeThrowsMade-freeThrowsAttempted") + fx(tb0.a, "freeThrowsMade-freeThrowsAttempted"))) / mins;
+    if (!(paceShots > 0)) return null; const ptsPace = (L.hs + L.as) / Math.max(0.02, elapsed) - preTot;
+    const IC = { 1: -0.78, 2: -0.756, 3: -2.535 }, SDS = { 1: 0.968, 2: 0.992, 3: 1.009 };
+    return (q) => ({ add: IC[per] + 1.8578 * (paceShots - 4.185) + 0.0157 * (ptsPace - 2.021) + 0.3983 * ((qH[q] + qA[q]) - preTot / 4 * QF0[q] - 0.052), sd: SDS[per] }); })();
   const rawH = qH.reduce((t, v, q) => t + v * share(q), 0), rawA = qA.reduce((t, v, q) => t + v * share(q), 0);
   const quarters = [0, 1, 2, 3].map((q) => {
     const sh = share(q), status = sh === 0 ? "final" : q === per - 1 ? "live" : "next";
@@ -5167,8 +5263,17 @@ function liveExtras(g, L, c) {
     const m = pH - pA, qsd = status === "live" ? 0.4 + 8.2 * Math.sqrt(sh) : 8.2, tsd = status === "live" ? 0.6 + 8.6 * Math.sqrt(sh) : 8.6;
     const pH_ = status === "final" ? (aH > aA ? 1 : aH < aA ? 0 : 0.5) : 1 - pNorm(-m / qsd);
     const tLine = half(qH[q] + qA[q]);
-    const pOver = status === "final" ? (aH + aA > tLine ? 1 : 0) : 1 - pNorm((tLine - (pH + pA)) / tsd);
-    return { q: q + 1, status, aH, aA, pH, pA, pHome: pH_, tLine, pOver, qsd, tsd };
+    // LIVE FIX (2026-12-14, scripts/n3-live-apply.mjs): at the end of Q1, the half and Q3 the next quarter's total uses the bs7 shot
+    // pace (FGA + 0.44 FTA a minute), points pace and quarter-pattern terms (frozen fit before 2026-03-20; this season Brier
+    // -0.0108, z -4.1; December -0.0014). The intercept-only version and the Q4-share change got worse on December games: not used.
+    // 2026-12-14 (bs2r2-nba-08): the fix held on the older games but not on December (Q1/half "not worse, not proven"; Q4 worse):
+    // kept at the end of Q1 and the half with a "not proven" label; at the end of Q3 the next-quarter (Q4) total lean is removed.
+    let tMu = pH + pA, tSd = tsd, nqNote = null, noLean = false;
+    const nextQ = status === "next" && q === per && qRem === 0 && L.state === "in";
+    if (nextQ && per >= 1 && per <= 2 && nqAdj) { const a = nqAdj(q); if (a) { tMu += a.add; tSd *= a.sd; nqNote = "not proven"; } }
+    if (nextQ && per === 3) noLean = true;
+    const pOver = status === "final" ? (aH + aA > tLine ? 1 : 0) : 1 - pNorm((tLine - tMu) / tSd);
+    return { q: q + 1, status, aH, aA, pH, pA, pHome: pH_, tLine, pOver, qsd, tsd, nqNote, noLean };
   });
   const halfRow = (a, b) => {
     const st = a.status === "final" && b.status === "final" ? "final" : a.status === "next" && b.status === "next" ? "next" : "live";
@@ -5306,7 +5411,7 @@ function liveMarkets(g, L, M) {
   const tag = (st) => `<span class="lvq-tag ${st}">${st === "final" ? "Final" : st === "live" ? "Live" : "Proj"}</span>`;
   const winQ = (p) => (Math.abs(p - 0.5) < 0.02 ? "even" : `${esc(p >= 0.5 ? H : A)} ${pct(Math.max(p, 1 - p))}`);
   const ou = (p) => (p >= 0.5 ? `O ${pct(p)}` : `U ${pct(1 - p)}`);
-  const qRows = (M.quarters || []).map((q) => `<tr class="${q.status}"><td>Q${q.q} ${tag(q.status)}</td><td class="n">${q.status === "final" ? esc(q.aA) : f1(q.pA)}</td><td class="n">${q.status === "final" ? esc(q.aH) : f1(q.pH)}</td><td class="n">${q.status === "final" ? esc(q.aA + q.aH) : f1(q.pA + q.pH)}<br><span class="muted small">${esc(q.tLine)} · ${q.status === "final" ? (q.aA + q.aH > q.tLine ? "over" : "under") : ou(q.pOver)}</span></td><td class="n">${q.status === "final" ? esc(q.aH > q.aA ? H : q.aH < q.aA ? A : "tie") : winQ(q.pHome)}</td></tr>`).join("");
+  const qRows = (M.quarters || []).map((q) => `<tr class="${q.status}"><td>Q${q.q} ${tag(q.status)}</td><td class="n">${q.status === "final" ? esc(q.aA) : f1(q.pA)}</td><td class="n">${q.status === "final" ? esc(q.aH) : f1(q.pH)}</td><td class="n">${q.status === "final" ? esc(q.aA + q.aH) : f1(q.pA + q.pH)}<br><span class="muted small">${esc(q.tLine)} · ${q.status === "final" ? (q.aA + q.aH > q.tLine ? "over" : "under") : q.noLean ? "no lean" : ou(q.pOver)}${q.nqNote ? ` (${esc(q.nqNote)})` : ""}</span></td><td class="n">${q.status === "final" ? esc(q.aH > q.aA ? H : q.aH < q.aA ? A : "tie") : winQ(q.pHome)}</td></tr>`).join("");
   const hRows = M.halves ? M.halves.map((h, i) => `<tr class="half"><td>${i ? "2nd half" : "1st half"} ${tag(h.st)}</td><td class="n">${h.st === "final" ? f0(h.pA) : f1(h.pA)}</td><td class="n">${h.st === "final" ? f0(h.pH) : f1(h.pH)}</td><td class="n">${h.st === "final" ? f0(h.pA + h.pH) : f1(h.pA + h.pH)}</td><td class="n">${h.st === "final" ? esc(h.pH > h.pA ? H : h.pH < h.pA ? A : "tie") : winQ(h.pHome)}</td></tr>`).join("") : "";
   const T_ = M.totals, S_ = M.spread, tt = M.teamTot;
   const chip = (lab, p, good) => `<span class="lvc ${p >= 0.7 ? "hi" : p <= 0.3 ? "lo" : ""}"><b>${lab}</b> ${pct(p)}</span>`;
@@ -5315,7 +5420,7 @@ function liveMarkets(g, L, M) {
   return `
     <h3>Quarter by quarter</h3>
     <div class="tw"><table class="lvq"><thead><tr><th></th><th class="n">${esc(A)}</th><th class="n">${esc(H)}</th><th class="n">Total · line</th><th class="n">Wins it</th></tr></thead><tbody>${qRows}${hRows}</tbody></table></div>
-    <p class="small muted">Finished quarters are real scores. The live quarter adds what is left of it; later quarters use our pre-game quarter pattern for each team, scaled to the live pace. Quarter lines are our pre-game quarter projections.</p>
+    <p class="small muted">Finished quarters are real scores. The live quarter adds what is left of it; later quarters use our pre-game quarter pattern for each team, scaled to the live pace. Quarter lines are our pre-game quarter projections. The next-quarter total lean at the end of Q1 and the half is not proven (it held on earlier games, not on December's); after Q3 no Q4 total lean is shown.</p>
 
     <h3>Game total</h3>
     <div class="pr-row"><span class="pr-k">Projected</span><span class="pr-v"><b>${f1(T_.projTot)}</b><i>now ${esc(L.hs + L.as)} · pre-game ${f1(g.pred.hs + g.pred.as)} · range about ${f0(T_.projTot - 1.28 * T_.sdTot)}-${f0(T_.projTot + 1.28 * T_.sdTot)}</i></span></div>
@@ -5617,3 +5722,119 @@ async function liveScoreboard() {
 
 // Local debugging only (never on the public site): exposes the live engine for testing on localhost.
 if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__cl = { S, liveFetch, liveModel, liveChange, marketFetch, livePicks, livePicksCard };
+
+// ================================================================ STATS WINDOW (2026-12-14)
+// One switch at the top of the NBA section: This season (default), All-time, Last 10/15/20/30/50 games per team. Saved in
+// localStorage and the URL (?w=). It changes the team and player stats shown (public/data/profiles/<w>/, built by
+// scripts/profiles-nba.mjs): player averages and hit rates over the prop line, team moneyline / ATS / total / quarter and
+// half records, each with "based on N games". Model chances stay on the tested window.
+const WINS = [["season", "This season"], ["all", "All-time"], ["last10", "Last 10"], ["last15", "Last 15"], ["last20", "Last 20"], ["last30", "Last 30"], ["last50", "Last 50"]];
+const WIN_KEY = "oddssmash:statsWindow:nba";
+function winGet() {
+  if (S.win) return S.win;
+  let w = null; try { w = new URLSearchParams(location.search).get("w"); } catch { /* */ }
+  if (!WINS.some(([k]) => k === w)) { try { w = localStorage.getItem(WIN_KEY); } catch { w = null; } }
+  return (S.win = WINS.some(([k]) => k === w) ? w : "season");
+}
+const winLabel = (w = winGet()) => (WINS.find(([k]) => k === w) || WINS[0])[1] + (/^last/.test(w) ? " games" : "");
+function winSet(w) {
+  S.win = w; try { localStorage.setItem(WIN_KEY, w); } catch { /* private mode */ }
+  try { const u = new URL(location.href); if (w === "season") u.searchParams.delete("w"); else u.searchParams.set("w", w); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch { /* */ }
+  route();
+}
+function drawWinbar() {
+  const el = document.getElementById("winbar"); if (!el) return; const w = winGet();
+  el.innerHTML = `<div class="winbar-in"><label class="winbar-l" for="win-sel">Stats window</label><select id="win-sel" class="field winbar-s">${WINS.map(([k, l]) => `<option value="${k}"${k === w ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>
+    <p class="winbar-n small muted">Changes the team and player stats shown. Win chances, projections and picks always use the tested model window.</p></div>`;
+  el.querySelector("#win-sel").addEventListener("change", (e) => winSet(e.target.value));
+  if (!document.getElementById("win-css")) document.head.insertAdjacentHTML("beforeend", `<style id="win-css">
+.winbar{max-width:1100px;margin:0 auto;padding:8px 16px 0}.winbar-in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.winbar-l{font-weight:700;font-size:13px}.winbar-s{min-height:36px;padding:4px 10px;font-size:14px;max-width:100%}.winbar-n{margin:0;flex:1 1 220px}
+.wn-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.wn-g>div{border:1px solid var(--line,#8884);border-radius:10px;padding:8px}
+.wn-g b{display:block;font-size:17px}.wn-g span{font-size:12px;opacity:.8}.wn-l{font-size:13px;margin:4px 0 0}.tp-r{border-top:1px solid var(--line,#8884);padding:10px 0}.tp-r:first-child{border-top:0}
+.tp-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}.tp-p{font-size:20px;font-weight:800}</style>`);
+}
+const profCache = {};
+function loadProf(kind, w = winGet()) { const k = kind + ":" + w; return (profCache[k] ||= load(`profiles/${w}/${kind}.json`).catch(() => null)); }
+const recTxt = (r, a = "W", b = "L") => (r && r.n ? `${r.w}-${r.l}${r.push ? `-${r.push}` : ""}` : "–");
+const basedOn = (n) => `<span class="small muted">based on ${num(n || 0)} game${n === 1 ? "" : "s"}</span>`;
+// a player's window line for one prop: average and how often he went over the line
+function propWin(pp, fam, line, side, meta) {
+  if (!pp || !pp.g) return `<span class="small muted">${esc(winLabel())}: no games in this window</span>`;
+  const lo = meta?.ladderFrom?.[fam], arr = pp.hit?.[fam], i = lo == null ? -1 : Math.round(line - lo), over = arr && i >= 0 && i < arr.length ? arr[i] : null;
+  const avg = pp.per?.[fam], hits = over == null ? null : side === "under" ? pp.g - over : over;
+  return `<span class="small">${esc(winLabel())}: avg <b>${f1(avg)}</b>${hits != null ? ` · ${side === "under" ? "under" : "over"} ${esc(line)} in <b>${hits}/${pp.g}</b> (${pct(hits / pp.g)})` : ""} · ${basedOn(pp.g)}</span>`;
+}
+function teamWin(tp) {
+  if (!tp || !tp.g) return `<span class="small muted">${esc(winLabel())}: no games in this window</span>`;
+  const m = tp.markets || {};
+  return `<span class="small">${esc(winLabel())}: ${esc(tp.abbr || "")} ${recTxt(m.ml)} · ATS ${m.atsClosing?.n ? `${recTxt(m.atsClosing)} vs closing line (${m.atsClosing.n} g)` : `${recTxt(m.atsVsProjection)} vs our projection (no stored lines)`} · ${basedOn(tp.g)}</span>`;
+}
+function teamMarketsCard(tp, name) {
+  if (!tp || !tp.g) return `<section class="card win-card"><h2>${esc(name)}: ${esc(winLabel())}</h2><p class="small muted">No games in this window.</p></section>`;
+  const m = tp.markets || {}, Q = m.quarters || [], H = m.halves || [];
+  const cell = (lab, r, note = "") => `<div><b>${r && r.n ? recTxt(r) : "–"}</b><span>${esc(lab)}${r && r.n ? ` · ${r.n} g` : ""}${note}</span></div>`;
+  const ou = (r) => (r && r.n ? `${r.w} over, ${r.l} under${r.push ? `, ${r.push} push` : ""}` : "–");
+  return `<section class="card win-card"><h2>Team markets: ${esc(winLabel())}</h2><p class="small muted">${esc(tp.w)}-${esc(tp.l)} · ${f1(tp.ppg)} scored, ${f1(tp.oppg)} allowed a game · ${basedOn(tp.g)}</p>
+    <div class="wn-g">${cell("Moneyline (W-L)", m.ml)}${cell("Spread vs closing line", m.atsClosing)}${cell("Spread vs our projection", m.atsVsProjection)}
+      <div><b>${ou(m.totalClosing)}</b><span>Total vs closing line${m.totalClosing?.n ? ` · ${m.totalClosing.n} g` : ""}</span></div><div><b>${ou(m.totalVsProjection)}</b><span>Total vs our projection${m.totalVsProjection?.n ? ` · ${m.totalVsProjection.n} g` : ""}</span></div></div>
+    ${Q.length ? `<div class="wn-g">${Q.map((r, i) => cell(`Won Q${i + 1}`, r)).join("")}${H.map((r, i) => cell(`Won ${i ? "2nd" : "1st"} half`, r)).join("")}</div><p class="wn-l small muted">Quarters and halves: ${basedOn(m.quarterGames)} with a full line score.</p>` : ""}
+    <p class="wn-l small muted">Closing lines are only stored for some games, so those records use fewer games; where no line was stored the record against our own pre-game projection is shown, labelled. Lines grade the record only and never feed our numbers. Statistical analysis only, not betting advice.</p></section>`;
+}
+async function winAugment(view, arg) {
+  if (view === "team" && arg && !app.querySelector(".win-card")) { const P = await loadProf("teams"); const tp = P?.teams?.[arg]; app.querySelector(".ehead")?.insertAdjacentHTML("afterend", teamMarketsCard(tp, T(arg).name)); }
+  if (view === "player" && arg && !app.querySelector(".win-card")) { const P = await loadProf("players"), pp = P?.players?.[arg];
+    const lines = { pts: null, reb: null, ast: null, tpm: null, pra: null }; const L = (k) => (pp?.per?.[k] != null ? Math.floor(pp.per[k]) + 0.5 : null);
+    const html = pp && pp.g ? `<section class="card win-card"><h2>${esc(winLabel())}</h2><p class="small muted">${basedOn(pp.g)} · ${esc(pp.first)} to ${esc(pp.last)}</p>
+      <div class="wn-g">${[["pts", "Pts"], ["reb", "Reb"], ["ast", "Ast"], ["tpm", "3PM"], ["pra", "PRA"]].map(([k, lab]) => { const ln = L(k), lo = P._meta?.ladderFrom?.[k], arr = pp.hit?.[k], i = ln == null || lo == null ? -1 : Math.round(ln - lo), o = arr && i >= 0 && i < arr.length ? arr[i] : null;
+        return `<div><b>${f1(pp.per?.[k])}</b><span>${lab}${o != null ? ` · over ${ln}: ${o}/${pp.g}` : ""}</span></div>`; }).join("")}<div><b>${f1(pp.min)}</b><span>Min</span></div></div>
+      <p class="wn-l small muted">Hit rates use a line at his window average (x.5); the props pages show the same window against the real prop line. FG ${pct(pp.shoot?.fg)} · 3P ${pct(pp.shoot?.tp)} · FT ${pct(pp.shoot?.ft)}.</p></section>` : `<section class="card win-card"><h2>${esc(winLabel())}</h2><p class="small muted">No games in this window.</p></section>`;
+    void lines; app.querySelector(".ehead")?.insertAdjacentHTML("afterend", html); }
+  if (view === "top10" && !app.querySelector(".pl-win")) { const [D, P] = await Promise.all([load("props-top.json").catch(() => null), loadProf("players")]);
+    app.querySelectorAll(".pl-list > li").forEach((li, i) => { const x = D?.top?.[i]; if (x) li.querySelector(".pl-m")?.insertAdjacentHTML("beforeend", `<span class="t2 pl-win">${propWin(P?.players?.[x.player.id], x.fam, x.line, x.side, P?._meta)}</span>`); }); }
+}
+// ---------------------------------------------------------------- Top picks (calibrated T70 portfolio A, totals dropped)
+async function vTopPicks() {
+  const [D, HR, PP, TP] = await Promise.all([load("top-picks.json").catch(() => null), load("hitrate.json").catch(() => null), loadProf("players"), loadProf("teams")]);
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const FAMW = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
+  const rate = (c) => (c && c.n ? `${pct(c.hit / c.n)} <span class="small muted">(${c.hit}/${c.n})</span>` : `<span class="small muted">none yet</span>`);
+  // honest hit-rate wording (2026-12-14): the Top picks figure is a walk-forward BACK-TEST (injuries as known 30 min before tip), never
+  // a track record; every logged main-line pick is shown separately; priced 1.55+ only with its break-even, and only from 20 priced picks
+  const p1 = (x) => `${Math.round(x * 1000) / 10}%`, ci = (c) => (c?.ci95?.[0] != null ? `, 95% range ${p1(c.ci95[0])}–${p1(c.ci95[1])}${/cluster/.test(c.ci95Method || "") ? " resampled by game" : ""}` : "");
+  const frac = (c) => (c && c.n ? `${c.hit}/${c.n} (${p1(c.hit / c.n)}${ci(c)})` : "none yet");
+  const BT = HR?.backTest, MLn = HR?.mainline, P1 = HR?.priced155, HD = HR?.headline;
+  const hr = HR ? `<section class="card"><h2>How these picks have done</h2>
+    <p><b>${esc(HD?.label || BT?.label || "Top picks back-test")}:</b> ${HD?.picks ? frac({ hit: HD.hits, n: HD.picks, ci95: HD.ci95, ci95Method: HD.ci95Method }) : frac(BT)}. <span class="small muted">A back-test, not a track record: the rules were fitted on earlier games and replayed on these days. Several picks often come from the same game and tend to win or lose together, so the 95% range resamples whole games${HD?.games ? ` (${num(HD.games)} games)` : ""} rather than single picks.</span></p>${HD?.picks && BT?.n ? `<p class="small">Current rules on the same days: ${frac(BT)}. This figure is flattered: totals were dropped after seeing these days, so the as-fitted figure above is the honest one.</p>` : ""}
+    <div class="wn-g"><div><b>${frac(HR.published)}</b><span>published Top picks graded after the final${HR.published?.pending ? ` · ${num(HR.published.pending)} pending` : ""}</span></div>
+      <div><b>${P1?.enough ? frac(P1) : "too few priced picks yet"}</b><span>Top picks priced 1.55+${P1?.enough ? (P1.breakEven != null ? ` · break-even ${pct(P1.breakEven)}` : "") : ` · ${esc(P1?.label || "")}`}</span></div>
+      <div><b>${num(HR.sampleGames)}</b><span>games this season behind the model</span></div></div>
+    ${MLn ? `<p class="small">Every logged main-line pick (moneyline, spread, total, player props; logged before tip-off): <b>${frac(MLn.all)}</b>. Priced 1.55+ separately: <b>${MLn.priced155?.n ? `${MLn.priced155.hit}/${MLn.priced155.n} (${p1(MLn.priced155.hit / MLn.priced155.n)})` : "none yet"}</b>${MLn.priced155?.breakEven != null ? `, break-even at those prices ${p1(MLn.priced155.breakEven)}` : ""}.</p>` : ""}
+    <details class="more"><summary>By market</summary><div class="tw"><table><thead><tr><th>Market</th><th class="n">All</th><th class="n">Priced 1.55+</th></tr></thead><tbody>${Object.values(HR.byMarket || {}).map((m) => `<tr><td>${esc(m.label)}</td><td class="n">${m.all.hit}/${m.all.n}</td><td class="n">${m.priced155.n ? `${m.priced155.hit}/${m.priced155.n}` : "–"}</td></tr>`).join("")}</tbody></table></div><p class="small muted">${esc(HR.priceRule || "")}</p></details>
+    <p class="small muted">${esc(HR.window?.note || "")} ${esc(HR.voidRule || "")} Statistical analysis only, not betting advice.</p></section>` : "";
+  // break-even next to every price (item 1); prop prices come unlabelled from the feed (item 10); same-game picks move together (item 6)
+  const priceHtml = (p) => {
+    if (p.odds) return `price ${p.odds.toFixed(2)} (${beTxt(p.odds)})${beTag(p.calP, p.odds)}`;
+    if (p.prices?.length === 2) { const [a, b] = p.prices.map(Number), lo = 1 / Math.max(a, b), hi = 1 / Math.min(a, b);
+      return `prices ${a.toFixed(2)} / ${b.toFixed(2)} (over/under order not labelled by the feed; break-even ${pct(1 / a)} / ${pct(1 / b)})${p.calP < lo ? ` <span class="be-tag">below break-even at this price</span>` : p.calP < hi ? ` <span class="be-tag">below break-even if this side is the ${Math.min(a, b).toFixed(2)} price</span>` : ""}`; }
+    return "no price stored";
+  };
+  const perGame = new Map(); for (const p of D?.picks || []) perGame.set(String(p.game), (perGame.get(String(p.game)) || 0) + 1);
+  const card = (p) => {
+    const who = p.player ? `${esc(p.player.n)} ${esc(p.side)} ${esc(p.line)} ${FAMW[p.fam] || esc(p.fam)}` : `${esc(T(p.pick).name)} to win`;
+    const win = p.player ? propWin(PP?.players?.[p.player.id], p.fam, p.line, p.side, PP?._meta) : teamWin(TP?.teams?.[p.pick]);
+    const t = p.tested || {};
+    return `<div class="tp-r"><div class="tp-h"><span><b>${who}</b><br><span class="small muted">${esc(p.marketLabel)} · ${esc(T(p.away).abbr)} at ${esc(T(p.home).abbr)} · ${esc(timePH(p.date))}</span></span><span class="tp-p">${pct(p.calP)}</span></div>
+      <p class="small" style="margin:4px 0">Calibrated chance <b>${pct(p.calP)}</b> · ${esc(p.windowLabel || "This season")}: based on ${num(p.basedOnGames || 0)} games${p.player && p.gamesWithTeam != null ? ` (${num(p.gamesWithTeam)} with current team)` : p.player ? "" : " per team"} · formulas agree ${esc(p.formulasAgree)} · market tested on ${t.olderPicks ?? "-"} older + ${t.newerPicks ?? "-"} newer graded picks · ${priceHtml(p)}</p>
+      <p style="margin:0">${win}</p></div>`;
+  };
+  const gameNote = (gid) => { const n = perGame.get(String(gid)) || 0; return n > 1 ? `<p class="small tp-corr">${n} picks on this game: they tend to win or lose together.</p>` : ""; };
+  const dayHtml = (d) => { const ps = D.picks.filter((p) => dayKey(p.date) === d), gs = [...new Set(ps.map((p) => String(p.game)))];
+    return gs.map((gid) => { const g0 = ps.find((p) => String(p.game) === gid); return `<h4 class="tp-g">${esc(T(g0.away).abbr)} at ${esc(T(g0.home).abbr)} <span class="small muted">· ${esc(timePH(g0.date))}</span></h4>${gameNote(gid)}${ps.filter((p) => String(p.game) === gid).map(card).join("")}`; }).join(""); };
+  const days = [...new Set((D?.picks || []).map((p) => dayKey(p.date)))];
+  app.innerHTML = `<h1>Picks</h1>${tabs}${hr}<section class="card"><h2>Top picks</h2>
+    ${D?.picks?.length ? days.map((d) => `<h3>${esc(day(D.picks.find((p) => dayKey(p.date) === d).date))}</h3>${dayHtml(d)}`).join("") : `<p class="small">No pick passes the rules right now. Prop lines usually appear on the morning of game day.</p>`}
+    <p class="small muted">How a pick gets here: our own formulas give a chance, the chance is calibrated on graded main lines (older games), and only markets and filters that reached 72%+ on older games and held on newer games are published (totals and spreads are never Top picks; props within 30% of the line, no overs on cold-form players, none on players listed Out or Doubtful). Moneyline chances are pulled toward 50% (stated chances ran high on newer games). ${esc(D?.modelNote || "")} The stats line under each pick follows the stats window at the top. Statistical analysis only, not betting advice.</p>
+    ${D?.updated ? `<p class="small muted">Updated ${esc(stamp(D.updated))}</p>` : ""}</section>`;
+  app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; vPicks(); }));
+}

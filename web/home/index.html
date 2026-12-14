@@ -42,9 +42,26 @@
     .lg .sub { color: var(--ink-2); }
     .lg .nx { font-size: 13px; color: var(--muted); min-height: 1.5em; }
     .lg .go { margin-top: 6px; align-self: flex-start; padding: 10px 16px; border-radius: 12px; background: var(--silver-metal); color: #0b0b0b; font-weight: 650; font-size: 14px; }
-    .wrall { margin: -8px auto 22px; max-width: 760px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: center; }
-    .wrall b.p { display: block; font-size: 34px; letter-spacing: -.02em; line-height: 1.1; } .wrall .s { color: var(--muted); font-size: 13px; }
-    .wrall .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; } .wrall .row div { padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; } .wrall .row b { display: block; font-size: 16px; }
+    .wrall { margin: -8px auto 22px; max-width: 980px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .wrall .s { color: var(--muted); font-size: 13px; }
+    .wrall h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-align: center; letter-spacing: .01em; }
+    .hr2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hr2 > div { padding: 10px 8px; border: 1px solid var(--line); border-radius: 12px; text-align: center; min-width: 0; }
+    .hr2 .k { display: block; font-size: 12px; color: var(--ink-2); line-height: 1.3; }
+    .hr2 b { display: block; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; margin: 2px 0; }
+    .hr2 .c { display: block; font-size: 12px; color: var(--muted); }
+    .hr2 .dim b { color: var(--muted); } .hr2 .dim .k { color: var(--muted); }
+    .hr2 .tag { display: inline-block; margin-top: 4px; padding: 1px 7px; border: 1px dashed var(--line); border-radius: 999px; font-size: 11px; color: var(--muted); }
+    .wrall .big .hr2 b { font-size: 34px; }
+    .sports { display: grid; gap: 10px; margin-top: 12px; }
+    @media (min-width: 760px) { .sports { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .sp { padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+    .sp h3 { margin: 0 0 8px; font-size: 15px; font-weight: 650; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .sp h3 .s { font-weight: 400; font-size: 12px; }
+    .sp .hr2 b { font-size: 22px; }
+    .sp .base { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+    .sp .sub2 { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .wrall .note { margin: 12px 0 0; text-align: center; }
     .lg .wr1 { font-size: 13px; color: var(--ink-2); }
     .foot { margin-top: 28px; font-size: 12px; color: var(--muted); text-align: center; }
     .foot a { color: var(--link); }
@@ -61,8 +78,8 @@
     <div class="pick">
       <a class="lg" href="nba/"><b>NBA</b><span class="sub">Every game, player props, live predictions, Scout, simulations and the accuracy record.</span><span class="nx" id="nx-nba"></span><span class="go">Open NBA ›</span></a>
       <a class="lg" href="fiba/"><b>FIBA</b><span class="sub">World Cup qualifiers, continental cups and FIBA club competitions: projections, players, zones and results.</span><span class="nx" id="nx-fiba"></span><span class="go">Open FIBA ›</span></a>
-      <a class="lg" href="mlbb/"><b>MLBB</b><span class="sub">MPL and international MLBB esports: series predictions, drafts, meta heroes, combos, counters and scenarios.</span><span class="nx" id="nx-mlbb"></span><span class="go">Open MLBB ›</span></a>
-      <a class="lg" href="dota2/"><b>DOTA 2</b><span class="sub">Pro Dota 2: series predictions, a Captains Mode draft lab with draft reads, meta heroes, combos, counters and scenarios.</span><span class="nx" id="nx-dota2"></span><span class="go">Open Dota 2 ›</span></a>
+      <a class="lg" href="mlbb/"><b>MLBB</b><span class="sub">MPL and international MLBB esports: series predictions, a tested Draft lab, hero meta, team and player profiles, and M8 coverage.</span><span class="nx" id="nx-mlbb"></span><span class="go">Open MLBB ›</span></a>
+      <a class="lg" href="dota2/"><b>DOTA 2</b><span class="sub">Pro Dota 2: series predictions, a tested Captains Mode Draft lab, hero meta, and team and player profiles.</span><span class="nx" id="nx-dota2"></span><span class="go">Open Dota 2 ›</span></a>
     </div>
     <p class="foot">Statistical projections for analysis and entertainment. Not betting advice. Sportsbook odds and lines never feed the projections. Times are Philippine time (Asia/Manila).</p>
   </main>
@@ -74,12 +91,34 @@
     fetch("mlbb/data/meta.json").then((r) => r.json()).then((m) => { document.getElementById("nx-mlbb").textContent = m.upcoming ? `${m.upcoming} upcoming matches` : `${m.series} series graded · next: MCT SEA and M8`; }).catch(() => {});
     fetch("dota2/data/meta.json").then((r) => r.json()).then((m) => { document.getElementById("nx-dota2").textContent = `${m.upcoming} upcoming matches · ${m.graded.toLocaleString()} series graded`; }).catch(() => {});
     fetch("fiba/data/upcoming.json").then((r) => r.json()).then((u) => { const f = (u.games || u).filter((g) => Date.parse(g.date) > Date.now()); if (f.length) document.getElementById("nx-fiba").textContent = `Next tip-off: ${when(f[0].date)} PH · ${f.length} upcoming games`; }).catch(() => {});
-    // overall record, all sports together (site/winrate.json from scripts/winrate.mjs): picks saved before the game, graded after
-    fetch("winrate.json", { cache: "no-store" }).then((r) => r.json()).then((W) => { const pc = (c) => (c.n ? (Math.round((c.hit / c.n) * 1000) / 10) + "%" : "–"), ct = (c) => c.hit.toLocaleString("en-US") + " of " + c.n.toLocaleString("en-US");
-      const el = document.getElementById("wr-all"); if (!W.all.n) return;
-      el.innerHTML = '<span class="s">Our overall record, all sports</span><b class="p">' + pc(W.all) + '</b><span class="s">' + ct(W.all) + ' picks right · last 30 days ' + pc(W.d30) + ' (' + W.d30.n.toLocaleString("en-US") + ') · last 7 days ' + pc(W.d7) + ' (' + W.d7.n.toLocaleString("en-US") + ')</span><div class="row">' +
-        Object.entries(W.sports).map(([k, v]) => '<div>' + v.name + '<b>' + pc(v.all) + '</b><span class="s">' + v.all.n + ' picks</span></div>').join("") + '</div><p class="s" style="margin:8px 0 0">Saved before each game and graded after. Each sport counts its own kind of pick (NBA includes many high-probability player lines), so compare sports with care. Statistical analysis only, not betting advice.</p>';
-      el.hidden = false; }).catch(() => {});
+    // hit rates, all sports together and per sport, from each sport's <sport>/data/hitrate.json. A missing file shows "building".
+    (() => {
+      const SP = [["nba", "NBA"], ["dota2", "Dota 2"], ["mlbb", "MLBB"]], MIN_PRICED = 20;
+      const num = (x) => Number(x || 0).toLocaleString("en-US");
+      const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const pc = (c) => (c && c.n ? (Math.round((c.hit / c.n) * 1000) / 10) + "%" : "–");
+      const cell = (c) => (c && Number.isFinite(c.hit) && Number.isFinite(c.n) ? c : null);
+      const mainCell = (H) => (H && H.headline && H.headline.missing ? null : H && H.headline && Number.isFinite(H.headline.hits) && Number.isFinite(H.headline.picks) ? { hit: H.headline.hits, n: H.headline.picks } : cell(H && H.all));
+      const sum = (list) => list.reduce((t, c) => (c ? { hit: t.hit + c.hit, n: t.n + c.n } : t), { hit: 0, n: 0 });
+      const two = (all, pr, lab, plab) => { const thin = !pr || pr.n < MIN_PRICED;
+        return '<div class="hr2"><div><span class="k">' + esc(lab || "Headline picks (back-test)") + '</span><b>' + pc(all) + '</b><span class="c">' + (all ? num(all.hit) + " of " + num(all.n) : "building") + '</span></div>' +
+          '<div' + (thin ? ' class="dim"' : "") + '><span class="k">' + esc(plab || "Picks at odds 1.55+") + '</span><b>' + (thin ? "–" : pc(pr)) + '</b><span class="c">' + (!pr || !pr.n ? "no priced picks yet" : thin ? "too few priced picks yet (" + num(pr.n) + " of " + MIN_PRICED + " needed)" : num(pr.hit) + " of " + num(pr.n) + (Number.isFinite(pr.breakEven) ? ", break-even " + Math.round(pr.breakEven * 1000) / 10 + "%" : "")) + '</span>' + (thin ? '<span class="tag">collecting prices</span>' : "") + '</div></div>'; };
+      const base = (name, H) => { const hd = H.headline; if (hd && Number.isFinite(hd.picks)) return '<p class="base">' + (hd.series ? "Out-of-sample: " + num(hd.picks) + " picks in " + num(hd.series) + " series, " : esc(hd.short || "Back-test") + ": " + num(hd.picks) + " picks, ") + esc(hd.from) + " to " + esc(hd.to) + "</p>";
+        const n = Number(H.sampleGames); if (!n) return "";
+        const W = H.window, w = (Array.isArray(W) ? W.join(" to ") : W && typeof W === "object" ? String(W.label || "") : String(W || "")).trim(); return '<p class="base">Based on ' + num(n) + " " + esc(name) + " games" + (w ? (/^(this|in|over|since|from)\b/i.test(w) ? " " + esc(w.charAt(0).toLowerCase() + w.slice(1)) : ", " + esc(w)) : "") + "</p>"; };
+      const subRate = (x) => { const c = cell(x) || cell(x && x.all); return c && c.n > 0 ? c : null; };
+      Promise.all(SP.map(([k]) => fetch(k + "/data/hitrate.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null))).then((res) => {
+        const el = document.getElementById("wr-all"), got = res.filter((H) => mainCell(H));
+        const tot = sum(got.map((H) => mainCell(H))), pricedOf = (H, i) => (SP[i][1] === "NBA" && cell(H && H.mainline && H.mainline.priced155) ? H.mainline.priced155 : cell(H && H.priced155)), totP = sum(res.map((H, i) => (mainCell(H) ? pricedOf(H, i) : null)));
+        { const pl = res.map((H, i) => (mainCell(H) ? pricedOf(H, i) : null)).filter((c) => c && c.n); if (pl.length && pl.every((c) => Number.isFinite(c.breakEven))) totP.breakEven = pl.reduce((t, c) => t + c.breakEven * c.n, 0) / pl.reduce((t, c) => t + c.n, 0); }
+        const sports = SP.map(([k, name], i) => { const H = res[i];
+          if (!mainCell(H)) return '<div class="sp"><h3>' + name + '<span class="s">building</span></h3><p class="sub2">Hit rate appears once graded picks are published.</p></div>';
+          const extra = name === "MLBB" ? [["international", "International (whole window)"], ["m8", "M8"]].filter(([q]) => subRate(H[q])).map(([q, lab]) => { const c = subRate(H[q]); return lab + " " + pc(c) + " (" + num(c.hit) + " of " + num(c.n) + ")"; }).join(" · ") : "";
+          return '<div class="sp"><h3>' + name + (H.updated ? '<span class="s">updated ' + esc(String(H.updated).slice(0, 10)) + '</span>' : "") + '</h3>' + two(mainCell(H), name === "NBA" && cell(H.mainline && H.mainline.priced155) ? H.mainline.priced155 : cell(H.priced155), name === "NBA" ? "Top picks, rules as fitted (back-test)" : "Out-of-sample picks (back-test)", name === "NBA" && cell(H.mainline && H.mainline.priced155) ? "All logged picks at 1.55+" : "Picks at odds 1.55+") + (name === "NBA" && cell(H.mainline && H.mainline.all) ? '<p class="sub2">Every logged NBA main-line pick: ' + pc(H.mainline.all) + " (" + num(H.mainline.all.hit) + " of " + num(H.mainline.all.n) + ")</p>" : "") + base(name === "Dota 2" ? "Dota 2 pro" : name, H) + (extra ? '<p class="sub2">' + extra + "</p>" : "") + "</div>"; }).join("");
+        el.innerHTML = '<div class="big"><h2>Hit rate, all sports' + (got.length && got.length < SP.length ? " published so far" : "") + '</h2>' + (got.length ? two(tot, totP.n ? totP : null, "Headline picks, all sports (back-test)", "Picks at odds 1.55+") : '<p class="s" style="text-align:center;margin:0">Building: hit rates appear once each sport publishes its graded picks.</p>') + '</div>' +
+          '<div class="sports">' + sports + '</div><p class="s note">Back-test figures: every chance uses only what was known before the game, then is graded after. Each sport counts its own kind of pick, so compare sports with care. Statistical analysis only, not betting advice.</p>';
+        el.hidden = false; });
+    })();
   </script>
 </body>
 </html>

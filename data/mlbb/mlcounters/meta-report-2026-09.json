@@ -1,0 +1,316 @@
+{
+ "month": "2026-09",
+ "url": "https://www.mlcounters.app/meta-report/september-2026",
+ "published": "2026-10-01",
+ "period": [
+  "1 September 2026",
+  "30 September 2026"
+ ],
+ "method": "wrEnd/wrStart = average ranked win rate over the last/first 7 days of the month; lists = whole-month averages. Fixed after publication.",
+ "risers": [
+  {
+   "key": "aulus",
+   "name": "Aulus",
+   "wrEnd": 58.4,
+   "wrStart": 50.43,
+   "dWr": 7.97,
+   "pickEnd": 0.75,
+   "pickStart": 0.18,
+   "rankEnd": 13,
+   "rankStart": 93
+  },
+  {
+   "key": "bruno",
+   "name": "Bruno",
+   "wrEnd": 53.64,
+   "wrStart": 47.32,
+   "dWr": 6.32,
+   "pickEnd": 0.57,
+   "pickStart": 0.15,
+   "rankEnd": 60,
+   "rankStart": 122
+  },
+  {
+   "key": "obsidia",
+   "name": "Obsidia",
+   "wrEnd": 53.77,
+   "wrStart": 50.25,
+   "dWr": 3.52,
+   "pickEnd": 1.8,
+   "pickStart": 0.96,
+   "rankEnd": 18,
+   "rankStart": 61
+  },
+  {
+   "key": "clint",
+   "name": "Clint",
+   "wrEnd": 51.49,
+   "wrStart": 48.1,
+   "dWr": 3.39,
+   "pickEnd": 0.82,
+   "pickStart": 0.61,
+   "rankEnd": 110,
+   "rankStart": 128
+  },
+  {
+   "key": "wanwan",
+   "name": "Wanwan",
+   "wrEnd": 48.64,
+   "wrStart": 45.74,
+   "dWr": 2.9,
+   "pickEnd": 0.12,
+   "pickStart": 0.13,
+   "rankEnd": 83,
+   "rankStart": 116
+  },
+  {
+   "key": "cici",
+   "name": "Cici",
+   "wrEnd": 49.27,
+   "wrStart": 46.37,
+   "dWr": 2.9,
+   "pickEnd": 0.52,
+   "pickStart": 0.26,
+   "rankEnd": 86,
+   "rankStart": 117
+  },
+  {
+   "key": "kaja",
+   "name": "Kaja",
+   "wrEnd": 50.06,
+   "wrStart": 47.58,
+   "dWr": 2.49,
+   "pickEnd": 0.6,
+   "pickStart": 0.61,
+   "rankEnd": 23,
+   "rankStart": 11
+  },
+  {
+   "key": "hirara",
+   "name": "Hirara",
+   "wrEnd": 54.34,
+   "wrStart": 52.12,
+   "dWr": 2.22,
+   "pickEnd": 0.67,
+   "pickStart": 0.64,
+   "rankEnd": 3,
+   "rankStart": 4
+  },
+  {
+   "key": "claude",
+   "name": "Claude",
+   "wrEnd": 48.91,
+   "wrStart": 46.82,
+   "dWr": 2.09,
+   "pickEnd": 0.73,
+   "pickStart": 0.79,
+   "rankEnd": 99,
+   "rankStart": 118
+  },
+  {
+   "key": "beatrix",
+   "name": "Beatrix",
+   "wrEnd": 51.88,
+   "wrStart": 49.8,
+   "dWr": 2.09,
+   "pickEnd": 0.69,
+   "pickStart": 0.71,
+   "rankEnd": 84,
+   "rankStart": 106
+  }
+ ],
+ "fallers": [
+  {
+   "key": "melissa",
+   "name": "Melissa",
+   "wrEnd": 48.63,
+   "wrStart": 56.9,
+   "dWr": -8.27,
+   "pickEnd": 0.55,
+   "pickStart": 1.68,
+   "rankEnd": 57,
+   "rankStart": 10
+  },
+  {
+   "key": "miya",
+   "name": "Miya",
+   "wrEnd": 49.07,
+   "wrStart": 53.13,
+   "dWr": -4.06,
+   "pickEnd": 3.01,
+   "pickStart": 3.43,
+   "rankEnd": 16,
+   "rankStart": 9
+  },
+  {
+   "key": "dyrroth",
+   "name": "Dyrroth",
+   "wrEnd": 47.17,
+   "wrStart": 50.23,
+   "dWr": -3.06,
+   "pickEnd": 1.62,
+   "pickStart": 2.01,
+   "rankEnd": 98,
+   "rankStart": 60
+  },
+  {
+   "key": "johnson",
+   "name": "Johnson",
+   "wrEnd": 47.57,
+   "wrStart": 49.7,
+   "dWr": -2.13,
+   "pickEnd": 0.82,
+   "pickStart": 0.74,
+   "rankEnd": 40,
+   "rankStart": 38
+  },
+  {
+   "key": "gatotkaca",
+   "name": "Gatotkaca",
+   "wrEnd": 44.01,
+   "wrStart": 45.8,
+   "dWr": -1.79,
+   "pickEnd": 0.55,
+   "pickStart": 0.6,
+   "rankEnd": 115,
+   "rankStart": 89
+  },
+  {
+   "key": "tigreal",
+   "name": "Tigreal",
+   "wrEnd": 43.94,
+   "wrStart": 45.71,
+   "dWr": -1.77,
+   "pickEnd": 1.84,
+   "pickStart": 1.92,
+   "rankEnd": 62,
+   "rankStart": 54
+  },
+  {
+   "key": "yi sun-shin",
+   "name": "Yi Sun-shin",
+   "wrEnd": 50.38,
+   "wrStart": 51.97,
+   "dWr": -1.59,
+   "pickEnd": 1.5,
+   "pickStart": 1.76,
+   "rankEnd": 59,
+   "rankStart": 25
+  },
+  {
+   "key": "zilong",
+   "name": "Zilong",
+   "wrEnd": 44.92,
+   "wrStart": 46.44,
+   "dWr": -1.51,
+   "pickEnd": 0.64,
+   "pickStart": 0.78,
+   "rankEnd": 102,
+   "rankStart": 111
+  },
+  {
+   "key": "saber",
+   "name": "Saber",
+   "wrEnd": 48.79,
+   "wrStart": 50.27,
+   "dWr": -1.48,
+   "pickEnd": 1.03,
+   "pickStart": 1.04,
+   "rankEnd": 19,
+   "rankStart": 14
+  },
+  {
+   "key": "vexana",
+   "name": "Vexana",
+   "wrEnd": 48.93,
+   "wrStart": 50.23,
+   "dWr": -1.3,
+   "pickEnd": 1.6,
+   "pickStart": 1.82,
+   "rankEnd": 61,
+   "rankStart": 66
+  }
+ ],
+ "mostBanned": [
+  {
+   "key": "hirara",
+   "name": "Hirara",
+   "value": 61.62
+  },
+  {
+   "key": "eudora",
+   "name": "Eudora",
+   "value": 58.99
+  },
+  {
+   "key": "belerick",
+   "name": "Belerick",
+   "value": 56.35
+  },
+  {
+   "key": "paquito",
+   "name": "Paquito",
+   "value": 49.85
+  },
+  {
+   "key": "gloo",
+   "name": "Gloo",
+   "value": 42.49
+  }
+ ],
+ "mostPicked": [
+  {
+   "key": "miya",
+   "name": "Miya",
+   "value": 3.32
+  },
+  {
+   "key": "hanabi",
+   "name": "Hanabi",
+   "value": 3.08
+  },
+  {
+   "key": "eudora",
+   "name": "Eudora",
+   "value": 1.96
+  },
+  {
+   "key": "tigreal",
+   "name": "Tigreal",
+   "value": 1.88
+  },
+  {
+   "key": "dyrroth",
+   "name": "Dyrroth",
+   "value": 1.86
+  }
+ ],
+ "highestWr": [
+  {
+   "key": "rafaela",
+   "name": "Rafaela",
+   "value": 58.85
+  },
+  {
+   "key": "marcel",
+   "name": "Marcel",
+   "value": 58.61
+  },
+  {
+   "key": "masha",
+   "name": "Masha",
+   "value": 56.49
+  },
+  {
+   "key": "khufra",
+   "name": "Khufra",
+   "value": 54.9
+  },
+  {
+   "key": "minotaur",
+   "name": "Minotaur",
+   "value": 54.87
+  }
+ ],
+ "leakageNote": "The report's 'Countered by (today)' column is the counter data on the day the page is read, not of that month: not stored, never used for back-tests."
+}

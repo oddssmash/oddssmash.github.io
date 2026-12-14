@@ -9,7 +9,7 @@
 // Counts only: they are shown next to our projections, never used by the model. Pushes (exactly on the line) don't count.
 import fs from "node:fs";
 import path from "node:path";
-import { PUBLIC_DATA, readJSON, writeJSON } from "./lib/util.mjs";
+import { DATA, PUBLIC_DATA, readJSON, writeJSON } from "./lib/util.mjs";
 
 const FAMS = ["pts", "reb", "ast", "tpm"];
 const up = readJSON(path.join(PUBLIC_DATA, "upcoming.json"), []);
@@ -20,6 +20,19 @@ const pdir = path.join(PUBLIC_DATA, "players");
 const prof = new Map();
 for (const f of fs.readdirSync(pdir)) { const p = readJSON(path.join(pdir, f)); if (p?.id) prof.set(String(p.id), p); }
 const byName = new Map(index.map((p) => [p.n, String(p.id)]));
+// PLAYERS LISTED OUT (Gambling Lord QA 2026-12-15, item 4): the same rules as the Top picks (scripts/t70-nba-publish.mjs).
+// Selection rule: Out / Doubtful on the injury list (data/injuries.json, official report entries win over ESPN) means no prop on him.
+// Void rule: Out on the newest official NBA injury report for that game's ET date, posted before tip-off.
+// Their props are moved out of the Cheatsheet lists into outProps (marked, never counted). Display only.
+const INJ = readJSON(path.join(DATA, "injuries.json"), { list: [] })?.list || [];
+const etDay = (iso) => new Date(Date.parse(iso) - 5 * 3600e3).toISOString().slice(0, 10);
+const repDay = (d) => { const m = String(d || "").match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[1]}-${m[2]}` : ""; };
+const outReason = (pid, dateIso) => {
+  const off = INJ.find((x) => String(x.id) === String(pid) && x.source === "nba-injury-report" && repDay(x.reportGame?.date) === etDay(dateIso) && Date.parse(x.reportTime || 0) < Date.parse(dateIso));
+  if (off && off.status === "Out") return "Out (official report)";
+  const any = INJ.find((x) => String(x.id) === String(pid) && /^(out|doubtful)$/i.test(x.status));
+  return any ? `${any.status} (${any.source === "nba-injury-report" ? "official report" : "injury list"})` : null;
+};
 const posG = (pos) => (/C/.test(pos || "") ? "C" : /G/.test(pos || "") ? "G" : "F");
 const played = (p) => (p?.log || []).filter((r) => !r.dnp && r.min > 0);
 
@@ -44,7 +57,7 @@ for (const g of up) {
   const t0 = Date.parse(g.date); if (!t0 || t0 < now - 4 * 3600e3 || t0 > now + 40 * 3600e3) continue;
   const o = odds.games?.[g.id]; if (!o) continue;
   const out = { home: (g.out?.[0] || []).map((n) => byName.get(n)).filter(Boolean), away: (g.out?.[1] || []).map((n) => byName.get(n)).filter(Boolean) };
-  const props = [];
+  const props = [], outProps = [];
   for (const [pid, lines] of Object.entries(o.props || {})) {
     const p = prof.get(String(pid)); if (!p) continue;
     const side = String(p.team) === String(g.home) ? "home" : String(p.team) === String(g.away) ? "away" : null; if (!side) continue;
@@ -61,6 +74,8 @@ for (const g of up) {
       const avg10 = log.slice(0, 10).reduce((a, r) => a + (r[fam] || 0), 0) / Math.max(1, Math.min(10, log.length));
       const rk = rankOf[`${opp}|${gp}|${fam}`];
       const row = { pid: String(pid), n: p.n, t: String(p.team), pos: gp, fam, line, side: over ? "Over" : "Under", l5: flip(l5), l10: flip(l10), l20: flip(l20), vs: flip(vs), ha: flip(ha), home: isHome, st: flip(st), wo: wo.map((w) => ({ n: w.n, h: over ? w.o : w.c - w.o, c: w.c })), avg10: Math.round(avg10 * 10) / 10, opp: String(opp), oppRank: rk ? (over ? rk.rank : rk.of + 1 - rk.rank) : null, oppOf: rk?.of || null };
+      const outR = outReason(pid, g.date);
+      if (outR) { outProps.push({ ...row, out: outR }); continue; } // listed Out: not on the Cheatsheet (same rule as Top picks)
       props.push(row);
       const rate = row.l10[0] / row.l10[1];
       cheats.push({ game: g.id, date: g.date, ...row, rate });
@@ -76,12 +91,12 @@ for (const g of up) {
       return { t: String(tid), kind, line, side: kind === "tt" ? (over ? "Over" : "Under") : over ? "Cover" : "Fail", l5: fl(cnt(tg.slice(0, 5), f)), l10: fl(l10), l20: fl(cnt(tg.slice(0, 20), f)), vs: fl(cnt(tg.filter((x) => x.opp === opp).slice(0, 10), f)), ha: fl(cnt(tg.filter((x) => x.h === sideH).slice(0, 10), f)), home: sideH }; };
     team.push(mk("tt", tt, ttF), mk("spread", spr, spF));
   }
-  if (props.length || team.length) games[g.id] = { date: g.date, home: g.home, away: g.away, props: props.sort((a, b) => b.l10[0] / b.l10[1] - a.l10[0] / a.l10[1] || b.l10[1] - a.l10[1]), team };
+  if (props.length || team.length || outProps.length) games[g.id] = { date: g.date, home: g.home, away: g.away, props: props.sort((a, b) => b.l10[0] / b.l10[1] - a.l10[0] / a.l10[1] || b.l10[1] - a.l10[1]), team, outProps };
 }
 
 writeJSON(path.join(PUBLIC_DATA, "hitrates.json"), {
   generated: new Date().toISOString(),
-  note: "How often each player (and team) beat tonight's sportsbook main line in past games. Counts only: shown next to our projections, never used by the model. Pushes are left out. Opponent rank: 1 = allows the most to that position in that stat (for an Under, 1 = allows the least).",
+  note: "How often each player (and team) beat tonight's sportsbook main line in past games. Counts only: shown next to our projections, never used by the model. Pushes are left out. Props of players listed Out (official report, or Out / Doubtful on the injury list: the Top picks rule) are moved to outProps and left off the Cheatsheet. Opponent rank: 1 = allows the most to that position in that stat (for an Under, 1 = allows the least).",
   games,
 });
-console.log(`hitrates: ${Object.keys(games).length} games, ${cheats.length} props`);
+console.log(`hitrates: ${Object.keys(games).length} games, ${cheats.length} props; ${Object.values(games).reduce((a, g) => a + g.outProps.length, 0)} props of players listed Out set aside`);

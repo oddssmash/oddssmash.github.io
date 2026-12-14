@@ -1,4 +1,4 @@
-# ODDSSMASH analysis flow (draft for owner approval, 2026-12-14)
+# ODDSSMASH analysis flow (updated 2026-12-14)
 
 One flow for every sport (NBA, FIBA, MLBB, Dota 2). A step or factor is used only if it is proven on games the model had not seen.
 Statistical analysis only, not betting advice. Sportsbook lines are used only to grade picks, never as a model input.
@@ -61,5 +61,41 @@ Shurzy.com: its robots.txt blocks AI crawlers (ClaudeBot, anthropic-ai), so it i
 - Player-hero experience (each player's decayed pro games on the hero he plays) is adopted. Held-out 6,152 games: Brier 0.2249 → 0.2239, winners 63.3% → 63.6%. It is re-tested every run and kept only if it helps. A player's win rate on the hero added nothing.
 - The draft-alone chance is sized to its tested effect (×0.7). Draft-only calls win 54% of pro games.
 - Each pick shows the roster's pro games on that hero, and heroes with fewer than 10 recent pro games are flagged.
+
+## Round 2 decisions (Doctor Strange rule, 2026-12-14)
+Each open choice was settled the same way. We listed the variants and wrote the rule for choosing before scoring anything. The winner was chosen on older games only, then confirmed on newer games, with the bootstrap clustered by series or date.
+
+**Dota 2** (`scripts/dota2/decide-dota.mjs`, `data/dota2/decide-dota.json`)
+- Kills picks stay counted. No one-pick-per-series cap: the cap made the record less honest and cut the hit rate.
+- The stated chance uses a separate Platt calibration per market instead of the trim (k 0.75). On older games the two tie.
+- Series model: ±0.07 carry-over plus a pooled shock (SD 0.4). Elo fade uses a 1,460-day half-life, with no K boost after patches.
+- W3 is the published chance after the draft.
+- Headline: out-of-sample 71.8% (95% range 67.0–76.7%), 607 picks in 220 series, 2026-11-07 to 2026-12-13. This is a back-test and replaces the old 72.2%.
+
+**MLBB** (`scripts/mlbb/decide-mlbb.mjs`, `data/mlbb/decide-mlbb.json`)
+- Cross-region pull 0.1, plus a 0.3 bonus for PH, ID and MY. Team rating is Elo alone.
+- The hero term counts games from before the current patch at ×0.25.
+- Game 1 gives the blue side +0.15.
+- Series score uses V9 with a 5-point widening band.
+- A pick needs a widened chance of 65% or more.
+- Back-test hit rate: domestic about 81%, international about 61% (small sample). M8 chances are marked low confidence.
+- mlcounters.app ranked data appears in the Draft lab as context only, labelled "Ranked meta (not pro)". It did not improve the forecast on newer games.
+
+**NBA**
+- Pre-game absences come only from the official injury report 30 minutes before tip. Using "did not play" from the box score is hindsight and has been removed from back-tests.
+- Spreads stay out of picks. Totals are shown as leans only.
+- The assists setting after Q3 is corrected to the tested values (1.2 / 0.92; points keep 1.3 / 0.95).
+- Decider: `scripts/decide-nba.mjs`, `data/decide-nba.json`.
+  - Moneyline chances are shrunk toward 50% (logit ×0.85).
+  - Teammate-out boost is 0.25 for minutes, rebounds and assists; points keep 0.5.
+  - The spread of points outcomes is widened ×2.
+  - Combos are priced by a correlated simulation, never by adding the stats as if independent. This is not proven yet.
+  - Assist overs stated at 70% or more are dropped.
+  - The pre-game Q1 share is lowered. Quarter factors are 0.9975, 1.01, 1.0231 and 0.9694.
+  - No moneyline skip rules.
+- Top picks back-test, from 2026-12-03 to 2026-12-14 with injuries as known 30 minutes before tip: 31/42 (73.8%, 95% range 58.9–84.7%). This replaces 31/43, which used who actually played.
+- Every logged main-line pick: 675/1236 (54.6%).
+- Picks priced 1.55 or more: 41/80 (51.3%), against a break-even of about 54%.
+- Samples are small (14 newer days), so these are back-tests, not a track record.
 
 **Sources:** StatMuse's terms forbid scraping and building databases. NBA.com's robots.txt blocks AI crawlers. Shurzy blocks AI crawlers. Position and shot-zone data come from box scores and play-by-play already stored.

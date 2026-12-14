@@ -595,3 +595,32 @@ a.rcard { display: block; color: inherit; text-decoration: none; } a.rcard:hover
   .dg, .dg-mini { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .dg-h { min-height: 54px; justify-content: flex-start; } .dg-p { width: 44px; height: 44px; aspect-ratio: auto; border-radius: 10px; } .dg-n { font-size: 9px; }
 }
+
+/* ---- stats window selector (top of every MLBB tab) */
+.wsel { max-width: 1100px; margin: 0 auto; padding: 8px 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.wsel-in { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; min-width: 0; }
+.wsel-in .lbl { white-space: nowrap; }
+.wsel-in select { flex: 1; min-width: 0; max-width: 260px; min-height: 40px; }
+.wsel-n { margin: 0; flex: 1 1 260px; }
+.lowc { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--gold); border: 1px solid currentColor; }
+/* ---- draft lab analysis */
+.lab-ba { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; }
+.lab-ba > span { display: flex; flex-direction: column; }
+.lab-ba .num { font-size: 26px; }
+.lab-ar { font-size: 22px; color: var(--muted); align-self: center; }
+.lab-hcs { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 700px) { .lab-hcs { grid-template-columns: 1fr 1fr; } }
+.lab-hc { border: 1px solid var(--line, #2a3a35); border-left-width: 4px; border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.lab-hc.blue { border-left-color: var(--accent); } .lab-hc.red { border-left-color: var(--red); }
+.lab-hc p { margin: 4px 0; overflow-wrap: anywhere; }
+.lab-hh { display: flex; align-items: center; gap: 8px; }
+.lab-hh > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.lab-tier { font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+.lab-tier.S { background: var(--ok); color: #04130d; } .lab-tier.D { background: var(--red); color: #fff; }
+.lab-tc { margin-bottom: 8px; }
+.pk-hr { margin: 10px 0; } .pk-hr p { margin: 4px 0; }
+details.np > summary { cursor: pointer; }
+/* Draft lab: ranked meta card (mlcounters.app) greyed when the snapshot is older than 14 days */
+.rk-stale { opacity: 0.55; filter: grayscale(1); }
+.lab-hh > .rk-chip { flex: none; display: inline-block; margin-left: auto; align-self: flex-start; }
+.rk-arw { white-space: nowrap; display: inline-block; }

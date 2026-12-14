@@ -284,18 +284,64 @@ const accuracy = { graded: R.n, brier: r3(R.brier), logloss: r3(R.ll), winner: r
   grid: grid.length, rule: "Each game is projected only from games before it, then graded. A game counts once both teams have 3+ games in our data." };
 writeJSON(path.join(OUT, "accuracy.json"), accuracy);
 
+// ---------------------------------------------------------------- stats windows (display only; the model above never reads them)
+// The page's "Stats window" switch shows team and player numbers over: this season, all-time, or the last 10/15/20/30/50 games.
+// FIBA "this season" = games since the most recent 1 July (club seasons start in the autumn and the 2026-27 national-team
+// windows start in the summer), so on 2026-12-14 it is games since 2026-07-01.
+const WIN_IDS = ["season", "all", "last10", "last15", "last20", "last30", "last50"];
+const SEASON_START = (() => { const d = new Date(now), y = d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-07-01`; })();
+const inWin = (list, w, dateOf) => (w === "all" ? list : w === "season" ? list.filter((x) => dateOf(x) >= SEASON_START) : list.slice(-Number(w.slice(4)))); // list oldest first
+// Team records per window. FIBA has no sportsbook lines, so spread and total are graded against OUR pre-game projection:
+// the one frozen before tip-off (data/fiba/pretip.json, read only) when it was saved, else the walk-forward replay
+// projection (made only from games before it). Quarter and half records come from FIBA's period scores.
+const PRE = readJSON(path.join(FD, "pretip.json"), { games: {} }).games || {};
+const PROJ = new Map(R.log.map((x) => [x.g.id, { a: x.pa, b: x.pb }]));
+const TEAM_WIN = new Map(), TEAM_REC = new Map(); // tid -> { window: [games, wins, losses, points for, points against] } / full records
+{ const byT = new Map();
+  for (const g of games) { const bt = g.box.teams, fz = PRE[g.id], swap = fz && fz.a === bt[1].name && fz.b === bt[0].name, frozen = fz && (swap || (fz.a === bt[0].name && fz.b === bt[1].name)), rp = PROJ.get(g.id);
+    // line from team A's side: spread = projected A margin (half points), total = projected total (half points)
+    const ln = frozen ? { sp: swap ? -fz.spread : fz.spread, tot: fz.total } : rp ? { sp: Math.round((rp.a - rp.b) * 2) / 2, tot: halfLine(rp.a + rp.b) } : null;
+    const per = (g.box.periods || []).slice(0, 4), qok = per.length === 4 && per.every((p) => p[0] != null && p[1] != null);
+    bt.forEach((t, i) => { if (!byT.has(t.tid)) byT.set(t.tid, []);
+      byT.get(t.tid).push({ date: g.date, us: t.score, them: bt[1 - i].score, sp: ln ? (i === 0 ? ln.sp : -ln.sp) : null, tot: ln?.tot ?? null, frozen: !!frozen, q: qok ? per.map((p) => [p[i], p[1 - i]]) : null }); }); }
+  const wlt = (xs, f) => { const r = [0, 0, 0]; for (const x of xs) { const d = f(x); r[d > 0 ? 0 : d < 0 ? 1 : 2]++; } return r; };
+  for (const [tid, gl] of byT) {
+    TEAM_WIN.set(tid, Object.fromEntries(WIN_IDS.map((w) => { const xs = inWin(gl, w, (x) => x.date); return [w, [xs.length, xs.filter((x) => x.us > x.them).length, xs.filter((x) => x.us < x.them).length, xs.reduce((a, x) => a + x.us, 0), xs.reduce((a, x) => a + x.them, 0)]]; })));
+    TEAM_REC.set(tid, Object.fromEntries(WIN_IDS.map((w) => { const xs = inWin(gl, w, (x) => x.date), pj = xs.filter((x) => x.sp != null), qs = xs.filter((x) => x.q);
+      return [w, { n: xs.length, ml: wlt(xs, (x) => x.us - x.them), // [won, lost, tied]
+        ats: wlt(pj, (x) => x.us - x.them - x.sp), ou: wlt(pj, (x) => x.us + x.them - x.tot), pn: pj.length, frozen: pj.filter((x) => x.frozen).length, // ats: beat / fell short of / matched our projected margin; ou: over / under / on our total
+        q: [0, 1, 2, 3].map((k) => wlt(qs, (x) => x.q[k][0] - x.q[k][1])), h: [[0, 1], [2, 3]].map(([a, b]) => wlt(qs, (x) => x.q[a][0] + x.q[b][0] - x.q[a][1] - x.q[b][1])), qn: qs.length }]; }))); } }
+// a player's per-game numbers over one window, from his full game log (log rows: see s.log.push above)
+function playerWin(s, w) {
+  const xs = inWin(s.log, w, (l) => l[1]), n = xs.length; if (!n) return { n: 0 };
+  const sum = (i) => xs.reduce((a, l) => a + (l[i] || 0), 0), avg = (i) => r1(sum(i) / n), pc = (m, a) => (sum(a) ? r1((sum(m) / sum(a)) * 100) : null);
+  return { n, from: xs[0][1], until: xs[n - 1][1], min: avg(4), pts: avg(5), reb: avg(6), ast: avg(7), stl: avg(8), blk: avg(9), tov: avg(10), f3m: avg(13), fg: pc(11, 12), three: pc(13, 14), ft: pc(15, 16), fga: avg(12), f3a: avg(14), fta: avg(16) };
+}
+// Player prop check: FIBA has no sportsbook prop lines, so the line is his season average rounded to x.5 (his all-time
+// average when he has no games this season); per window: average and how often he went over it.
+const PROP = { pts: (l) => l[5], reb: (l) => l[6], ast: (l) => l[7], f3m: (l) => l[13], pra: (l) => l[5] + l[6] + l[7] };
+function playerProps(s) {
+  const se = inWin(s.log, "season", (l) => l[1]), base = se.length ? se : s.log, line = Object.fromEntries(Object.entries(PROP).map(([k, f]) => [k, Math.floor(base.reduce((a, l) => a + f(l), 0) / base.length) + 0.5]));
+  return { line, lineFrom: se.length ? "season" : "all", lineN: base.length, win: Object.fromEntries(WIN_IDS.map((w) => { const xs = inWin(s.log, w, (l) => l[1]);
+    return [w, { n: xs.length, ...Object.fromEntries(Object.entries(PROP).map(([k, f]) => [k, xs.length ? [r1(xs.reduce((a, l) => a + f(l), 0) / xs.length), xs.filter((l) => f(l) > line[k]).length] : null])) }]; })) };
+}
+const PWIN = Object.fromEntries(WIN_IDS.filter((w) => w !== "all").map((w) => [w, {}])); // window -> pid -> [games, min, pts, reb, ast] (all-time is players.json)
+// a last-N option is switched off while no team and no player has N games in our data (it would only repeat a shorter window)
+const MAXT = Math.max(0, ...[...TEAM_WIN.values()].map((x) => x.all[0])), MAXP = Math.max(0, ...[...PL.values()].map((x) => x.log.length));
+const WIN_OFF = Object.fromEntries(WIN_IDS.filter((w) => w.startsWith("last") && Math.max(MAXT, MAXP) < +w.slice(4)).map((w) => [w, `no team or player has ${w.slice(4)} FIBA games in our data yet (most: ${MAXT} for a team, ${MAXP} for a player)`]));
+
 const REGION = { "WCQ Asia": "Asia", "Asia Cup": "Asia", "WCQ Europe": "Europe", EuroBasket: "Europe", "WCQ Americas": "Americas", AmeriCup: "Americas", "WCQ Africa": "Africa", AfroBasket: "Africa" };
 const regionOf = (tid, kind) => { const c = {}; for (const g of games) if (g.box.teams.some((t) => t.tid === tid)) { const r = kind === "nt" ? REGION[g.comp] || "World" : g.comp; c[r] = (c[r] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || "Other"; };
 const teams = [...R.T.values()].map((t) => { const last = [...games].reverse().find((g) => g.box.teams.some((x) => x.tid === t.tid)), side = last.box.teams[0].tid === t.tid ? 0 : 1, info = last.box.teams[side];
   const w = t.n / (t.n + P.k0) || 0; // shown as used in projections: thin records pulled toward average
-  return { tid: t.tid, code: info.code, name: info.name, kind: t.kind, comp: last.comp, region: regionOf(t.tid, t.kind), ha: haRec(t.tid), off: r1(t.off * w), def: r1(t.def * w), net: r1((t.off + t.def) * w), netRaw: r1(t.off + t.def), pace: r1(R.lg[t.kind].pace + t.pace), gp: t.n, w: t.w, l: t.l, ppg: r1(t.pf / t.n), oppg: r1(t.pa / t.n), last: t.last }; })
+  return { tid: t.tid, code: info.code, name: info.name, kind: t.kind, comp: last.comp, region: regionOf(t.tid, t.kind), ha: haRec(t.tid), off: r1(t.off * w), def: r1(t.def * w), net: r1((t.off + t.def) * w), netRaw: r1(t.off + t.def), pace: r1(R.lg[t.kind].pace + t.pace), gp: t.n, w: t.w, l: t.l, ppg: r1(t.pf / t.n), oppg: r1(t.pa / t.n), last: t.last, win: TEAM_WIN.get(t.tid) }; })
   .sort((a, b) => b.net - a.net);
 writeJSON(path.join(OUT, "teams.json"), teams);
 for (const t of teams) {
   const tg = games.filter((g) => g.box.teams.some((x) => x.tid === t.tid)), shots = [], oppShots = [];
   for (const g of tg) { const side = g.box.teams[0].tid === t.tid ? 0 : 1; for (const s of g.box.shots) (s[1] === side ? shots : oppShots).push(s); }
   const ro = lastRoster(t.tid);
-  writeJSON(path.join(OUT, "teams", `${t.tid}.json`), { ...t, zonesOff: zonesFor(shots), zonesDef: zonesFor(oppShots), roster: ro.list.map((s) => ({ pid: s.pid, n: s.n, pos: s.pos, no: s.no, min: r1(s.min), pts: r1(s.rate.pts * s.min), reb: r1(s.rate.reb * s.min), ast: r1(s.rate.ast * s.min), gp: s.gp })), rosterFrom: ro.date,
+  writeJSON(path.join(OUT, "teams", `${t.tid}.json`), { ...t, rec: TEAM_REC.get(t.tid), zonesOff: zonesFor(shots), zonesDef: zonesFor(oppShots), roster: ro.list.map((s) => ({ pid: s.pid, n: s.n, pos: s.pos, no: s.no, min: r1(s.min), pts: r1(s.rate.pts * s.min), reb: r1(s.rate.reb * s.min), ast: r1(s.rate.ast * s.min), gp: s.gp })), rosterFrom: ro.date,
     games: tg.map((g) => { const side = g.box.teams[0].tid === t.tid ? 0 : 1; return { id: g.id, date: g.date, comp: g.comp, opp: g.box.teams[1 - side].name, oppCode: g.box.teams[1 - side].code, oppTid: g.box.teams[1 - side].tid, us: g.box.teams[side].score, them: g.box.teams[1 - side].score }; }).reverse(),
     next: upOut.filter((u) => u.a.tid === t.tid || u.b.tid === t.tid).map((u) => u.id) });
 }
@@ -329,14 +375,17 @@ for (const s of PL.values()) {
   const avg = (i) => r1(s.log.reduce((a, l) => a + l[i], 0) / s.log.length), z = zonesFor(s.shots);
   const idx = { pid: s.pid, n: s.n, pos: s.pos, team: s.team, kind: s.kind, teamName: s.teams[s.team]?.name, teamCode: s.teams[s.team]?.code, gp: s.gp, min: avg(4), pts: avg(5), reb: avg(6), ast: avg(7), hot: z.filter((x) => x.tag === "hot").map((x) => x.id), cold: z.filter((x) => x.tag === "cold").map((x) => x.id), last: s.last, arch: archetypes(s) };
   players.push(idx);
-  const fg = s.log.reduce((a, l) => [a[0] + l[11], a[1] + l[12], a[2] + l[13], a[3] + l[14], a[4] + l[15], a[5] + l[16]], [0, 0, 0, 0, 0, 0]);
+  const win = Object.fromEntries(WIN_IDS.map((w) => [w, playerWin(s, w)]));
+  for (const w of Object.keys(PWIN)) { const x = win[w]; if (x.n) PWIN[w][s.pid] = [x.n, x.min, x.pts, x.reb, x.ast]; }
+  const fg =s.log.reduce((a, l) => [a[0] + l[11], a[1] + l[12], a[2] + l[13], a[3] + l[14], a[4] + l[15], a[5] + l[16]], [0, 0, 0, 0, 0, 0]);
   writeJSON(path.join(OUT, "players", `${s.pid}.json`), { ...idx, no: s.no, teams: Object.values(s.teams), zones: z, shooting: { fg: fg[1] ? r1((fg[0] / fg[1]) * 100) : null, three: fg[3] ? r1((fg[2] / fg[3]) * 100) : null, ft: fg[5] ? r1((fg[4] / fg[5]) * 100) : null, fga: r1(fg[1] / s.gp), f3a: r1(fg[3] / s.gp), fta: r1(fg[5] / s.gp) },
-    rates: Object.fromEntries(Object.entries(s.rate).map(([k, v]) => [k, r3(v * 36)])), projMin: r1(s.min),
-    log: s.log.slice(-40).reverse().map((l) => ({ id: l[0], date: l[1], tid: l[2], opp: l[3], min: l[4], pts: l[5], reb: l[6], ast: l[7], stl: l[8], blk: l[9], to: l[10], fg: `${l[11]}/${l[12]}`, three: `${l[13]}/${l[14]}`, ft: `${l[15]}/${l[16]}`, start: l[17], pm: l[18] })),
+    rates: Object.fromEntries(Object.entries(s.rate).map(([k, v]) => [k, r3(v * 36)])), projMin: r1(s.min), win, props: playerProps(s),
+    log: s.log.slice(-50).reverse().map((l) => ({ id: l[0], date: l[1], tid: l[2], opp: l[3], min: l[4], pts: l[5], reb: l[6], ast: l[7], stl: l[8], blk: l[9], to: l[10], fg: `${l[11]}/${l[12]}`, three: `${l[13]}/${l[14]}`, ft: `${l[15]}/${l[16]}`, start: l[17], pm: l[18] })),
     shots: s.shots.filter((x) => x[3] || x[4]).slice(-300).map((x) => [x[3], x[4], x[5], x[6]]) });
 }
 players.sort((a, b) => b.pts - a.pts);
 writeJSON(path.join(OUT, "players.json"), players);
+for (const [w, m] of Object.entries(PWIN)) writeJSON(path.join(OUT, "windows", `players-${w}.json`), m);
 writeJSON(path.join(OUT, "upcoming.json"), upOut);
 // ---------------------------------------------------------------- pre-tip ledger (frozen at tip-off, graded after)
 // The last projection made before tip-off is kept and never recomputed, so this record cannot be flattered by
@@ -353,5 +402,6 @@ picks.sort((a, b) => b.p - a.p);
 writeJSON(path.join(OUT, "picks.json"), { generated: new Date().toISOString(), note: "Our own lines from the simulation (10,000 runs per game). No sportsbook data is used or shown. Player lines are set at his average; the pick is the side our projection favours.", picks });
 const comps = EVENTS.map((e) => ({ slug: e.slug, name: e.name, short: e.short, kind: e.kind, games: games.filter((g) => g.slug === e.slug).length, upcoming: upOut.filter((u) => sched.find((s) => s.id === u.id)?.slug === e.slug).length }));
 writeJSON(path.join(OUT, "meta.json"), { lg: { nt: { ppp: r1(R.lg.nt.ppp), pace: r1(R.lg.nt.pace) }, club: { ppp: r1(R.lg.club.ppp), pace: r1(R.lg.club.pace) } }, hca: P.hca, sd: P.sd, built: new Date().toISOString(), games: games.length, upcoming: upOut.length, players: players.length, teams: teams.length, comps, zones: ZONES.map(([id, label]) => ({ id, label })),
+  windows: { ids: WIN_IDS, seasonStart: SEASON_START, seasonNote: `This season = FIBA games since ${SEASON_START}: the ${SEASON_START.slice(0, 4)}-${String((+SEASON_START.slice(2, 4) + 1) % 100).padStart(2, "0")} club seasons and the national-team windows from that date.`, disabled: WIN_OFF },
   source: "fiba.basketball public game pages: schedules, box scores and play-by-play shot locations. No betting data.", accuracy: { graded: R.n, winner: r3(R.acc), brier: r3(R.brier) } });
 console.log(`wrote ${upOut.length} upcoming, ${teams.length} teams, ${players.length} players, ${picks.length} picks; player points MAE ${pMae == null ? "-" : r1(pMae)} on ${pPred.length}`);

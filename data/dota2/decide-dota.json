@@ -1,0 +1,1132 @@
+{
+ "meta": {
+  "script": "scripts/dota2/decide-dota.mjs",
+  "run": "node scripts/dota2/decide-dota.mjs",
+  "seed": 20261214,
+  "bootstrap": "series-cluster resample, B=2000, fixed seed per interval",
+  "split": {
+   "older": "2026-09-14..2026-10-24T08:05:28.000Z",
+   "newer": "2026-10-24T08:05:28.000Z..2026-11-29T21:23:42.000Z",
+   "newerClean": "2026-11-07T14:24:29.000Z..2026-11-29T21:23:42.000Z (after the t70 rule cut)",
+   "fresh": "2026-11-29T21:23:42.000Z..2026-12-14 (site games)"
+  },
+  "caveats": [
+   "t70 rule thresholds, new-player -0.4 and tier 0.4 were chosen on games before 2026-11-07, so NEWER 10-24..11-07 is in-sample for those; FRESH and newerClean are fully out-of-sample.",
+   "W3 comfort coefficients and hero effects are the 2026-11-29 final fit, so W3 on OLDER/NEWER has look-ahead; FRESH is the only clean W3 test.",
+   "Prices are never inputs."
+  ]
+ },
+ "criteria": {
+  "killsCounted": "Count team-kills picks unless, on OLDER published kills picks (nested fit: calibrators fitted before 2026-09-14, scored 09-14..10-24), real minus stated hit rate has a series-cluster 95% CI entirely below 0 (demonstrably overconfident). Dropping a market only because its hit rate is lower than the rest would be trimming.",
+  "onePerSeries": "Count every published pick (estimand = chance a published pick wins); cap to one per series only if, on OLDER (nested fit), the capped record's |real - stated| is smaller than the uncapped record's with a paired series-cluster 95% CI entirely below 0. Correlation is handled by series-cluster intervals, not by dropping picks.",
+  "statedChance": "Lowest OLDER Brier of the stated chance on published picks (nested: calibrators and the trim/recalibration fitted before 2026-09-14, scored 09-14..10-24). Options: none, trim k above 75% (shipped), per-market Platt on published picks.",
+  "w3": "Paired game-level Brier W3 post-draft minus pre-draft on OLDER warm games (09-14..10-24), series-cluster 95% CI entirely below 0 => W3 is the published post-draft chance.",
+  "seriesModel": "Lowest OLDER mean per-series log loss summed over series, handicap and maps markets (Platt fitted 2025-09-14..2026-09-14, scored 09-14..10-24); variants = Markov +-d x shock sd (pooled or tier-1/other) x Platt pooled or per tier.",
+  "replay": "Lowest OLDER mean game log loss of the walk-forward replay (all warm non-amateur games 2025-09-14..2026-10-24, covering patches 7.40 and 7.41); variants Elo fade H 730/1460 x K x1.5 for 28 days after a major patch.",
+  "formWindow": "Lowest OLDER log loss of the form family alone (logistic fitted 2025-09-14..2026-09-14, scored 09-14..10-24); variants per-game decay 0.9 (shipped), 14-day and 30-day half-life.",
+  "fallback": "Any OLDER winner whose NEWER+FRESH metric is worse than the shipped default with a series-cluster 95% CI entirely on the worse side falls back to the shipped default."
+ },
+ "statedChance": {
+  "olderNested": {
+   "n": 413,
+   "brier": {
+    "none": 0.1871,
+    "trimK": 0.1871,
+    "perMarketPlatt": 0.1867
+   },
+   "trimK": 0.8,
+   "perMarketCoef": {
+    "series": [
+     0.2445,
+     0.7867
+    ],
+    "game": [
+     0.1109,
+     0.9035
+    ],
+    "handicap": [
+     0.0693,
+     0.8351
+    ],
+    "maps": [
+     0.5858,
+     0.0912
+    ],
+    "kills": [
+     0.1737,
+     0.8963
+    ]
+   }
+  },
+  "olderWinner": "perMarketPlatt",
+  "olderRanking": [
+   "perMarketPlatt",
+   "none",
+   "trimK"
+  ],
+  "confirm": {
+   "n": 731,
+   "trimKrefit": 0.8,
+   "brier": {
+    "none": 0.1941,
+    "trimK": 0.1941,
+    "perMarketPlatt": 0.1947
+   },
+   "fresh": {
+    "none": 0.1898,
+    "trimK": 0.1899,
+    "perMarketPlatt": 0.1911
+   },
+   "winnerMinusShipped": {
+    "d": 0.0006,
+    "ci95": [
+     -0.0007,
+     0.0019
+    ]
+   }
+  },
+  "final": "perMarketPlatt",
+  "fellBack": false
+ },
+ "killsCounted": {
+  "olderNested": {
+   "picks": 105,
+   "hitRate": 0.724,
+   "stated": 0.755,
+   "realMinusStated": -0.0309,
+   "ci95": [
+    -0.1193,
+    0.0543
+   ],
+   "hitCi95": [
+    0.6364,
+    0.8091
+   ]
+  },
+  "olderWinner": true,
+  "newer": {
+   "picks": 111,
+   "hitRate": 0.712,
+   "stated": 0.742,
+   "realMinusStated": -0.0307,
+   "ci95": [
+    -0.1112,
+    0.0486
+   ],
+   "hitCi95": [
+    0.6299,
+    0.789
+   ]
+  },
+  "fresh": {
+   "picks": 64,
+   "hitRate": 0.734,
+   "stated": 0.739,
+   "realMinusStated": -0.0049,
+   "ci95": [
+    -0.121,
+    0.0997
+   ],
+   "hitCi95": [
+    0.6119,
+    0.8387
+   ]
+  },
+  "newerPlusFresh": {
+   "picks": 175,
+   "hitRate": 0.72,
+   "stated": 0.741,
+   "realMinusStated": -0.0212,
+   "ci95": [
+    -0.0868,
+    0.0424
+   ],
+   "hitCi95": [
+    0.6527,
+    0.7836
+   ]
+  },
+  "candidatesCalibration": {
+   "olderNested": {
+    "candidates": 392,
+    "stated": 0.642,
+    "real": 0.651
+   },
+   "newer": {
+    "candidates": 460,
+    "stated": 0.631,
+    "real": 0.587
+   },
+   "fresh": {
+    "candidates": 220,
+    "stated": 0.64,
+    "real": 0.623
+   }
+  },
+  "fallbackTest": "shipped default is true; winner true => no fallback needed",
+  "final": true,
+  "d04Resolution": "bs2-d04 round 1 chose rules on older WITH kills (its nested selection admitted a kills rule: windows.2026-09-14.older.killsHitRate 0.732). bs2r2-d04 switchRankByOlder ranks by the OLDER cluster 2.5% bound of the overall hit rate: kills=false 0.717 vs kills=true 0.711. That rule rewards removing the lower-hit market (trimming) and the 0.006 gap is far inside noise; it is not a calibration test. Both statements are true under their own rules; neither is this decider's criterion."
+ },
+ "onePerSeries": {
+  "olderNested": {
+   "all": {
+    "picks": 413,
+    "hitRate": 0.751,
+    "stated": 0.727,
+    "hitCi95": [
+     0.6937,
+     0.8065
+    ]
+   },
+   "capped": {
+    "picks": 144,
+    "hitRate": 0.729,
+    "stated": 0.724,
+    "hitCi95": [
+     0.6528,
+     0.7986
+    ]
+   },
+   "absGapCappedMinusAll": -0.0186,
+   "ci95": [
+    -0.0511,
+    0.0541
+   ]
+  },
+  "olderWinner": false,
+  "newer": {
+   "all": {
+    "picks": 465,
+    "hitRate": 0.731,
+    "stated": 0.725,
+    "hitCi95": [
+     0.679,
+     0.783
+    ]
+   },
+   "capped": {
+    "picks": 174,
+    "hitRate": 0.701,
+    "stated": 0.724,
+    "hitCi95": [
+     0.6379,
+     0.7644
+    ]
+   },
+   "absGapCappedMinusAll": 0.0171,
+   "ci95": [
+    -0.0377,
+    0.065
+   ]
+  },
+  "fresh": {
+   "all": {
+    "picks": 266,
+    "hitRate": 0.729,
+    "stated": 0.733,
+    "hitCi95": [
+     0.6443,
+     0.8021
+    ]
+   },
+   "capped": {
+    "picks": 91,
+    "hitRate": 0.659,
+    "stated": 0.728,
+    "hitCi95": [
+     0.5604,
+     0.7582
+    ]
+   },
+   "absGapCappedMinusAll": 0.0645,
+   "ci95": [
+    -0.0467,
+    0.1218
+   ]
+  },
+  "newerPlusFresh": {
+   "all": {
+    "picks": 731,
+    "hitRate": 0.731,
+    "stated": 0.728,
+    "hitCi95": [
+     0.6856,
+     0.7741
+    ]
+   },
+   "capped": {
+    "picks": 265,
+    "hitRate": 0.687,
+    "stated": 0.725,
+    "hitCi95": [
+     0.6302,
+     0.7434
+    ]
+   },
+   "absGapCappedMinusAll": 0.0364,
+   "ci95": [
+    -0.033,
+    0.0743
+   ]
+  },
+  "final": false,
+  "fellBack": false
+ },
+ "w3": {
+  "older": {
+   "pre": {
+    "n": 392,
+    "brier": 0.2144,
+    "hit": 0.671
+   },
+   "w3": {
+    "n": 392,
+    "brier": 0.2076,
+    "hit": 0.686
+   },
+   "w3MinusPre": {
+    "n": 392,
+    "dBrier": -0.0068,
+    "ci95": [
+     -0.0098,
+     -0.0039
+    ]
+   },
+   "siteOldLayer": {
+    "n": 0,
+    "brier": null,
+    "hit": null
+   },
+   "w3MinusSiteOld": {
+    "n": 0,
+    "dBrier": null,
+    "ci95": null
+   },
+   "siteOldMinusSitePre": {
+    "n": 0,
+    "dBrier": null,
+    "ci95": null
+   }
+  },
+  "olderWinner": "W3",
+  "newer": {
+   "pre": {
+    "n": 460,
+    "brier": 0.2307,
+    "hit": 0.611
+   },
+   "w3": {
+    "n": 460,
+    "brier": 0.2251,
+    "hit": 0.626
+   },
+   "w3MinusPre": {
+    "n": 460,
+    "dBrier": -0.0056,
+    "ci95": [
+     -0.0083,
+     -0.0028
+    ]
+   },
+   "siteOldLayer": {
+    "n": 138,
+    "brier": 0.2306,
+    "hit": 0.609
+   },
+   "w3MinusSiteOld": {
+    "n": 138,
+    "dBrier": -0.0109,
+    "ci95": [
+     -0.0209,
+     -0.0004
+    ]
+   },
+   "siteOldMinusSitePre": {
+    "n": 138,
+    "dBrier": -0.0005,
+    "ci95": [
+     -0.0085,
+     0.0071
+    ]
+   }
+  },
+  "fresh": {
+   "pre": {
+    "n": 220,
+    "brier": 0.2135,
+    "hit": 0.65
+   },
+   "w3": {
+    "n": 220,
+    "brier": 0.2114,
+    "hit": 0.664
+   },
+   "w3MinusPre": {
+    "n": 220,
+    "dBrier": -0.002,
+    "ci95": [
+     -0.006,
+     0.0018
+    ]
+   },
+   "siteOldLayer": {
+    "n": 220,
+    "brier": 0.2217,
+    "hit": 0.623
+   },
+   "w3MinusSiteOld": {
+    "n": 220,
+    "dBrier": -0.0102,
+    "ci95": [
+     -0.0205,
+     0
+    ]
+   },
+   "siteOldMinusSitePre": {
+    "n": 220,
+    "dBrier": 0.0019,
+    "ci95": [
+     -0.0062,
+     0.01
+    ]
+   }
+  },
+  "newerPlusFresh": {
+   "pre": {
+    "n": 680,
+    "brier": 0.2251,
+    "hit": 0.624
+   },
+   "w3": {
+    "n": 680,
+    "brier": 0.2207,
+    "hit": 0.638
+   },
+   "w3MinusPre": {
+    "n": 680,
+    "dBrier": -0.0044,
+    "ci95": [
+     -0.0066,
+     -0.0022
+    ]
+   },
+   "siteOldLayer": {
+    "n": 358,
+    "brier": 0.2251,
+    "hit": 0.617
+   },
+   "w3MinusSiteOld": {
+    "n": 358,
+    "dBrier": -0.0105,
+    "ci95": [
+     -0.0184,
+     -0.0028
+    ]
+   },
+   "siteOldMinusSitePre": {
+    "n": 358,
+    "dBrier": 0.001,
+    "ci95": [
+     -0.0045,
+     0.007
+    ]
+   }
+  },
+  "final": "W3",
+  "fellBack": false,
+  "importedWalkForwardFresh": {
+   "source": "data/dota2/bs2r2-d02-fresh.json ours_vsPreDraft.W3_strength (W3 refitted walk-forward)",
+   "dLogloss": -0.0067,
+   "dLogloss95": [
+    -0.017,
+    0.0046
+   ],
+   "dBrier": -0.0021
+  }
+ },
+ "seriesModel": {
+  "olderRanking": [
+   {
+    "name": "d0.07_sd0.4",
+    "olderNLL": 1.89,
+    "olderNLL6": 1.89001,
+    "n": 147
+   },
+   {
+    "name": "d0.07_sd0",
+    "olderNLL": 1.89,
+    "olderNLL6": 1.890032,
+    "n": 147
+   },
+   {
+    "name": "d0.07_sd0.6",
+    "olderNLL": 1.8901,
+    "olderNLL6": 1.890064,
+    "n": 147
+   },
+   {
+    "name": "d0.07_sd1",
+    "olderNLL": 1.8901,
+    "olderNLL6": 1.8901,
+    "n": 147
+   },
+   {
+    "name": "d0.07_sd0.8",
+    "olderNLL": 1.8901,
+    "olderNLL6": 1.890145,
+    "n": 147
+   },
+   {
+    "name": "d0_sd1",
+    "olderNLL": 1.8904,
+    "olderNLL6": 1.890397,
+    "n": 147
+   }
+  ],
+  "bestPerTierPlatt": {
+   "name": "d0.07_sd0+tierPlatt",
+   "olderNLL6": 1.894602
+  },
+  "shippedOlderNLL6": 1.890032,
+  "shippedOlderNLL": 1.89,
+  "shippedRank": 2,
+  "olderWinner": "d0.07_sd0.4",
+  "tier1SigmaBest": {
+   "bestWithT1Sigma": {
+    "name": "d0.07_tierSd0.4/0.8",
+    "olderNLL": 1.8926
+   },
+   "bestWithT1SigmaZero": {
+    "name": "d0.07_tierSd0/0.8",
+    "olderNLL": 1.8935
+   }
+  },
+  "newer": {
+   "n": 172,
+   "nll": 1.8799,
+   "shippedNLL": 1.88,
+   "dVsShipped": -0.0001,
+   "ci95": [
+    -0.0006,
+    0.0002
+   ]
+  },
+  "fresh": {
+   "n": 93,
+   "nll": 1.8629,
+   "shippedNLL": 1.8631,
+   "dVsShipped": -0.0002,
+   "ci95": [
+    -0.001,
+    0.0003
+   ]
+  },
+  "newerPlusFresh": {
+   "n": 265,
+   "nll": 1.8739,
+   "shippedNLL": 1.8741,
+   "dVsShipped": -0.0002,
+   "ci95": [
+    -0.0006,
+    0.0002
+   ]
+  },
+  "olderSweepRates": {
+   "shipped": {
+    "t1": {
+     "n": 68,
+     "observed": 0.588,
+     "model": 0.634
+    },
+    "other": {
+     "n": 74,
+     "observed": 0.635,
+     "model": 0.598
+    }
+   },
+   "winner": {
+    "t1": {
+     "n": 68,
+     "observed": 0.588,
+     "model": 0.645
+    },
+    "other": {
+     "n": 74,
+     "observed": 0.635,
+     "model": 0.613
+    }
+   }
+  },
+  "fellBack": false,
+  "final": "d0.07_sd0.4"
+ },
+ "replay": {
+  "olderRanking": [
+   {
+    "name": "H1460_K1",
+    "H": 1460,
+    "kB": 1,
+    "n": 6782,
+    "olderLL": 0.6389,
+    "olderLL6": 0.638947
+   },
+   {
+    "name": "H1460_K1.5",
+    "H": 1460,
+    "kB": 1.5,
+    "n": 6782,
+    "olderLL": 0.639,
+    "olderLL6": 0.638991
+   },
+   {
+    "name": "H730_K1.5",
+    "H": 730,
+    "kB": 1.5,
+    "n": 6782,
+    "olderLL": 0.6408,
+    "olderLL6": 0.640757
+   },
+   {
+    "name": "H730_K1",
+    "H": 730,
+    "kB": 1,
+    "n": 6782,
+    "olderLL": 0.6408,
+    "olderLL6": 0.640777
+   }
+  ],
+  "olderWinner": "H1460_K1",
+  "newer": {
+   "n": 460,
+   "dLLvsShipped": 0.0006,
+   "ci95": [
+    -0.0025,
+    0.0039
+   ]
+  },
+  "fresh": {
+   "n": 220,
+   "dLLvsShipped": -0.0026,
+   "ci95": [
+    -0.0084,
+    0.0036
+   ]
+  },
+  "newerPlusFresh": {
+   "n": 680,
+   "dLLvsShipped": -0.0004,
+   "ci95": [
+    -0.0034,
+    0.0026
+   ]
+  },
+  "fellBack": false,
+  "final": "H1460_K1"
+ },
+ "formWindow": {
+  "olderRanking": [
+   {
+    "name": "decay0.9perGame",
+    "n": 392,
+    "olderLL": 0.6671
+   },
+   {
+    "name": "hl30d",
+    "n": 392,
+    "olderLL": 0.6719
+   },
+   {
+    "name": "hl14d",
+    "n": 392,
+    "olderLL": 0.6723
+   }
+  ],
+  "olderWinner": "decay0.9perGame",
+  "newerPlusFresh": {
+   "n": 680,
+   "dLLvsShipped": 0,
+   "ci95": [
+    0,
+    0
+   ]
+  },
+  "fresh": {
+   "n": 220,
+   "dLLvsShipped": 0,
+   "ci95": [
+    0,
+    0
+   ]
+  },
+  "fellBack": false,
+  "final": "decay0.9perGame"
+ },
+ "displayWindows": {
+  "source": "imported: data/dota2/bs2-d06-regime.json windows.byWindow (split 2026-10-23, d06's own) + data/dota2/bs2r2-d06-fresh.json windows",
+  "criterion": "lowest OLDER MAE per stat",
+  "totalKills": [
+   {
+    "window": "last50",
+    "older": 11.986,
+    "newer": 11.797
+   },
+   {
+    "window": "last30",
+    "older": 11.987,
+    "newer": 11.896
+   },
+   {
+    "window": "hl30",
+    "older": 11.999,
+    "newer": 11.889
+   },
+   {
+    "window": "hl60",
+    "older": 12.002,
+    "newer": 11.845
+   }
+  ],
+  "duration": [
+   {
+    "window": "hl60",
+    "older": 8.804,
+    "newer": 9.534
+   },
+   {
+    "window": "d90",
+    "older": 8.812,
+    "newer": 9.538
+   },
+   {
+    "window": "hl30",
+    "older": 8.815,
+    "newer": 9.562
+   },
+   {
+    "window": "d120",
+    "older": 8.821,
+    "newer": 9.509
+   }
+  ],
+  "killMargin": [
+   {
+    "window": "last15",
+    "older": 16.114,
+    "newer": 15.668
+   },
+   {
+    "window": "last20",
+    "older": 16.117,
+    "newer": 15.726
+   },
+   {
+    "window": "last30",
+    "older": 16.128,
+    "newer": 15.702
+   },
+   {
+    "window": "hl30",
+    "older": 16.157,
+    "newer": 15.673
+   }
+  ],
+  "formLogloss": [
+   {
+    "window": "hl14",
+    "older": 0.6683,
+    "newer": 0.6719
+   },
+   {
+    "window": "hl30",
+    "older": 0.6696,
+    "newer": 0.6734
+   },
+   {
+    "window": "hl60",
+    "older": 0.6705,
+    "newer": 0.6743
+   },
+   {
+    "window": "d120",
+    "older": 0.6714,
+    "newer": 0.6756
+   }
+  ],
+  "freshChecks": {
+   "last10DurationVsD90": {
+    "d": 0.3453,
+    "lo": 0.0071,
+    "hi": 0.6893,
+    "n": 223
+   },
+   "hl60TotalVsD90": {
+    "d": -0.0333,
+    "lo": -0.1049,
+    "hi": 0.0405,
+    "n": 223
+   },
+   "hl60DurationVsD90": {
+    "d": -0.0043,
+    "lo": -0.0732,
+    "hi": 0.0565,
+    "n": 223
+   }
+  }
+ },
+ "finalRecord": {
+  "older": {
+   "picks": 434,
+   "hits": 326,
+   "hitRate": 0.751,
+   "ci95": [
+    0.6889,
+    0.8042
+   ],
+   "meanStated": 0.732,
+   "series": 149
+  },
+  "newer": {
+   "picks": 482,
+   "hits": 346,
+   "hitRate": 0.718,
+   "ci95": [
+    0.6631,
+    0.7699
+   ],
+   "meanStated": 0.725,
+   "series": 177
+  },
+  "newerClean": {
+   "picks": 333,
+   "hits": 233,
+   "hitRate": 0.7,
+   "ci95": [
+    0.6316,
+    0.7644
+   ],
+   "meanStated": 0.723,
+   "series": 130
+  },
+  "fresh": {
+   "picks": 274,
+   "hits": 203,
+   "hitRate": 0.741,
+   "ci95": [
+    0.6637,
+    0.8116
+   ],
+   "meanStated": 0.738,
+   "series": 90
+  },
+  "newerPlusFresh": {
+   "picks": 756,
+   "hits": 549,
+   "hitRate": 0.726,
+   "ci95": [
+    0.6812,
+    0.7686
+   ],
+   "meanStated": 0.729,
+   "series": 267
+  },
+  "oosAfterT70Cut": {
+   "picks": 607,
+   "hits": 436,
+   "hitRate": 0.718,
+   "ci95": [
+    0.6695,
+    0.7669
+   ],
+   "meanStated": 0.729,
+   "series": 220
+  },
+  "statedVsRealByBand": {
+   "newerPlusFresh": {
+    "50-60": {
+     "n": 0,
+     "stated": null,
+     "real": null,
+     "ci95": null
+    },
+    "60-65": {
+     "n": 64,
+     "stated": 0.639,
+     "real": 0.656,
+     "ci95": [
+      0.5455,
+      0.7656
+     ]
+    },
+    "65-70": {
+     "n": 201,
+     "stated": 0.675,
+     "real": 0.667,
+     "ci95": [
+      0.598,
+      0.7343
+     ]
+    },
+    "70-75": {
+     "n": 262,
+     "stated": 0.725,
+     "real": 0.737,
+     "ci95": [
+      0.6701,
+      0.7963
+     ]
+    },
+    "75-80": {
+     "n": 128,
+     "stated": 0.774,
+     "real": 0.742,
+     "ci95": [
+      0.656,
+      0.8264
+     ]
+    },
+    "80-100": {
+     "n": 101,
+     "stated": 0.849,
+     "real": 0.842,
+     "ci95": [
+      0.7294,
+      0.9364
+     ]
+    }
+   },
+   "fresh": {
+    "50-60": {
+     "n": 0,
+     "stated": null,
+     "real": null,
+     "ci95": null
+    },
+    "60-65": {
+     "n": 22,
+     "stated": 0.641,
+     "real": 0.591,
+     "ci95": [
+      0.4091,
+      0.7727
+     ]
+    },
+    "65-70": {
+     "n": 60,
+     "stated": 0.675,
+     "real": 0.7,
+     "ci95": [
+      0.5789,
+      0.8065
+     ]
+    },
+    "70-75": {
+     "n": 95,
+     "stated": 0.726,
+     "real": 0.726,
+     "ci95": [
+      0.6064,
+      0.8352
+     ]
+    },
+    "75-80": {
+     "n": 52,
+     "stated": 0.773,
+     "real": 0.808,
+     "ci95": [
+      0.6809,
+      0.9231
+     ]
+    },
+    "80-100": {
+     "n": 45,
+     "stated": 0.854,
+     "real": 0.822,
+     "ci95": [
+      0.6522,
+      0.9434
+     ]
+    }
+   }
+  },
+  "marketShare": {
+   "newerPlusFresh": {
+    "series": {
+     "n": 227,
+     "share": 0.3,
+     "hitRate": 0.705,
+     "stated": 0.727
+    },
+    "game": {
+     "n": 262,
+     "share": 0.347,
+     "hitRate": 0.721,
+     "stated": 0.736
+    },
+    "handicap": {
+     "n": 65,
+     "share": 0.086,
+     "hitRate": 0.738,
+     "stated": 0.676
+    },
+    "maps": {
+     "n": 17,
+     "share": 0.022,
+     "hitRate": 0.941,
+     "stated": 0.698
+    },
+    "kills": {
+     "n": 185,
+     "share": 0.245,
+     "hitRate": 0.735,
+     "stated": 0.745
+    }
+   },
+   "fresh": {
+    "series": {
+     "n": 86,
+     "share": 0.314,
+     "hitRate": 0.698,
+     "stated": 0.734
+    },
+    "game": {
+     "n": 90,
+     "share": 0.328,
+     "hitRate": 0.744,
+     "stated": 0.751
+    },
+    "handicap": {
+     "n": 20,
+     "share": 0.073,
+     "hitRate": 0.75,
+     "stated": 0.685
+    },
+    "maps": {
+     "n": 7,
+     "share": 0.026,
+     "hitRate": 1,
+     "stated": 0.708
+    },
+    "kills": {
+     "n": 71,
+     "share": 0.259,
+     "hitRate": 0.761,
+     "stated": 0.743
+    }
+   }
+  },
+  "shippedConfigForComparison": {
+   "note": "kills counted, one per series, markov0.07, trim k (refit at 10-24)",
+   "newer": {
+    "picks": 174,
+    "hitRate": 0.701,
+    "ci95": [
+     0.6379,
+     0.7644
+    ]
+   },
+   "fresh": {
+    "picks": 91,
+    "hitRate": 0.659,
+    "ci95": [
+     0.5604,
+     0.7582
+    ]
+   }
+  }
+ },
+ "headline": {
+  "recommendation": "Out-of-sample hit rate 71.8% (95% range 67-76.7%, 607 picks in 220 series, 2026-11-07 to 2026-12-13). Range resamples whole series.",
+  "basis": "finalRecord.oosAfterT70Cut: every pick after the last date any rule/threshold/calibrator saw (newerClean + fresh)",
+  "value": {
+   "picks": 607,
+   "hits": 436,
+   "hitRate": 0.718,
+   "ci95": [
+    0.6695,
+    0.7669
+   ],
+   "meanStated": 0.729,
+   "series": 220
+  }
+ },
+ "finalConfig": {
+  "pickConfig": {
+   "killsCounted": true,
+   "onePerSeries": false,
+   "note": "Counted-portfolio switches for Dota 2 published picks, settled by scripts/dota2/decide-dota.mjs (data/dota2/decide-dota.json)."
+  },
+  "rules": [
+   {
+    "market": "series",
+    "minCalibratedP": 0.56,
+    "minFamiliesAgreeing": 0
+   },
+   {
+    "market": "game",
+    "minCalibratedP": 0.65,
+    "minFamiliesAgreeing": 2
+   },
+   {
+    "market": "handicap",
+    "minCalibratedP": 0.61,
+    "minFamiliesAgreeing": 2
+   },
+   {
+    "market": "maps",
+    "minCalibratedP": 0.67,
+    "minFamiliesAgreeing": 0
+   },
+   {
+    "market": "kills",
+    "minCalibratedP": 0.68,
+    "minFamiliesAgreeing": 2
+   }
+  ],
+  "calibratorFitEnd": "2026-10-24",
+  "statedChance": {
+   "method": "perMarketPlatt",
+   "coef": {
+    "series": [
+     0.3242,
+     0.7218
+    ],
+    "game": [
+     0.0164,
+     0.9543
+    ],
+    "handicap": [
+     0.1499,
+     0.8242
+    ],
+    "maps": [
+     0.5075,
+     0.3097
+    ],
+    "kills": [
+     0.3334,
+     0.7153
+    ]
+   }
+  },
+  "seriesModel": "d0.07_sd0.4",
+  "perTierPlatt": false,
+  "replay": {
+   "K": 0.1,
+   "H": 1460,
+   "kb": 2,
+   "newPlayerPrior": -0.4,
+   "tierC": 0.4,
+   "postPatchKBoost": null
+  },
+  "formFamily": "decay0.9perGame",
+  "postDraftPublishedChance": "W3",
+  "tier2Disagreement": "shadow only (not shipped)",
+  "tier1Sigma": "not shipped unless the series-model winner is tier-specific with sdT1>0",
+  "displayWindows": {
+   "totalKills": "last50",
+   "duration": "hl60",
+   "killMargin": "last15",
+   "never": "last10"
+  }
+ }
+}

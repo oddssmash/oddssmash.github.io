@@ -1,0 +1,3169 @@
+{
+ "built": "2026-12-14T11:26:35.778Z",
+ "command": "node scripts/mlbb/decide-mlbb.mjs",
+ "pricesUsed": false,
+ "network": "none (published series read from the local copy of oddssmash.github.io data)",
+ "core": "bs2r2-m11-core.mjs + data fixes -> G:\\claude-work\\oddssmash\\decide-mlbb\\core-decide.mjs",
+ "dataFixes": {
+  "merged": [
+   {
+    "from": "Verso Time",
+    "to": "Team Yandex",
+    "oldLast": "2026-07-02T04:00:00.000Z",
+    "oldSeriesMoved": 57,
+    "newSeriesBeforeHandOverKeptApart": 31
+   },
+   {
+    "from": "Virtus.pro",
+    "to": "Aurevia Team",
+    "oldLast": "2026-06-21T16:30:00.000Z",
+    "oldSeriesMoved": 62,
+    "newSeriesBeforeHandOverKeptApart": 0
+   },
+   {
+    "from": "Eternal Fire",
+    "to": "Bushido Wildcats",
+    "oldLast": "2026-05-24T16:30:00.000Z",
+    "oldSeriesMoved": 18,
+    "newSeriesBeforeHandOverKeptApart": 16
+   },
+   {
+    "from": "Level UP",
+    "to": "Nice Try",
+    "oldLast": "2026-10-09T07:00:00.000Z",
+    "oldSeriesMoved": 15,
+    "newSeriesBeforeHandOverKeptApart": 0
+   },
+   {
+    "from": "Team Max",
+    "to": "Team Flash KH",
+    "oldLast": "2025-11-15T08:30:00.000Z",
+    "oldSeriesMoved": 10,
+    "newSeriesBeforeHandOverKeptApart": 7
+   }
+  ],
+  "skipped": [
+   "wonderer panda -> leon esports th: not both in data"
+  ],
+  "bushidoHome": "TR"
+ },
+ "undatedSeriesWarmUpOnly": 31,
+ "criteria": {
+  "split": {
+   "older": "2024-01-01 .. 2026-10-16T05:00:00.000Z (chooses)",
+   "newer": ">= 2026-10-16T05:00:00.000Z (confirms)",
+   "fresh": "> 2026-11-11T16:30:00.000Z (reported separately)"
+  },
+  "population": "warm series (both teams 4+ earlier series), decisive result, from 2024-01-01; cross-region = the two teams' home regions differ",
+  "d1d2_joint": "ONE number on OLDER: series Brier (all) + series Brier (cross-region series). Lower wins. Raw series chance (no widening, no Bo7 shrink).",
+  "d3": "OLDER game Brier of the published after-draft game chance (warm games with both full drafts). Lower wins.",
+  "d4": "OLDER game-1 Brier (pre-draft game-1 chance) on game 1s whose side is known. Lower wins.",
+  "d5d6d7_joint": "ONE number on OLDER: mean SW Brier (series winner, all) + mean HC Brier + mean TOT Brier (Bo3+). Lower wins.",
+  "thresholds": "Rule RT (decisions 5b HC/TOT thresholds, 6b widened vs raw pick, 8 F1, 9 pick threshold): keep the current site setting unless OLDER data clearly says otherwise: raise a threshold only if the current one's older hit rate has a series-cluster 95% CI entirely below 0.70; add picks (lower threshold, publish HC, pick on widened) only if the added picks' older hit-rate 95% CI is entirely at or above 0.70. Among qualifying options take the one with the most older picks.",
+  "confirmation": "The older-chosen winner FAILS if on NEWER it is worse than the current site setting beyond noise: paired series-cluster bootstrap 95% CI of (winner - current) on the decision's own metric lies entirely above 0 (for hit-rate rules: entirely below 0). Then the current site setting is kept.",
+  "bootstrap": "series-cluster, 2000 resamples, seed 20261214"
+ },
+ "cut": "2026-10-16T05:00:00.000Z",
+ "localEnd": "2026-11-11T16:30:00.000Z",
+ "siteP": {
+  "k": 0.1,
+  "carry": 0.9,
+  "kr": 0.15,
+  "regW": 1,
+  "wd": 0.5,
+  "cx": 0.5
+ },
+ "variantsTried": {
+  "total": 93,
+  "d1d2": 24,
+  "d3": 7,
+  "d4": 3,
+  "d5d6d7": 48,
+  "thresholds": 11
+ },
+ "decisions": {
+  "d1d2_crossPackage_teamRating": {
+   "criterion": "ONE number on OLDER: series Brier (all) + series Brier (cross-region series). Lower wins. Raw series chance (no widening, no Bo7 shrink).",
+   "variants": 24,
+   "winnerOnOlder": {
+    "id": "A_cx01_PHIDMY03+Elo",
+    "source": "m11 (bs2r2-m11-cx.json)",
+    "coef": {
+     "eloScale": 1
+    },
+    "older": {
+     "n": 1307,
+     "brierAll": 0.1918,
+     "nCross": 81,
+     "brierCross": 0.2395,
+     "J": 0.4313
+    },
+    "newer": {
+     "n": 170,
+     "brierAll": 0.2031,
+     "nCross": 24,
+     "brierCross": 0.2316,
+     "J": 0.4347
+    },
+    "fresh": {
+     "n": 27,
+     "brierAll": 0.198,
+     "nCross": 11,
+     "brierCross": 0.2359,
+     "J": 0.4339
+    },
+    "newerVsSite": {
+     "n": 170,
+     "nCross": 24,
+     "dAll": 0.0014,
+     "dAllCI95": [
+      -0.0043,
+      0.0078
+     ],
+     "dCross": 0.0103,
+     "dCrossCI95": [
+      -0.0303,
+      0.051
+     ],
+     "dJ": 0.0117,
+     "dJCI95": [
+      -0.0331,
+      0.0632
+     ]
+    },
+    "freshVsSite": {
+     "n": 27,
+     "nCross": 11,
+     "dAll": 0.0058,
+     "dAllCI95": [
+      -0.0244,
+      0.0343
+     ],
+     "dCross": 0.0155,
+     "dCrossCI95": [
+      -0.0558,
+      0.0905
+     ],
+     "dJ": 0.0214,
+     "dJCI95": [
+      -0.0833,
+      0.1195
+     ]
+    },
+    "olderVsSite": {
+     "n": 1307,
+     "nCross": 81,
+     "dAll": -0.0015,
+     "dAllCI95": [
+      -0.0028,
+      -0.0003
+     ],
+     "dCross": -0.0224,
+     "dCrossCI95": [
+      -0.0415,
+      -0.0045
+     ],
+     "dJ": -0.0239,
+     "dJCI95": [
+      -0.0449,
+      -0.0038
+     ]
+    }
+   },
+   "runnersUp": [
+    {
+     "id": "A_cx01_PHIDMY03+Elo_PF365",
+     "source": "m11 (bs2r2-m11-cx.json)",
+     "coef": {
+      "eloScale": 1.1356,
+      "pf": 1.741
+     },
+     "older": {
+      "n": 1307,
+      "brierAll": 0.1895,
+      "nCross": 81,
+      "brierCross": 0.2426,
+      "J": 0.432
+     },
+     "newer": {
+      "n": 170,
+      "brierAll": 0.1992,
+      "nCross": 24,
+      "brierCross": 0.2212,
+      "J": 0.4204
+     },
+     "fresh": {
+      "n": 27,
+      "brierAll": 0.1989,
+      "nCross": 11,
+      "brierCross": 0.2389,
+      "J": 0.4378
+     },
+     "newerVsSite": {
+      "n": 170,
+      "nCross": 24,
+      "dAll": -0.0026,
+      "dAllCI95": [
+       -0.012,
+       0.0072
+      ],
+      "dCross": 0,
+      "dCrossCI95": [
+       -0.0465,
+       0.0413
+      ],
+      "dJ": -0.0027,
+      "dJCI95": [
+       -0.054,
+       0.0498
+      ]
+     },
+     "freshVsSite": {
+      "n": 27,
+      "nCross": 11,
+      "dAll": 0.0068,
+      "dAllCI95": [
+       -0.0239,
+       0.0372
+      ],
+      "dCross": 0.0185,
+      "dCrossCI95": [
+       -0.0508,
+       0.0878
+      ],
+      "dJ": 0.0253,
+      "dJCI95": [
+       -0.0776,
+       0.1254
+      ]
+     },
+     "olderVsSite": {
+      "n": 1307,
+      "nCross": 81,
+      "dAll": -0.0039,
+      "dAllCI95": [
+       -0.0068,
+       -0.0009
+      ],
+      "dCross": -0.0193,
+      "dCrossCI95": [
+       -0.0373,
+       -0.0014
+      ],
+      "dJ": -0.0232,
+      "dJCI95": [
+       -0.0445,
+       -0.0043
+      ]
+     }
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_BT45_PF365",
+     "source": "m01 (bs2r2-m01-pull.json: kT 1, tau 0, PH/ID bonus)",
+     "coef": {
+      "eloScale": 0.6712,
+      "bt45": 0.5013,
+      "pf": 0.5599
+     },
+     "older": {
+      "n": 1307,
+      "brierAll": 0.1871,
+      "nCross": 81,
+      "brierCross": 0.2494,
+      "J": 0.4365
+     },
+     "newer": {
+      "n": 170,
+      "brierAll": 0.1998,
+      "nCross": 24,
+      "brierCross": 0.2331,
+      "J": 0.4329
+     },
+     "fresh": {
+      "n": 27,
+      "brierAll": 0.191,
+      "nCross": 11,
+      "brierCross": 0.231,
+      "J": 0.4219
+     },
+     "newerVsSite": {
+      "n": 170,
+      "nCross": 24,
+      "dAll": -0.002,
+      "dAllCI95": [
+       -0.0125,
+       0.0087
+      ],
+      "dCross": 0.0119,
+      "dCrossCI95": [
+       -0.0388,
+       0.064
+      ],
+      "dJ": 0.0099,
+      "dJCI95": [
+       -0.0481,
+       0.0682
+      ]
+     },
+     "freshVsSite": {
+      "n": 27,
+      "nCross": 11,
+      "dAll": -0.0012,
+      "dAllCI95": [
+       -0.0268,
+       0.0286
+      ],
+      "dCross": 0.0106,
+      "dCrossCI95": [
+       -0.0459,
+       0.0778
+      ],
+      "dJ": 0.0094,
+      "dJCI95": [
+       -0.0697,
+       0.1033
+      ]
+     },
+     "olderVsSite": {
+      "n": 1307,
+      "nCross": 81,
+      "dAll": -0.0063,
+      "dAllCI95": [
+       -0.0097,
+       -0.0027
+      ],
+      "dCross": -0.0125,
+      "dCrossCI95": [
+       -0.0369,
+       0.0139
+      ],
+      "dJ": -0.0187,
+      "dJCI95": [
+       -0.0465,
+       0.0097
+      ]
+     }
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_BT45",
+     "source": "m01 (bs2r2-m01-pull.json: kT 1, tau 0, PH/ID bonus)",
+     "coef": {
+      "eloScale": 0.6284,
+      "bt45": 0.5916
+     },
+     "older": {
+      "n": 1307,
+      "brierAll": 0.187,
+      "nCross": 81,
+      "brierCross": 0.2501,
+      "J": 0.4371
+     },
+     "newer": {
+      "n": 170,
+      "brierAll": 0.2006,
+      "nCross": 24,
+      "brierCross": 0.2343,
+      "J": 0.4349
+     },
+     "fresh": {
+      "n": 27,
+      "brierAll": 0.1884,
+      "nCross": 11,
+      "brierCross": 0.2282,
+      "J": 0.4166
+     },
+     "newerVsSite": {
+      "n": 170,
+      "nCross": 24,
+      "dAll": -0.0012,
+      "dAllCI95": [
+       -0.0117,
+       0.0096
+      ],
+      "dCross": 0.0131,
+      "dCrossCI95": [
+       -0.0389,
+       0.068
+      ],
+      "dJ": 0.0119,
+      "dJCI95": [
+       -0.0456,
+       0.0721
+      ]
+     },
+     "freshVsSite": {
+      "n": 27,
+      "nCross": 11,
+      "dAll": -0.0038,
+      "dAllCI95": [
+       -0.0326,
+       0.0319
+      ],
+      "dCross": 0.0078,
+      "dCrossCI95": [
+       -0.0557,
+       0.0869
+      ],
+      "dJ": 0.004,
+      "dJCI95": [
+       -0.089,
+       0.1174
+      ]
+     },
+     "olderVsSite": {
+      "n": 1307,
+      "nCross": 81,
+      "dAll": -0.0063,
+      "dAllCI95": [
+       -0.0098,
+       -0.0027
+      ],
+      "dCross": -0.0118,
+      "dCrossCI95": [
+       -0.0362,
+       0.0143
+      ],
+      "dJ": -0.0181,
+      "dJCI95": [
+       -0.0458,
+       0.0104
+      ]
+     }
+    }
+   ],
+   "site": {
+    "id": "D_site_cx05+Elo",
+    "source": "current site (model.mjs F18)",
+    "coef": {
+     "eloScale": 1
+    },
+    "older": {
+     "n": 1307,
+     "brierAll": 0.1934,
+     "nCross": 81,
+     "brierCross": 0.2619,
+     "J": 0.4552
+    },
+    "newer": {
+     "n": 170,
+     "brierAll": 0.2018,
+     "nCross": 24,
+     "brierCross": 0.2213,
+     "J": 0.423
+    },
+    "fresh": {
+     "n": 27,
+     "brierAll": 0.1922,
+     "nCross": 11,
+     "brierCross": 0.2204,
+     "J": 0.4125
+    },
+    "newerVsSite": {
+     "n": 170,
+     "nCross": 24,
+     "dAll": 0,
+     "dAllCI95": [
+      0,
+      0
+     ],
+     "dCross": 0,
+     "dCrossCI95": [
+      0,
+      0
+     ],
+     "dJ": 0,
+     "dJCI95": [
+      0,
+      0
+     ]
+    },
+    "freshVsSite": {
+     "n": 27,
+     "nCross": 11,
+     "dAll": 0,
+     "dAllCI95": [
+      0,
+      0
+     ],
+     "dCross": 0,
+     "dCrossCI95": [
+      0,
+      0
+     ],
+     "dJ": 0,
+     "dJCI95": [
+      0,
+      0
+     ]
+    },
+    "olderVsSite": {
+     "n": 1307,
+     "nCross": 81,
+     "dAll": 0,
+     "dAllCI95": [
+      0,
+      0
+     ],
+     "dCross": 0,
+     "dCrossCI95": [
+      0,
+      0
+     ],
+     "dJ": 0,
+     "dJCI95": [
+      0,
+      0
+     ]
+    }
+   },
+   "failedConfirmation": false,
+   "adopted": "A_cx01_PHIDMY03+Elo",
+   "table": [
+    {
+     "id": "A_cx01_PHIDMY03+Elo",
+     "olderJ": 0.4313,
+     "olderAll": 0.1918,
+     "olderCross": 0.2395,
+     "newerJ": 0.4347,
+     "newerAll": 0.2031,
+     "newerCross": 0.2316,
+     "freshAll": 0.198,
+     "coef": [
+      1
+     ]
+    },
+    {
+     "id": "A_cx01_PHIDMY03+Elo_PF365",
+     "olderJ": 0.432,
+     "olderAll": 0.1895,
+     "olderCross": 0.2426,
+     "newerJ": 0.4204,
+     "newerAll": 0.1992,
+     "newerCross": 0.2212,
+     "freshAll": 0.1989,
+     "coef": [
+      1.1356,
+      1.741
+     ]
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_BT45_PF365",
+     "olderJ": 0.4365,
+     "olderAll": 0.1871,
+     "olderCross": 0.2494,
+     "newerJ": 0.4329,
+     "newerAll": 0.1998,
+     "newerCross": 0.2331,
+     "freshAll": 0.191,
+     "coef": [
+      0.6712,
+      0.5013,
+      0.5599
+     ]
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_BT45",
+     "olderJ": 0.4371,
+     "olderAll": 0.187,
+     "olderCross": 0.2501,
+     "newerJ": 0.4349,
+     "newerAll": 0.2006,
+     "newerCross": 0.2343,
+     "freshAll": 0.1884,
+     "coef": [
+      0.6284,
+      0.5916
+     ]
+    },
+    {
+     "id": "B_noPull_PHID125+Elo",
+     "olderJ": 0.4374,
+     "olderAll": 0.1917,
+     "olderCross": 0.2457,
+     "newerJ": 0.4361,
+     "newerAll": 0.203,
+     "newerCross": 0.2331,
+     "freshAll": 0.1992,
+     "coef": [
+      1
+     ]
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_PF365",
+     "olderJ": 0.4377,
+     "olderAll": 0.1889,
+     "olderCross": 0.2488,
+     "newerJ": 0.4363,
+     "newerAll": 0.2001,
+     "newerCross": 0.2362,
+     "freshAll": 0.2068,
+     "coef": [
+      1.0781,
+      2.1088
+     ]
+    },
+    {
+     "id": "A_cx01_PHIDMY03+Elo_BT45_PF365",
+     "olderJ": 0.4379,
+     "olderAll": 0.1876,
+     "olderCross": 0.2503,
+     "newerJ": 0.4165,
+     "newerAll": 0.1983,
+     "newerCross": 0.2182,
+     "freshAll": 0.1824,
+     "coef": [
+      0.6778,
+      0.5261,
+      0.2706
+     ]
+    },
+    {
+     "id": "A_cx01_PHIDMY03+Elo_BT45",
+     "olderJ": 0.4381,
+     "olderAll": 0.1875,
+     "olderCross": 0.2506,
+     "newerJ": 0.4176,
+     "newerAll": 0.1987,
+     "newerCross": 0.2189,
+     "freshAll": 0.1812,
+     "coef": [
+      0.6584,
+      0.5691
+     ]
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_BT60_PF365",
+     "olderJ": 0.4394,
+     "olderAll": 0.1871,
+     "olderCross": 0.2523,
+     "newerJ": 0.4357,
+     "newerAll": 0.2006,
+     "newerCross": 0.2351,
+     "freshAll": 0.1899,
+     "coef": [
+      0.6659,
+      0.478,
+      0.7118
+     ]
+    },
+    {
+     "id": "B_noPull_PHID125+Elo_BT60",
+     "olderJ": 0.441,
+     "olderAll": 0.187,
+     "olderCross": 0.254,
+     "newerJ": 0.4396,
+     "newerAll": 0.202,
+     "newerCross": 0.2376,
+     "freshAll": 0.1865,
+     "coef": [
+      0.6093,
+      0.5912
+     ]
+    },
+    {
+     "id": "A_cx01_PHIDMY03+Elo_BT60_PF365",
+     "olderJ": 0.4412,
+     "olderAll": 0.1876,
+     "olderCross": 0.2536,
+     "newerJ": 0.4207,
+     "newerAll": 0.1993,
+     "newerCross": 0.2213,
+     "freshAll": 0.1819,
+     "coef": [
+      0.6695,
+      0.5025,
+      0.4341
+     ]
+    },
+    {
+     "id": "A_cx01_PHIDMY03+Elo_BT60",
+     "olderJ": 0.4419,
+     "olderAll": 0.1875,
+     "olderCross": 0.2544,
+     "newerJ": 0.4234,
+     "newerAll": 0.2002,
+     "newerCross": 0.2232,
+     "freshAll": 0.18,
+     "coef": [
+      0.6363,
+      0.5709
+     ]
+    },
+    {
+     "id": "C_cx05_intl05+Elo_BT45",
+     "olderJ": 0.4419,
+     "olderAll": 0.1877,
+     "olderCross": 0.2543,
+     "newerJ": 0.4195,
+     "newerAll": 0.1985,
+     "newerCross": 0.2211,
+     "freshAll": 0.1833,
+     "coef": [
+      0.5683,
+      0.6267
+     ]
+    },
+    {
+     "id": "C_cx05_intl05+Elo_BT45_PF365",
+     "olderJ": 0.442,
+     "olderAll": 0.1877,
+     "olderCross": 0.2543,
+     "newerJ": 0.419,
+     "newerAll": 0.1983,
+     "newerCross": 0.2207,
+     "freshAll": 0.1843,
+     "coef": [
+      0.5856,
+      0.5909,
+      0.2184
+     ]
+    },
+    {
+     "id": "C_cx05_intl05+Elo_BT60",
+     "olderJ": 0.4435,
+     "olderAll": 0.1874,
+     "olderCross": 0.2561,
+     "newerJ": 0.4248,
+     "newerAll": 0.1997,
+     "newerCross": 0.2252,
+     "freshAll": 0.1821,
+     "coef": [
+      0.5313,
+      0.6379
+     ]
+    },
+    {
+     "id": "C_cx05_intl05+Elo_BT60_PF365",
+     "olderJ": 0.4435,
+     "olderAll": 0.1876,
+     "olderCross": 0.256,
+     "newerJ": 0.4232,
+     "newerAll": 0.1991,
+     "newerCross": 0.2241,
+     "freshAll": 0.1839,
+     "coef": [
+      0.5651,
+      0.574,
+      0.3875
+     ]
+    },
+    {
+     "id": "C_cx05_intl05+Elo",
+     "olderJ": 0.4449,
+     "olderAll": 0.1924,
+     "olderCross": 0.2525,
+     "newerJ": 0.4212,
+     "newerAll": 0.2012,
+     "newerCross": 0.22,
+     "freshAll": 0.1929,
+     "coef": [
+      1
+     ]
+    },
+    {
+     "id": "C_cx05_intl05+Elo_PF365",
+     "olderJ": 0.4451,
+     "olderAll": 0.1901,
+     "olderCross": 0.255,
+     "newerJ": 0.4168,
+     "newerAll": 0.1986,
+     "newerCross": 0.2182,
+     "freshAll": 0.1963,
+     "coef": [
+      1.1098,
+      1.8241
+     ]
+    },
+    {
+     "id": "D_site_cx05+Elo",
+     "olderJ": 0.4552,
+     "olderAll": 0.1934,
+     "olderCross": 0.2619,
+     "newerJ": 0.423,
+     "newerAll": 0.2018,
+     "newerCross": 0.2213,
+     "freshAll": 0.1922,
+     "coef": [
+      1
+     ]
+    },
+    {
+     "id": "D_site_cx05+Elo_BT45",
+     "olderJ": 0.4575,
+     "olderAll": 0.1885,
+     "olderCross": 0.269,
+     "newerJ": 0.4265,
+     "newerAll": 0.1996,
+     "newerCross": 0.227,
+     "freshAll": 0.1849,
+     "coef": [
+      0.5683,
+      0.6267
+     ]
+    },
+    {
+     "id": "D_site_cx05+Elo_BT45_PF365",
+     "olderJ": 0.4576,
+     "olderAll": 0.1886,
+     "olderCross": 0.2691,
+     "newerJ": 0.4257,
+     "newerAll": 0.1992,
+     "newerCross": 0.2265,
+     "freshAll": 0.1858,
+     "coef": [
+      0.5856,
+      0.5909,
+      0.2184
+     ]
+    },
+    {
+     "id": "D_site_cx05+Elo_PF365",
+     "olderJ": 0.4609,
+     "olderAll": 0.1912,
+     "olderCross": 0.2697,
+     "newerJ": 0.4195,
+     "newerAll": 0.1988,
+     "newerCross": 0.2207,
+     "freshAll": 0.1966,
+     "coef": [
+      1.1098,
+      1.8241
+     ]
+    },
+    {
+     "id": "D_site_cx05+Elo_BT60_PF365",
+     "olderJ": 0.4616,
+     "olderAll": 0.1886,
+     "olderCross": 0.2731,
+     "newerJ": 0.4311,
+     "newerAll": 0.2004,
+     "newerCross": 0.2306,
+     "freshAll": 0.1854,
+     "coef": [
+      0.5651,
+      0.574,
+      0.3875
+     ]
+    },
+    {
+     "id": "D_site_cx05+Elo_BT60",
+     "olderJ": 0.4619,
+     "olderAll": 0.1885,
+     "olderCross": 0.2734,
+     "newerJ": 0.4333,
+     "newerAll": 0.2012,
+     "newerCross": 0.2322,
+     "freshAll": 0.1839,
+     "coef": [
+      0.5313,
+      0.6379
+     ]
+    }
+   ]
+  },
+  "d3_heroTermD": {
+   "criterion": "OLDER game Brier of the published after-draft game chance (warm games with both full drafts). Lower wins.",
+   "variants": 7,
+   "fittedOnOlder": {
+    "Dcur_hl365": {
+     "a": 1.3541,
+     "b": 1.7187,
+     "k": 40,
+     "halfLifeDays": 365,
+     "prePatchWeight": 1
+    },
+    "Dp25_hl365": {
+     "a": 1.3542,
+     "b": 1.794,
+     "k": 40,
+     "halfLifeDays": 365,
+     "prePatchWeight": 0.25
+    },
+    "Dp25_all": {
+     "a": 1.3549,
+     "b": 1.858,
+     "k": 40,
+     "halfLifeDays": "all-time",
+     "prePatchWeight": 0.25
+    }
+   },
+   "winnerOnOlder": {
+    "id": "Dp25_all_all",
+    "older": {
+     "n": 3402,
+     "brier": 0.2141,
+     "hit": 0.651,
+     "domesticBrier": 0.2122,
+     "crossBrier": 0.2438
+    },
+    "newer": {
+     "n": 493,
+     "brier": 0.2251,
+     "hit": 0.633,
+     "domesticBrier": 0.2241,
+     "crossBrier": 0.233
+    },
+    "fresh": {
+     "n": 89,
+     "brier": 0.207,
+     "hit": 0.697,
+     "domesticBrier": 0.1934,
+     "crossBrier": 0.2269
+    },
+    "newerVsSite": {
+     "nGames": 493,
+     "nSeries": 147,
+     "d": 0.0003,
+     "ci95": [
+      -0.0032,
+      0.0038
+     ]
+    },
+    "freshVsSite": {
+     "nGames": 89,
+     "nSeries": 25,
+     "d": -0.0067,
+     "ci95": [
+      -0.0143,
+      0.0001
+     ]
+    }
+   },
+   "runnersUp": [
+    {
+     "id": "Dcur_hl365_all",
+     "older": {
+      "n": 3402,
+      "brier": 0.2142,
+      "hit": 0.653,
+      "domesticBrier": 0.2123,
+      "crossBrier": 0.2447
+     },
+     "newer": {
+      "n": 493,
+      "brier": 0.2252,
+      "hit": 0.629,
+      "domesticBrier": 0.2239,
+      "crossBrier": 0.2356
+     },
+     "fresh": {
+      "n": 89,
+      "brier": 0.209,
+      "hit": 0.697,
+      "domesticBrier": 0.194,
+      "crossBrier": 0.2312
+     },
+     "newerVsSite": {
+      "nGames": 493,
+      "nSeries": 147,
+      "d": 0.0005,
+      "ci95": [
+       -0.0029,
+       0.0038
+      ]
+     },
+     "freshVsSite": {
+      "nGames": 89,
+      "nSeries": 25,
+      "d": -0.0047,
+      "ci95": [
+       -0.0119,
+       0.0018
+      ]
+     }
+    },
+    {
+     "id": "Dp25_hl365_all",
+     "older": {
+      "n": 3402,
+      "brier": 0.2142,
+      "hit": 0.654,
+      "domesticBrier": 0.2122,
+      "crossBrier": 0.2452
+     },
+     "newer": {
+      "n": 493,
+      "brier": 0.2244,
+      "hit": 0.631,
+      "domesticBrier": 0.2231,
+      "crossBrier": 0.2348
+     },
+     "fresh": {
+      "n": 89,
+      "brier": 0.2077,
+      "hit": 0.697,
+      "domesticBrier": 0.1935,
+      "crossBrier": 0.2286
+     },
+     "newerVsSite": {
+      "nGames": 493,
+      "nSeries": 147,
+      "d": -0.0004,
+      "ci95": [
+       -0.0036,
+       0.0029
+      ]
+     },
+     "freshVsSite": {
+      "nGames": 89,
+      "nSeries": 25,
+      "d": -0.006,
+      "ci95": [
+       -0.014,
+       0.0011
+      ]
+     }
+    },
+    {
+     "id": "Dcur_hl365_domesticOnly",
+     "older": {
+      "n": 3402,
+      "brier": 0.2143,
+      "hit": 0.654,
+      "domesticBrier": 0.2123,
+      "crossBrier": 0.2464
+     },
+     "newer": {
+      "n": 493,
+      "brier": 0.2257,
+      "hit": 0.629,
+      "domesticBrier": 0.2239,
+      "crossBrier": 0.2394
+     },
+     "fresh": {
+      "n": 89,
+      "brier": 0.2096,
+      "hit": 0.697,
+      "domesticBrier": 0.194,
+      "crossBrier": 0.2326
+     },
+     "newerVsSite": {
+      "nGames": 493,
+      "nSeries": 147,
+      "d": 0.0009,
+      "ci95": [
+       -0.0025,
+       0.0041
+      ]
+     },
+     "freshVsSite": {
+      "nGames": 89,
+      "nSeries": 25,
+      "d": -0.0041,
+      "ci95": [
+       -0.0112,
+       0.0017
+      ]
+     }
+    }
+   ],
+   "site": {
+    "id": "layer_labOnly",
+    "older": {
+     "n": 3402,
+     "brier": 0.2163,
+     "hit": 0.651,
+     "domesticBrier": 0.2144,
+     "crossBrier": 0.2464
+    },
+    "newer": {
+     "n": 493,
+     "brier": 0.2248,
+     "hit": 0.625,
+     "domesticBrier": 0.2229,
+     "crossBrier": 0.2394
+    },
+    "fresh": {
+     "n": 89,
+     "brier": 0.2137,
+     "hit": 0.697,
+     "domesticBrier": 0.2009,
+     "crossBrier": 0.2326
+    },
+    "newerVsSite": {
+     "nGames": 493,
+     "nSeries": 147,
+     "d": 0,
+     "ci95": [
+      0,
+      0
+     ]
+    },
+    "freshVsSite": {
+     "nGames": 89,
+     "nSeries": 25,
+     "d": 0,
+     "ci95": [
+      0,
+      0
+     ]
+    }
+   },
+   "failedConfirmation": false,
+   "adopted": "Dp25_all_all"
+  },
+  "d4_game1BlueSide": {
+   "criterion": "OLDER game-1 Brier (pre-draft game-1 chance) on game 1s whose side is known. Lower wins.",
+   "variants": 3,
+   "nGame1WithSide": {
+    "older": 1284,
+    "newer": 147,
+    "fresh": 25
+   },
+   "winnerOnOlder": {
+    "id": "g1Blue_0.15",
+    "older": {
+     "n": 1284,
+     "brier": 0.2125,
+     "hit": 0.671,
+     "domesticBrier": 0.2107,
+     "crossBrier": 0.239
+    },
+    "newer": {
+     "n": 147,
+     "brier": 0.1972,
+     "hit": 0.769,
+     "domesticBrier": 0.1919,
+     "crossBrier": 0.2349
+    },
+    "fresh": {
+     "n": 25,
+     "brier": 0.1859,
+     "hit": 0.84,
+     "domesticBrier": 0.1489,
+     "crossBrier": 0.2329
+    },
+    "newerVsSite": {
+     "nGames": 147,
+     "nSeries": 147,
+     "d": -0.0079,
+     "ci95": [
+      -0.0127,
+      -0.0029
+     ]
+    },
+    "freshVsSite": {
+     "nGames": 25,
+     "nSeries": 25,
+     "d": -0.0138,
+     "ci95": [
+      -0.0244,
+      -0.002
+     ]
+    }
+   },
+   "runnersUp": [
+    {
+     "id": "g1Blue_0.2",
+     "older": {
+      "n": 1284,
+      "brier": 0.2126,
+      "hit": 0.672,
+      "domesticBrier": 0.211,
+      "crossBrier": 0.2372
+     },
+     "newer": {
+      "n": 147,
+      "brier": 0.1952,
+      "hit": 0.769,
+      "domesticBrier": 0.1898,
+      "crossBrier": 0.2335
+     },
+     "fresh": {
+      "n": 25,
+      "brier": 0.1819,
+      "hit": 0.84,
+      "domesticBrier": 0.1434,
+      "crossBrier": 0.231
+     },
+     "newerVsSite": {
+      "nGames": 147,
+      "nSeries": 147,
+      "d": -0.0099,
+      "ci95": [
+       -0.0163,
+       -0.0033
+      ]
+     },
+     "freshVsSite": {
+      "nGames": 25,
+      "nSeries": 25,
+      "d": -0.0177,
+      "ci95": [
+       -0.0318,
+       -0.0021
+      ]
+     }
+    },
+    {
+     "id": "g1Blue_0",
+     "older": {
+      "n": 1284,
+      "brier": 0.2139,
+      "hit": 0.657,
+      "domesticBrier": 0.2118,
+      "crossBrier": 0.246
+     },
+     "newer": {
+      "n": 147,
+      "brier": 0.2051,
+      "hit": 0.701,
+      "domesticBrier": 0.2001,
+      "crossBrier": 0.2411
+     },
+     "fresh": {
+      "n": 25,
+      "brier": 0.1996,
+      "hit": 0.72,
+      "domesticBrier": 0.1674,
+      "crossBrier": 0.2405
+     },
+     "newerVsSite": {
+      "nGames": 147,
+      "nSeries": 147,
+      "d": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     },
+     "freshVsSite": {
+      "nGames": 25,
+      "nSeries": 25,
+      "d": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "site": {
+    "id": "g1Blue_0",
+    "older": {
+     "n": 1284,
+     "brier": 0.2139,
+     "hit": 0.657,
+     "domesticBrier": 0.2118,
+     "crossBrier": 0.246
+    },
+    "newer": {
+     "n": 147,
+     "brier": 0.2051,
+     "hit": 0.701,
+     "domesticBrier": 0.2001,
+     "crossBrier": 0.2411
+    },
+    "fresh": {
+     "n": 25,
+     "brier": 0.1996,
+     "hit": 0.72,
+     "domesticBrier": 0.1674,
+     "crossBrier": 0.2405
+    },
+    "newerVsSite": {
+     "nGames": 147,
+     "nSeries": 147,
+     "d": 0,
+     "ci95": [
+      0,
+      0
+     ]
+    },
+    "freshVsSite": {
+     "nGames": 25,
+     "nSeries": 25,
+     "d": 0,
+     "ci95": [
+      0,
+      0
+     ]
+    }
+   },
+   "failedConfirmation": false,
+   "adopted": "g1Blue_0.15"
+  },
+  "d5d6d7_scoreModel_widening_bo7": {
+   "criterion": "ONE number on OLDER: mean SW Brier (series winner, all) + mean HC Brier + mean TOT Brier (Bo3+). Lower wins.",
+   "variants": 48,
+   "winnerOnOlder": {
+    "id": "V9|band5pp_k40|bo7_off",
+    "older": {
+     "n": 1307,
+     "nBo3plus": 1252,
+     "nBo7": 34,
+     "sw": 0.1894,
+     "hc": 0.2354,
+     "tot": 0.2238,
+     "J": 0.6486,
+     "swBo7": 0.2382
+    },
+    "newer": {
+     "n": 170,
+     "nBo3plus": 164,
+     "nBo7": 17,
+     "sw": 0.203,
+     "hc": 0.2343,
+     "tot": 0.2239,
+     "J": 0.6612,
+     "swBo7": 0.248
+    },
+    "fresh": {
+     "n": 27,
+     "nBo3plus": 25,
+     "nBo7": 4,
+     "sw": 0.1943,
+     "hc": 0.206,
+     "tot": 0.2023,
+     "J": 0.6026,
+     "swBo7": 0.1522
+    },
+    "newerVsSite": {
+     "n": 170,
+     "nBo3plus": 164,
+     "dJ": 0.0109,
+     "dJCI95": [
+      -0.0048,
+      0.0269
+     ],
+     "dSW": 0.0009,
+     "dSWCI95": [
+      -0.0046,
+      0.0065
+     ],
+     "dHC": 0.0016,
+     "dHCCI95": [
+      -0.0043,
+      0.0076
+     ],
+     "dTOT": 0.0085,
+     "dTOTCI95": [
+      -0.0005,
+      0.018
+     ]
+    },
+    "freshVsSite": {
+     "n": 27,
+     "nBo3plus": 25,
+     "dJ": -0.0299,
+     "dJCI95": [
+      -0.0745,
+      0.0136
+     ],
+     "dSW": -0.0052,
+     "dSWCI95": [
+      -0.0173,
+      0.0077
+     ],
+     "dHC": -0.0121,
+     "dHCCI95": [
+      -0.0277,
+      0.0042
+     ],
+     "dTOT": -0.0127,
+     "dTOTCI95": [
+      -0.0412,
+      0.0163
+     ]
+    }
+   },
+   "runnersUp": [
+    {
+     "id": "V9|band5pp_k40|bo7_s07",
+     "older": {
+      "n": 1307,
+      "nBo3plus": 1252,
+      "nBo7": 34,
+      "sw": 0.1893,
+      "hc": 0.2354,
+      "tot": 0.224,
+      "J": 0.6488,
+      "swBo7": 0.2361
+     },
+     "newer": {
+      "n": 170,
+      "nBo3plus": 164,
+      "nBo7": 17,
+      "sw": 0.2024,
+      "hc": 0.233,
+      "tot": 0.2226,
+      "J": 0.6581,
+      "swBo7": 0.2395
+     },
+     "fresh": {
+      "n": 27,
+      "nBo3plus": 25,
+      "nBo7": 4,
+      "sw": 0.1982,
+      "hc": 0.2108,
+      "tot": 0.2015,
+      "J": 0.6105,
+      "swBo7": 0.1731
+     },
+     "newerVsSite": {
+      "n": 170,
+      "nBo3plus": 164,
+      "dJ": 0.0078,
+      "dJCI95": [
+       -0.0052,
+       0.0205
+      ],
+      "dSW": 0.0003,
+      "dSWCI95": [
+       -0.0043,
+       0.0052
+      ],
+      "dHC": 0.0002,
+      "dHCCI95": [
+       -0.004,
+       0.0046
+      ],
+      "dTOT": 0.0073,
+      "dTOTCI95": [
+       -0.0013,
+       0.0157
+      ]
+     },
+     "freshVsSite": {
+      "n": 27,
+      "nBo3plus": 25,
+      "dJ": -0.022,
+      "dJCI95": [
+       -0.0611,
+       0.0179
+      ],
+      "dSW": -0.0013,
+      "dSWCI95": [
+       -0.0133,
+       0.0116
+      ],
+      "dHC": -0.0072,
+      "dHCCI95": [
+       -0.0194,
+       0.0064
+      ],
+      "dTOT": -0.0135,
+      "dTOTCI95": [
+       -0.0405,
+       0.0133
+      ]
+     }
+    },
+    {
+     "id": "V9|band5pp_k40|bo7_s06",
+     "older": {
+      "n": 1307,
+      "nBo3plus": 1252,
+      "nBo7": 34,
+      "sw": 0.1893,
+      "hc": 0.2355,
+      "tot": 0.224,
+      "J": 0.6488,
+      "swBo7": 0.2347
+     },
+     "newer": {
+      "n": 170,
+      "nBo3plus": 164,
+      "nBo7": 17,
+      "sw": 0.2024,
+      "hc": 0.2327,
+      "tot": 0.2224,
+      "J": 0.6575,
+      "swBo7": 0.239
+     },
+     "fresh": {
+      "n": 27,
+      "nBo3plus": 25,
+      "nBo7": 4,
+      "sw": 0.1997,
+      "hc": 0.2126,
+      "tot": 0.2013,
+      "J": 0.6137,
+      "swBo7": 0.1828
+     },
+     "newerVsSite": {
+      "n": 170,
+      "nBo3plus": 164,
+      "dJ": 0.0073,
+      "dJCI95": [
+       -0.0052,
+       0.019
+      ],
+      "dSW": 0.0003,
+      "dSWCI95": [
+       -0.0043,
+       0.0051
+      ],
+      "dHC": -0.0001,
+      "dHCCI95": [
+       -0.004,
+       0.0039
+      ],
+      "dTOT": 0.007,
+      "dTOTCI95": [
+       -0.0014,
+       0.0153
+      ]
+     },
+     "freshVsSite": {
+      "n": 27,
+      "nBo3plus": 25,
+      "dJ": -0.0188,
+      "dJCI95": [
+       -0.0562,
+       0.0197
+      ],
+      "dSW": 0.0002,
+      "dSWCI95": [
+       -0.0117,
+       0.0129
+      ],
+      "dHC": -0.0054,
+      "dHCCI95": [
+       -0.0171,
+       0.0075
+      ],
+      "dTOT": -0.0137,
+      "dTOTCI95": [
+       -0.0401,
+       0.0127
+      ]
+     }
+    },
+    {
+     "id": "V9|band5pp_k40|bo7_s075_site",
+     "older": {
+      "n": 1307,
+      "nBo3plus": 1252,
+      "nBo7": 34,
+      "sw": 0.1894,
+      "hc": 0.2354,
+      "tot": 0.224,
+      "J": 0.6488,
+      "swBo7": 0.2367
+     },
+     "newer": {
+      "n": 170,
+      "nBo3plus": 164,
+      "nBo7": 17,
+      "sw": 0.2024,
+      "hc": 0.2332,
+      "tot": 0.2228,
+      "J": 0.6584,
+      "swBo7": 0.2399
+     },
+     "fresh": {
+      "n": 27,
+      "nBo3plus": 25,
+      "nBo7": 4,
+      "sw": 0.1977,
+      "hc": 0.2099,
+      "tot": 0.2017,
+      "J": 0.6092,
+      "swBo7": 0.1686
+     },
+     "newerVsSite": {
+      "n": 170,
+      "nBo3plus": 164,
+      "dJ": 0.0082,
+      "dJCI95": [
+       -0.005,
+       0.021
+      ],
+      "dSW": 0.0004,
+      "dSWCI95": [
+       -0.0041,
+       0.0051
+      ],
+      "dHC": 0.0004,
+      "dHCCI95": [
+       -0.004,
+       0.0049
+      ],
+      "dTOT": 0.0074,
+      "dTOTCI95": [
+       -0.0012,
+       0.016
+      ]
+     },
+     "freshVsSite": {
+      "n": 27,
+      "nBo3plus": 25,
+      "dJ": -0.0233,
+      "dJCI95": [
+       -0.0628,
+       0.0172
+      ],
+      "dSW": -0.0018,
+      "dSWCI95": [
+       -0.0132,
+       0.0105
+      ],
+      "dHC": -0.0081,
+      "dHCCI95": [
+       -0.0207,
+       0.0059
+      ],
+      "dTOT": -0.0133,
+      "dTOTCI95": [
+       -0.0407,
+       0.0136
+      ]
+     }
+    }
+   ],
+   "site": {
+    "id": "CUR_sweepSig|d0025_site|bo7_s075_site",
+    "older": {
+     "n": 1307,
+     "nBo3plus": 1252,
+     "nBo7": 34,
+     "sw": 0.1915,
+     "hc": 0.2367,
+     "tot": 0.2263,
+     "J": 0.6545,
+     "swBo7": 0.2328
+    },
+    "newer": {
+     "n": 170,
+     "nBo3plus": 164,
+     "nBo7": 17,
+     "sw": 0.2021,
+     "hc": 0.2328,
+     "tot": 0.2154,
+     "J": 0.6502,
+     "swBo7": 0.2389
+    },
+    "fresh": {
+     "n": 27,
+     "nBo3plus": 25,
+     "nBo7": 4,
+     "sw": 0.1995,
+     "hc": 0.218,
+     "tot": 0.215,
+     "J": 0.6325,
+     "swBo7": 0.1732
+    },
+    "newerVsSite": {
+     "n": 170,
+     "nBo3plus": 164,
+     "dJ": 0,
+     "dJCI95": [
+      0,
+      0
+     ],
+     "dSW": 0,
+     "dSWCI95": [
+      0,
+      0
+     ],
+     "dHC": 0,
+     "dHCCI95": [
+      0,
+      0
+     ],
+     "dTOT": 0,
+     "dTOTCI95": [
+      0,
+      0
+     ]
+    },
+    "freshVsSite": {
+     "n": 27,
+     "nBo3plus": 25,
+     "dJ": 0,
+     "dJCI95": [
+      0,
+      0
+     ],
+     "dSW": 0,
+     "dSWCI95": [
+      0,
+      0
+     ],
+     "dHC": 0,
+     "dHCCI95": [
+      0,
+      0
+     ],
+     "dTOT": 0,
+     "dTOTCI95": [
+      0,
+      0
+     ]
+    }
+   },
+   "failedConfirmation": false,
+   "adopted": "V9|band5pp_k40|bo7_off",
+   "marginals": {
+    "scoreModel": {
+     "CUR_sweepSig": {
+      "bestWith": "CUR_sweepSig|band5pp_k40|bo7_off",
+      "olderJ": 0.652,
+      "newerJ": 0.6524,
+      "freshJ": 0.6231
+     },
+     "V0_indep": {
+      "bestWith": "V0_indep|band5pp_k40|bo7_off",
+      "olderJ": 0.6612,
+      "newerJ": 0.6562,
+      "freshJ": 0.6188
+     },
+     "V2": {
+      "bestWith": "V2|band5pp_k40|bo7_off",
+      "olderJ": 0.6491,
+      "newerJ": 0.6589,
+      "freshJ": 0.6036
+     },
+     "V9": {
+      "bestWith": "V9|band5pp_k40|bo7_off",
+      "olderJ": 0.6486,
+      "newerJ": 0.6612,
+      "freshJ": 0.6026
+     }
+    },
+    "widening": {
+     "off": {
+      "bestWith": "V9|off|bo7_off",
+      "olderJ": 0.651,
+      "newerJ": 0.6613,
+      "freshJ": 0.6063
+     },
+     "d0025_site": {
+      "bestWith": "V9|d0025_site|bo7_off",
+      "olderJ": 0.6507,
+      "newerJ": 0.661,
+      "freshJ": 0.606
+     },
+     "band5pp_k40": {
+      "bestWith": "V9|band5pp_k40|bo7_off",
+      "olderJ": 0.6486,
+      "newerJ": 0.6612,
+      "freshJ": 0.6026
+     }
+    },
+    "bo7": {
+     "off": {
+      "bestWith": "V9|band5pp_k40|bo7_off",
+      "olderJ": 0.6486,
+      "newerJ": 0.6612,
+      "freshJ": 0.6026
+     },
+     "s07": {
+      "bestWith": "V9|band5pp_k40|bo7_s07",
+      "olderJ": 0.6488,
+      "newerJ": 0.6581,
+      "freshJ": 0.6105
+     },
+     "s06": {
+      "bestWith": "V9|band5pp_k40|bo7_s06",
+      "olderJ": 0.6488,
+      "newerJ": 0.6575,
+      "freshJ": 0.6137
+     },
+     "s075_site": {
+      "bestWith": "V9|band5pp_k40|bo7_s075_site",
+      "olderJ": 0.6488,
+      "newerJ": 0.6584,
+      "freshJ": 0.6092
+     }
+    }
+   },
+   "bandCalibratorPoints": [
+    [
+     0.526,
+     0.567
+    ],
+    [
+     0.575,
+     0.604
+    ],
+    [
+     0.624,
+     0.625
+    ],
+    [
+     0.674,
+     0.738
+    ],
+    [
+     0.75,
+     0.781
+    ],
+    [
+     0.823,
+     0.875
+    ],
+    [
+     0.895,
+     0.902
+    ],
+    [
+     0.973,
+     0.98
+    ]
+   ],
+   "note": "band5pp_k40 is fitted on older series, so its older score is in-sample; d0025_site is the site's older-fitted d (bs2-m10-reverse.json bandWidenD)."
+  }
+ },
+ "thresholds": {
+  "d9_pickThreshold": {
+   "rule": "Rule RT (decisions 5b HC/TOT thresholds, 6b widened vs raw pick, 8 F1, 9 pick threshold): keep the current site setting unless OLDER data clearly says otherwise: raise a threshold only if the current one's older hit rate has a series-cluster 95% CI entirely below 0.70; add picks (lower threshold, publish HC, pick on widened) only if the added picks' older hit-rate 95% CI is entirely at or above 0.70. Among qualifying options take the one with the most older picks.",
+   "current": 0.65,
+   "t065": {
+    "older": {
+     "picks": 1439,
+     "hit": 0.784,
+     "said": 0.76,
+     "ci95": [
+      0.7572,
+      0.8089
+     ]
+    },
+    "newer": {
+     "picks": 212,
+     "hit": 0.788,
+     "said": 0.759,
+     "ci95": [
+      0.7177,
+      0.8531
+     ]
+    },
+    "fresh": {
+     "picks": 29,
+     "hit": 0.862,
+     "said": 0.75,
+     "ci95": [
+      0.6957,
+      1
+     ]
+    }
+   },
+   "t060": {
+    "older": {
+     "picks": 1854,
+     "hit": 0.751,
+     "said": 0.729,
+     "ci95": [
+      0.7268,
+      0.7744
+     ]
+    },
+    "newer": {
+     "picks": 267,
+     "hit": 0.768,
+     "said": 0.73,
+     "ci95": [
+      0.7033,
+      0.8258
+     ]
+    },
+    "fresh": {
+     "picks": 38,
+     "hit": 0.789,
+     "said": 0.72,
+     "ci95": [
+      0.6364,
+      0.9167
+     ]
+    }
+   },
+   "t070": {
+    "older": {
+     "picks": 1098,
+     "hit": 0.803,
+     "said": 0.787,
+     "ci95": [
+      0.7741,
+      0.8308
+     ]
+    },
+    "newer": {
+     "picks": 174,
+     "hit": 0.799,
+     "said": 0.778,
+     "ci95": [
+      0.7262,
+      0.8621
+     ]
+    },
+    "fresh": {
+     "picks": 25,
+     "hit": 0.84,
+     "said": 0.764,
+     "ci95": [
+      0.64,
+      1
+     ]
+    }
+   },
+   "addedPicksAt060Older": {
+    "picks": 415,
+    "hit": 0.639,
+    "said": 0.619,
+    "ci95": [
+     0.5864,
+     0.6916
+    ]
+   },
+   "chosen": 0.65
+  },
+  "d5b_hcTotThresholds": {
+   "rule": "Rule RT (decisions 5b HC/TOT thresholds, 6b widened vs raw pick, 8 F1, 9 pick threshold): keep the current site setting unless OLDER data clearly says otherwise: raise a threshold only if the current one's older hit rate has a series-cluster 95% CI entirely below 0.70; add picks (lower threshold, publish HC, pick on widened) only if the added picks' older hit-rate 95% CI is entirely at or above 0.70. Among qualifying options take the one with the most older picks.",
+   "TOT": {
+    "current": 0.65,
+    "t065": {
+     "older": {
+      "picks": 393,
+      "hit": 0.72,
+      "said": 0.719,
+      "ci95": [
+       0.6743,
+       0.7634
+      ]
+     },
+     "newer": {
+      "picks": 74,
+      "hit": 0.73,
+      "said": 0.736,
+      "ci95": [
+       0.6216,
+       0.8243
+      ]
+     },
+     "fresh": {
+      "picks": 15,
+      "hit": 0.8,
+      "said": 0.743,
+      "ci95": [
+       0.6,
+       1
+      ]
+     }
+    },
+    "t070": {
+     "older": {
+      "picks": 266,
+      "hit": 0.741,
+      "said": 0.742,
+      "ci95": [
+       0.688,
+       0.7895
+      ]
+     },
+     "newer": {
+      "picks": 64,
+      "hit": 0.766,
+      "said": 0.746,
+      "ci95": [
+       0.6563,
+       0.875
+      ]
+     },
+     "fresh": {
+      "picks": 15,
+      "hit": 0.8,
+      "said": 0.743,
+      "ci95": [
+       0.6,
+       1
+      ]
+     }
+    },
+    "t075": {
+     "older": {
+      "picks": 74,
+      "hit": 0.77,
+      "said": 0.793,
+      "ci95": [
+       0.6757,
+       0.8649
+      ]
+     },
+     "newer": {
+      "picks": 22,
+      "hit": 0.864,
+      "said": 0.789,
+      "ci95": [
+       0.6818,
+       1
+      ]
+     },
+     "fresh": {
+      "picks": 4,
+      "hit": 0.75,
+      "said": 0.792,
+      "ci95": [
+       0.25,
+       1
+      ]
+     }
+    },
+    "chosen": 0.65
+   },
+   "HC": {
+    "current": "reference only (not published)",
+    "t070": {
+     "older": {
+      "picks": 54,
+      "hit": 0.778,
+      "said": 0.769,
+      "ci95": [
+       0.6667,
+       0.8889
+      ]
+     },
+     "newer": {
+      "picks": 14,
+      "hit": 0.929,
+      "said": 0.759,
+      "ci95": [
+       0.7857,
+       1
+      ]
+     },
+     "fresh": {
+      "picks": 1,
+      "hit": 1,
+      "said": 0.85,
+      "ci95": [
+       1,
+       1
+      ]
+     }
+    },
+    "t075": {
+     "older": {
+      "picks": 29,
+      "hit": 0.759,
+      "said": 0.812,
+      "ci95": [
+       0.5862,
+       0.8966
+      ]
+     },
+     "newer": {
+      "picks": 7,
+      "hit": 1,
+      "said": 0.802,
+      "ci95": [
+       1,
+       1
+      ]
+     },
+     "fresh": {
+      "picks": 1,
+      "hit": 1,
+      "said": 0.85,
+      "ci95": [
+       1,
+       1
+      ]
+     }
+    },
+    "chosen": "reference only"
+   }
+  },
+  "d6b_pickOnWidened": {
+   "rule": "Rule RT (decisions 5b HC/TOT thresholds, 6b widened vs raw pick, 8 F1, 9 pick threshold): keep the current site setting unless OLDER data clearly says otherwise: raise a threshold only if the current one's older hit rate has a series-cluster 95% CI entirely below 0.70; add picks (lower threshold, publish HC, pick on widened) only if the added picks' older hit-rate 95% CI is entirely at or above 0.70. Among qualifying options take the one with the most older picks.",
+   "current": "widened",
+   "picksOnlyBecauseOfWidening_older": {
+    "picks": 42,
+    "hit": 0.738,
+    "said": 0.669,
+    "ci95": [
+     0.5952,
+     0.8571
+    ]
+   },
+   "picksOnlyBecauseOfWidening_newer": {
+    "picks": 3,
+    "hit": 0.667,
+    "said": 0.663,
+    "ci95": [
+     0,
+     1
+    ]
+   },
+   "widenedSW": {
+    "older": {
+     "picks": 636,
+     "hit": 0.81,
+     "said": 0.801,
+     "ci95": [
+      0.7814,
+      0.8396
+     ]
+    },
+    "newer": {
+     "picks": 82,
+     "hit": 0.793,
+     "said": 0.803,
+     "ci95": [
+      0.7073,
+      0.878
+     ]
+    },
+    "fresh": {
+     "picks": 9,
+     "hit": 0.889,
+     "said": 0.788,
+     "ci95": [
+      0.6667,
+      1
+     ]
+    }
+   },
+   "rawSW": {
+    "older": {
+     "picks": 594,
+     "hit": 0.815,
+     "said": 0.811,
+     "ci95": [
+      0.7828,
+      0.8468
+     ]
+    },
+    "newer": {
+     "picks": 79,
+     "hit": 0.797,
+     "said": 0.808,
+     "ci95": [
+      0.7089,
+      0.8734
+     ]
+    },
+    "fresh": {
+     "picks": 9,
+     "hit": 0.889,
+     "said": 0.788,
+     "ci95": [
+      0.6667,
+      1
+     ]
+    }
+   },
+   "chosen": "widened"
+  },
+  "d8_F1crossThreshold": {
+   "rule": "Rule RT (decisions 5b HC/TOT thresholds, 6b widened vs raw pick, 8 F1, 9 pick threshold): keep the current site setting unless OLDER data clearly says otherwise: raise a threshold only if the current one's older hit rate has a series-cluster 95% CI entirely below 0.70; add picks (lower threshold, publish HC, pick on widened) only if the added picks' older hit-rate 95% CI is entirely at or above 0.70. Among qualifying options take the one with the most older picks. For F1: keep the 0.70 cross-region threshold only if cross-region picks at 0.65 have an older hit-rate CI entirely below 0.70.",
+   "note": "model.mjs has no cross-region threshold today (PICK_T 0.65 for every market).",
+   "cross065": {
+    "older": {
+     "picks": 29,
+     "hit": 0.655,
+     "said": 0.71,
+     "ci95": [
+      0.4615,
+      0.8571
+     ]
+    },
+    "newer": {
+     "picks": 8,
+     "hit": 0.75,
+     "said": 0.72,
+     "ci95": [
+      0.375,
+      1
+     ]
+    },
+    "fresh": {
+     "picks": 3,
+     "hit": 0.667,
+     "said": 0.719,
+     "ci95": [
+      0,
+      1
+     ]
+    }
+   },
+   "cross070_F1": {
+    "older": {
+     "picks": 22,
+     "hit": 0.636,
+     "said": 0.724,
+     "ci95": [
+      0.4167,
+      0.8571
+     ]
+    },
+    "newer": {
+     "picks": 8,
+     "hit": 0.75,
+     "said": 0.72,
+     "ci95": [
+      0.375,
+      1
+     ]
+    },
+    "fresh": {
+     "picks": 3,
+     "hit": 0.667,
+     "said": 0.719,
+     "ci95": [
+      0,
+      1
+     ]
+    }
+   },
+   "droppedByF1_older": {
+    "picks": 7,
+    "hit": 0.714,
+    "said": 0.665,
+    "ci95": [
+     0.4286,
+     1
+    ]
+   },
+   "droppedByF1_newer": {
+    "picks": 0,
+    "hit": null,
+    "said": null,
+    "ci95": [
+     null,
+     null
+    ]
+   },
+   "chosen": "drop F1"
+  },
+  "thresholdConfirm": {
+   "final": {
+    "older": {
+     "picks": 1439,
+     "hit": 0.784,
+     "said": 0.76,
+     "ci95": [
+      0.7572,
+      0.8089
+     ]
+    },
+    "newer": {
+     "picks": 212,
+     "hit": 0.788,
+     "said": 0.759,
+     "ci95": [
+      0.7177,
+      0.8531
+     ]
+    },
+    "fresh": {
+     "picks": 29,
+     "hit": 0.862,
+     "said": 0.75,
+     "ci95": [
+      0.6957,
+      1
+     ]
+    }
+   },
+   "siteThresholdsSameModel": {
+    "older": {
+     "picks": 1439,
+     "hit": 0.784,
+     "said": 0.76,
+     "ci95": [
+      0.7572,
+      0.8089
+     ]
+    },
+    "newer": {
+     "picks": 212,
+     "hit": 0.788,
+     "said": 0.759,
+     "ci95": [
+      0.7177,
+      0.8531
+     ]
+    },
+    "fresh": {
+     "picks": 29,
+     "hit": 0.862,
+     "said": 0.75,
+     "ci95": [
+      0.6957,
+      1
+     ]
+    }
+   }
+  }
+ },
+ "finalConfig": {
+  "crossRegion": {
+   "package": "A_cx01_PHIDMY03",
+   "cx": 0.1,
+   "regionStep_kr": 0.15,
+   "regionBonusLogit": 0.3,
+   "bonusRegions": [
+    "PH",
+    "ID",
+    "MY"
+   ],
+   "intlFavouriteScale": 1
+  },
+  "teamRating": {
+   "variant": "Elo",
+   "gameLogit": "eloScale x EloLogit",
+   "coef": {
+    "eloScale": 1
+   },
+   "elo": {
+    "k": 0.1,
+    "carry": 0.9,
+    "wd": 0.5,
+    "regW": 1
+   }
+  },
+  "heroTermD": {
+   "published": "D on all games",
+   "variant": "Dp25_all",
+   "a": 1.3549,
+   "b": 1.858,
+   "k": 40,
+   "halfLifeDays": "all-time",
+   "prePatchWeight": 0.25
+  },
+  "game1BlueSide": {
+   "logit": 0.15,
+   "when": "game 1 only, side known"
+  },
+  "seriesScoreModel": "V9",
+  "seriesWidening": "band5pp_k40",
+  "bo7Shrink": "off",
+  "picks": {
+   "threshold": 0.65,
+   "markets": [
+    "SW",
+    "G1",
+    "TOT"
+   ],
+   "totThreshold": 0.65,
+   "hcThreshold": "reference only",
+   "crossRegionThresholdF1": "none",
+   "pickOn": "widened",
+   "caps": {
+    "SW": 0.9,
+    "G1": 0.9,
+    "TOT": 0.85,
+    "HC": 0.85
+   },
+   "minSeriesPerTeam": 6
+  }
+ },
+ "expectedHitRate": {
+  "final": {
+   "newer": {
+    "all": {
+     "picks": 212,
+     "hit": 0.788,
+     "said": 0.759,
+     "ci95": [
+      0.7177,
+      0.8531
+     ]
+    },
+    "domestic": {
+     "picks": 189,
+     "hit": 0.81,
+     "said": 0.762,
+     "ci95": [
+      0.7389,
+      0.875
+     ]
+    },
+    "international": {
+     "picks": 23,
+     "hit": 0.609,
+     "said": 0.735,
+     "ci95": [
+      0.3636,
+      0.8519
+     ]
+    },
+    "crossRegion": {
+     "picks": 8,
+     "hit": 0.75,
+     "said": 0.72,
+     "ci95": [
+      0.375,
+      1
+     ]
+    },
+    "byMarket": {
+     "SW": {
+      "picks": 82,
+      "hit": 0.793,
+      "said": 0.803,
+      "ci95": [
+       0.7073,
+       0.878
+      ]
+     },
+     "G1": {
+      "picks": 56,
+      "hit": 0.857,
+      "said": 0.725,
+      "ci95": [
+       0.75,
+       0.9464
+      ]
+     },
+     "TOT": {
+      "picks": 74,
+      "hit": 0.73,
+      "said": 0.736,
+      "ci95": [
+       0.6216,
+       0.8243
+      ]
+     },
+     "HC": {
+      "picks": 0,
+      "hit": null,
+      "said": null,
+      "ci95": [
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "fresh": {
+    "all": {
+     "picks": 29,
+     "hit": 0.862,
+     "said": 0.75,
+     "ci95": [
+      0.6957,
+      1
+     ]
+    },
+    "domestic": {
+     "picks": 26,
+     "hit": 0.846,
+     "said": 0.754,
+     "ci95": [
+      0.6522,
+      1
+     ]
+    },
+    "international": {
+     "picks": 3,
+     "hit": 1,
+     "said": 0.72,
+     "ci95": [
+      1,
+      1
+     ]
+    },
+    "crossRegion": {
+     "picks": 3,
+     "hit": 0.667,
+     "said": 0.719,
+     "ci95": [
+      0,
+      1
+     ]
+    },
+    "byMarket": {
+     "SW": {
+      "picks": 9,
+      "hit": 0.889,
+      "said": 0.788,
+      "ci95": [
+       0.6667,
+       1
+      ]
+     },
+     "G1": {
+      "picks": 5,
+      "hit": 1,
+      "said": 0.707,
+      "ci95": [
+       1,
+       1
+      ]
+     },
+     "TOT": {
+      "picks": 15,
+      "hit": 0.8,
+      "said": 0.743,
+      "ci95": [
+       0.6,
+       1
+      ]
+     },
+     "HC": {
+      "picks": 0,
+      "hit": null,
+      "said": null,
+      "ci95": [
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "older": {
+    "all": {
+     "picks": 1439,
+     "hit": 0.784,
+     "said": 0.76,
+     "ci95": [
+      0.7572,
+      0.8089
+     ]
+    },
+    "domestic": {
+     "picks": 1375,
+     "hit": 0.792,
+     "said": 0.762,
+     "ci95": [
+      0.7647,
+      0.8171
+     ]
+    },
+    "international": {
+     "picks": 64,
+     "hit": 0.609,
+     "said": 0.716,
+     "ci95": [
+      0.4776,
+      0.7377
+     ]
+    },
+    "crossRegion": {
+     "picks": 29,
+     "hit": 0.655,
+     "said": 0.71,
+     "ci95": [
+      0.4615,
+      0.8571
+     ]
+    },
+    "byMarket": {
+     "SW": {
+      "picks": 636,
+      "hit": 0.81,
+      "said": 0.801,
+      "ci95": [
+       0.7814,
+       0.8396
+      ]
+     },
+     "G1": {
+      "picks": 410,
+      "hit": 0.805,
+      "said": 0.737,
+      "ci95": [
+       0.7634,
+       0.8439
+      ]
+     },
+     "TOT": {
+      "picks": 393,
+      "hit": 0.72,
+      "said": 0.719,
+      "ci95": [
+       0.6743,
+       0.7634
+      ]
+     },
+     "HC": {
+      "picks": 0,
+      "hit": null,
+      "said": null,
+      "ci95": [
+       null,
+       null
+      ]
+     }
+    }
+   }
+  },
+  "currentSite": {
+   "newer": {
+    "all": {
+     "picks": 202,
+     "hit": 0.777,
+     "said": 0.732,
+     "ci95": [
+      0.7083,
+      0.8442
+     ]
+    },
+    "domestic": {
+     "picks": 179,
+     "hit": 0.799,
+     "said": 0.737,
+     "ci95": [
+      0.7225,
+      0.8701
+     ]
+    },
+    "international": {
+     "picks": 23,
+     "hit": 0.609,
+     "said": 0.69,
+     "ci95": [
+      0.3846,
+      0.8182
+     ]
+    },
+    "crossRegion": {
+     "picks": 16,
+     "hit": 0.75,
+     "said": 0.709,
+     "ci95": [
+      0.4615,
+      0.9412
+     ]
+    },
+    "byMarket": {
+     "SW": {
+      "picks": 87,
+      "hit": 0.782,
+      "said": 0.76,
+      "ci95": [
+       0.6897,
+       0.8621
+      ]
+     },
+     "G1": {
+      "picks": 45,
+      "hit": 0.822,
+      "said": 0.732,
+      "ci95": [
+       0.7111,
+       0.9333
+      ]
+     },
+     "TOT": {
+      "picks": 70,
+      "hit": 0.743,
+      "said": 0.698,
+      "ci95": [
+       0.6429,
+       0.8429
+      ]
+     },
+     "HC": {
+      "picks": 0,
+      "hit": null,
+      "said": null,
+      "ci95": [
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "fresh": {
+    "all": {
+     "picks": 28,
+     "hit": 0.857,
+     "said": 0.718,
+     "ci95": [
+      0.6667,
+      1
+     ]
+    },
+    "domestic": {
+     "picks": 25,
+     "hit": 0.84,
+     "said": 0.723,
+     "ci95": [
+      0.6087,
+      1
+     ]
+    },
+    "international": {
+     "picks": 3,
+     "hit": 1,
+     "said": 0.669,
+     "ci95": [
+      1,
+      1
+     ]
+    },
+    "crossRegion": {
+     "picks": 5,
+     "hit": 0.8,
+     "said": 0.702,
+     "ci95": [
+      0,
+      1
+     ]
+    },
+    "byMarket": {
+     "SW": {
+      "picks": 10,
+      "hit": 0.9,
+      "said": 0.743,
+      "ci95": [
+       0.7,
+       1
+      ]
+     },
+     "G1": {
+      "picks": 3,
+      "hit": 1,
+      "said": 0.731,
+      "ci95": [
+       1,
+       1
+      ]
+     },
+     "TOT": {
+      "picks": 15,
+      "hit": 0.8,
+      "said": 0.698,
+      "ci95": [
+       0.6,
+       1
+      ]
+     },
+     "HC": {
+      "picks": 0,
+      "hit": null,
+      "said": null,
+      "ci95": [
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "older": {
+    "all": {
+     "picks": 1373,
+     "hit": 0.78,
+     "said": 0.738,
+     "ci95": [
+      0.7528,
+      0.8074
+     ]
+    },
+    "domestic": {
+     "picks": 1291,
+     "hit": 0.794,
+     "said": 0.742,
+     "ci95": [
+      0.7658,
+      0.8215
+     ]
+    },
+    "international": {
+     "picks": 82,
+     "hit": 0.561,
+     "said": 0.68,
+     "ci95": [
+      0.4432,
+      0.6709
+     ]
+    },
+    "crossRegion": {
+     "picks": 47,
+     "hit": 0.553,
+     "said": 0.681,
+     "ci95": [
+      0.4,
+      0.7174
+     ]
+    },
+    "byMarket": {
+     "SW": {
+      "picks": 658,
+      "hit": 0.792,
+      "said": 0.762,
+      "ci95": [
+       0.7599,
+       0.8222
+      ]
+     },
+     "G1": {
+      "picks": 399,
+      "hit": 0.799,
+      "said": 0.732,
+      "ci95": [
+       0.7594,
+       0.8371
+      ]
+     },
+     "TOT": {
+      "picks": 316,
+      "hit": 0.731,
+      "said": 0.696,
+      "ci95": [
+       0.6835,
+       0.7785
+      ]
+     },
+     "HC": {
+      "picks": 0,
+      "hit": null,
+      "said": null,
+      "ci95": [
+       null,
+       null
+      ]
+     }
+    }
+   }
+  }
+ },
+ "calibration": {
+  "older": {
+   "final": [
+    {
+     "band": "0.65-0.7",
+     "picks": 341,
+     "stated": 0.673,
+     "real": 0.721
+    },
+    {
+     "band": "0.7-0.75",
+     "picks": 415,
+     "stated": 0.725,
+     "real": 0.754
+    },
+    {
+     "band": "0.75-0.8",
+     "picks": 284,
+     "stated": 0.773,
+     "real": 0.799
+    },
+    {
+     "band": "0.8-0.85",
+     "picks": 146,
+     "stated": 0.825,
+     "real": 0.788
+    },
+    {
+     "band": "0.85-1",
+     "picks": 253,
+     "stated": 0.884,
+     "real": 0.897
+    }
+   ],
+   "currentSite": [
+    {
+     "band": "0.65-0.7",
+     "picks": 584,
+     "stated": 0.674,
+     "real": 0.724
+    },
+    {
+     "band": "0.7-0.75",
+     "picks": 294,
+     "stated": 0.724,
+     "real": 0.793
+    },
+    {
+     "band": "0.75-0.8",
+     "picks": 198,
+     "stated": 0.774,
+     "real": 0.753
+    },
+    {
+     "band": "0.8-0.85",
+     "picks": 145,
+     "stated": 0.823,
+     "real": 0.89
+    },
+    {
+     "band": "0.85-1",
+     "picks": 152,
+     "stated": 0.885,
+     "real": 0.901
+    }
+   ],
+   "shareOfCallsAt065_final": {
+    "calls": 3360,
+    "at065": 1439,
+    "share": 0.428
+   },
+   "shareOfCallsAt065_site": {
+    "calls": 3360,
+    "at065": 1373,
+    "share": 0.409
+   }
+  },
+  "newer": {
+   "final": [
+    {
+     "band": "0.65-0.7",
+     "picks": 38,
+     "stated": 0.669,
+     "real": 0.737
+    },
+    {
+     "band": "0.7-0.75",
+     "picks": 78,
+     "stated": 0.726,
+     "real": 0.744
+    },
+    {
+     "band": "0.75-0.8",
+     "picks": 45,
+     "stated": 0.775,
+     "real": 0.778
+    },
+    {
+     "band": "0.8-0.85",
+     "picks": 15,
+     "stated": 0.82,
+     "real": 0.933
+    },
+    {
+     "band": "0.85-1",
+     "picks": 36,
+     "stated": 0.88,
+     "real": 0.889
+    }
+   ],
+   "currentSite": [
+    {
+     "band": "0.65-0.7",
+     "picks": 96,
+     "stated": 0.675,
+     "real": 0.719
+    },
+    {
+     "band": "0.7-0.75",
+     "picks": 42,
+     "stated": 0.726,
+     "real": 0.69
+    },
+    {
+     "band": "0.75-0.8",
+     "picks": 25,
+     "stated": 0.768,
+     "real": 0.92
+    },
+    {
+     "band": "0.8-0.85",
+     "picks": 19,
+     "stated": 0.827,
+     "real": 0.842
+    },
+    {
+     "band": "0.85-1",
+     "picks": 20,
+     "stated": 0.884,
+     "real": 1
+    }
+   ],
+   "shareOfCallsAt065_final": {
+    "calls": 450,
+    "at065": 212,
+    "share": 0.471
+   },
+   "shareOfCallsAt065_site": {
+    "calls": 450,
+    "at065": 202,
+    "share": 0.449
+   }
+  },
+  "fresh": {
+   "final": [
+    {
+     "band": "0.65-0.7",
+     "picks": 4,
+     "stated": 0.667,
+     "real": 1
+    },
+    {
+     "band": "0.7-0.75",
+     "picks": 14,
+     "stated": 0.726,
+     "real": 0.857
+    },
+    {
+     "band": "0.75-0.8",
+     "picks": 7,
+     "stated": 0.777,
+     "real": 0.714
+    },
+    {
+     "band": "0.8-0.85",
+     "picks": 0,
+     "stated": null,
+     "real": null
+    },
+    {
+     "band": "0.85-1",
+     "picks": 4,
+     "stated": 0.872,
+     "real": 1
+    }
+   ],
+   "currentSite": [
+    {
+     "band": "0.65-0.7",
+     "picks": 15,
+     "stated": 0.673,
+     "real": 0.867
+    },
+    {
+     "band": "0.7-0.75",
+     "picks": 6,
+     "stated": 0.715,
+     "real": 0.833
+    },
+    {
+     "band": "0.75-0.8",
+     "picks": 3,
+     "stated": 0.765,
+     "real": 0.667
+    },
+    {
+     "band": "0.8-0.85",
+     "picks": 2,
+     "stated": 0.83,
+     "real": 1
+    },
+    {
+     "band": "0.85-1",
+     "picks": 2,
+     "stated": 0.875,
+     "real": 1
+    }
+   ],
+   "shareOfCallsAt065_final": {
+    "calls": 62,
+    "at065": 29,
+    "share": 0.468
+   },
+   "shareOfCallsAt065_site": {
+    "calls": 62,
+    "at065": 28,
+    "share": 0.452
+   }
+  }
+ },
+ "m8Note": {
+  "method": "M8 Monte Carlo, m09 format (wildcard 2x5 Bo1 RR + runners-up Bo3; 16-team Swiss to 3, Bo3 at 2W/2L; 8-team double elimination, GF Bo7); 20,000 runs, seed 909; ratings at the end of the common replay; cwEdge and archetype nudges left out",
+  "maxAbsChange": 0.271,
+  "teams": [
+   {
+    "team": "Team Falcons PH",
+    "region": "PH",
+    "current": 0.064,
+    "final": 0.133,
+    "change": 0.069
+   },
+   {
+    "team": "Aurora Gaming PH",
+    "region": "PH",
+    "current": 0.062,
+    "final": 0.132,
+    "change": 0.07
+   },
+   {
+    "team": "Selangor Red Giants",
+    "region": "MY",
+    "current": 0.034,
+    "final": 0.132,
+    "change": 0.098
+   },
+   {
+    "team": "Natus Vincere",
+    "region": "ID",
+    "current": 0.047,
+    "final": 0.112,
+    "change": 0.065
+   },
+   {
+    "team": "Bigetron by Vitality",
+    "region": "ID",
+    "current": 0.044,
+    "final": 0.109,
+    "change": 0.065
+   },
+   {
+    "team": "Team Spirit",
+    "region": "CIS",
+    "current": 0.35,
+    "final": 0.079,
+    "change": -0.271
+   },
+   {
+    "team": "Team Rey",
+    "region": "MY",
+    "current": 0.008,
+    "final": 0.074,
+    "change": 0.066
+   },
+   {
+    "team": "Aurora Gaming",
+    "region": "TR",
+    "current": 0.152,
+    "final": 0.044,
+    "change": -0.108
+   },
+   {
+    "team": "DreamMax e-Sports",
+    "region": "LATAM",
+    "current": 0.024,
+    "final": 0.031,
+    "change": 0.007
+   },
+   {
+    "team": "Falcon Esports",
+    "region": "SEA",
+    "current": 0.027,
+    "final": 0.024,
+    "change": -0.003
+   },
+   {
+    "team": "Vigor Apex",
+    "region": "KH",
+    "current": 0.004,
+    "final": 0.019,
+    "change": 0.015
+   },
+   {
+    "team": "Team Falcons",
+    "region": "MENA",
+    "current": 0.006,
+    "final": 0.019,
+    "change": 0.013
+   }
+  ],
+  "byRegion": {
+   "current": {
+    "PH": 0.126,
+    "MY": 0.042,
+    "ID": 0.091,
+    "CIS": 0.408,
+    "TR": 0.238,
+    "LATAM": 0.024,
+    "SEA": 0.027,
+    "KH": 0.004,
+    "MENA": 0.006,
+    "INTL": 0.005,
+    "CN": 0.028,
+    "TH": 0.001,
+    "?": 0,
+    "AMER": 0
+   },
+   "final": {
+    "PH": 0.265,
+    "MY": 0.206,
+    "ID": 0.221,
+    "CIS": 0.101,
+    "TR": 0.062,
+    "LATAM": 0.031,
+    "SEA": 0.024,
+    "KH": 0.019,
+    "MENA": 0.023,
+    "INTL": 0.017,
+    "CN": 0.017,
+    "TH": 0.009,
+    "?": 0.004,
+    "AMER": 0.003
+   }
+  }
+ },
+ "runtimeSec": 16
+}

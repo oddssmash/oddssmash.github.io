@@ -1,0 +1,3039 @@
+{
+ "meta": {
+  "script": "scripts/decide-nba.mjs",
+  "run": "node scripts/decide-nba.mjs",
+  "dataAsOf": "2026-12-14T10:31:54.648Z",
+  "seed": 20261214,
+  "bootstrap": "date-clustered (game days), B=2000",
+  "split": {
+   "older": "2026-10-20..2026-11-30 (mainline-log sets start 2026-11-24)",
+   "newer": "2026-12-01..2026-12-14",
+   "t70Cut": "2026-12-03"
+  },
+  "absenceSource": "official injury report at T-30 (latest report at or before tip-30min), status Out or Doubtful, build parser (bs2r2-nba-04/parsed)",
+  "mlTrainingRows": 1268,
+  "mlPre": [
+   -0.0711,
+   0.1587,
+   0.2104,
+   -0.038
+  ],
+  "audit": {
+   "regularSeasonGames": 368,
+   "withT30": 368,
+   "noT30": 0,
+   "teamsNotSubmittedT30": 24,
+   "t30FlaggedPlayers": 2208,
+   "logGamesMatched": 120,
+   "reportRowsLostTeamName": 0,
+   "U1": 320,
+   "t30Candidates": 1214,
+   "propRows": 5760
+  },
+  "caveats": [
+   "NEWER is 14 days (2026-12-01..12-14); mainline-log OLDER is only 7 days (11-24..11-30): log-based choices (U2, real-line scores, filters, t70) are noisy.",
+   "t70 calibration and portfolio were fitted on log days < 2026-12-03 with hindsight absences; NEWER days 12-01 and 12-02 are in-sample for them.",
+   "The ML logistic is trained on box labels (who played) before 2026-10-20; only its inputs at prediction time are restricted to the T-30 report.",
+   "Report-to-player matching uses names seen in this season's box scores (names only, no status); a player listed but never in a box cannot be matched (irrelevant to rotation absences).",
+   "Decision 6 is imported from bs2r2-nba-08 output; decision 7 is rebuilt here from data/pbp quarter scores and the frozen pre-tip totals (data/pretip.json covers part of the season)."
+  ]
+ },
+ "criteria": {
+  "split": {
+   "older": "2026-10-20..2026-11-30 (log-based sets: 2026-11-24..2026-11-30)",
+   "newer": "2026-12-01..2026-12-14",
+   "rule": "choose on OLDER only, confirm on NEWER; date-clustered bootstrap B=2000 seed 20261214"
+  },
+  "absence": "official injury report at T-30 (latest report at or before tip-30min), status Out or Doubtful, build parser (bs2r2-nba-04/parsed)",
+  "d1_mlCalibration": "Variants: none, logit shrink sig(0.85*logit p), Platt sig(a+b*logit p). Universe U1 = every regular-season game from 2026-10-20 with a T-30 report, walk-forward model chance (logistic on mNet, eloD, avD fitted on games before 2026-10-20; avD from T-30 absences). WINNER = lowest OLDER mean log loss (Platt scored 5-fold out-of-fold by day inside OLDER). FINAL = winner unless its NEWER paired log loss vs none has a date-bootstrap 95% CI entirely above 0 on U1 or on U2 (production stated ML chance from the mainline log), then none. U3 (t70 calibrated chance of published ML picks, days >= t70 cut 2026-12-03) is confirm-only for the '+t70 publish' part.",
+  "d2_teammateOutBoost": "Per stat (pts, reb, ast): B in {0, 0.25, 0.5}, mean x (1 + B x teamMiss) with teamMiss from T-30 absences. WINNER = lowest OLDER line-free log loss (lines floor(avg10)+0.5 and +-3) at dispersion multiplier 1. Minutes: lowest OLDER mean squared minutes error on rows with a teammate out. FINAL = winner unless NEWER paired score vs shipped B=0.5 has CI entirely above 0 (worse), then 0.5.",
+  "d3_pointsDispersion": "Points NB dispersion multiplier in {1, 1.5, 2, 2.5} at the decision-2 points boost. WINNER = lowest OLDER line-free log loss (primary); OLDER real graded points lines log loss reported as secondary (does not override). FINAL = winner unless NEWER line-free paired log loss vs 1 has CI entirely above 0, then 1.",
+  "d4_comboPricing": "PRA/PR/PA/RA: normInd (normal, independent sum), normCorr (normal with walk-forward residual correlations), simCop (NB marginals + Gaussian copula with the same correlations, 4000 draws, seeded). Means/dispersions from decisions 2-3. WINNER = lowest OLDER real-line log loss (book PRA lines from public/data/sim + sums of the real logged component lines). FINAL = winner unless NEWER paired log loss vs normInd has CI entirely above 0, then normInd.",
+  "filtersAndSkips": "Decisions 5 and 8. Variants enumerated incl. 'none'. Score on OLDER = excess hits (kept hits - kept x OLDER base rate), >= 3 dropped required, 'none' scores 0; ties -> fewer dropped. The top variant is ADOPTED only if its OLDER kept-minus-all hit-rate date-bootstrap 95% CI lower bound > 0; otherwise 'none'. An adopted rule falls back to 'none' if its NEWER kept-minus-all CI upper bound < 0.",
+  "d5_reboundAssistFilters": "Primary pool = every graded logged rebound/assist over in the mainline log (matched to a T-30 row); secondary = t70-published reb/ast overs recomputed with T-30 absences. Rule set as filtersAndSkips.",
+  "d6_liveAssistsAfterQ3": "Imported from data/bs2r2-nba-08-live.json liveChecks.props_Q3_ast_shipped_vs_tested (paired Brier shipped 1.3/0.95 minus tested 1.2/0.92, OLDER 2026-10-20..11-30). WINNER = lower OLDER Brier; FINAL = winner unless NEWER paired diff CI shows the winner worse.",
+  "d7_pregameQuarterSplit": "Site pre-game quarter projection = frozen pre-tip total (data/pretip.json, frozen before tip) x QF[q]/4. Variants: current QF [1.036,0.997,1.01,0.957]; Q1 share fitted on OLDER (Q2-Q4 rescaled to keep the sum 4); all four shares fitted on OLDER. WINNER = lowest OLDER quarter-total mean squared error (fitted variants scored 5-fold out-of-fold by day). FINAL = winner unless NEWER paired MSE vs current has CI entirely above 0. Q4 share reported (re-check).",
+  "d8_mlSkip": "Short-handed ML skip rules recomputed with T-30 report only (BS-10 opponent rotation out > k, own out > k, BS-06 own/net newly-out rotation minutes, combinations). Rule set as filtersAndSkips on U1 (all model ML picks) primary, U2t70 (t70-published ML picks) secondary.",
+  "d9_t70Regrade": "Walk-forward test record of t70 Top picks (days >= 2026-12-03) recomputed with T-30 absences: (a) stored rules exactly as published (calibration and portfolio fitted before 2026-12-03, publish guards); (b) calibration and portfolio refitted on OLDER (< 2026-12-03) with T-30 features. (a) is the honest number to show; (h) hindsight reproduction of 31/43 for reference."
+ },
+ "d1_mlCalibration": {
+  "U1": {
+   "label": "U1 walk-forward model, home win chance, all games with a T-30 report",
+   "olderN": 248,
+   "olderDays": 34,
+   "newerN": 72,
+   "newerDays": 12,
+   "ranking": [
+    {
+     "name": "logitShrink0.85",
+     "olderLL": 0.6127,
+     "newerLL": 0.7061,
+     "newerStated": 0.534,
+     "newerReal": 0.5,
+     "newerBands": {
+      "60+": {
+       "n": 42,
+       "statedPickSide": 0.737,
+       "real": 0.619
+      },
+      "65+": {
+       "n": 35,
+       "statedPickSide": 0.759,
+       "real": 0.629
+      },
+      "70+": {
+       "n": 29,
+       "statedPickSide": 0.777,
+       "real": 0.586
+      }
+     }
+    },
+    {
+     "name": "platt",
+     "olderLL": 0.6161,
+     "newerLL": 0.6932,
+     "coef": [
+      -0.0602,
+      0.7329
+     ],
+     "newerStated": 0.517,
+     "newerReal": 0.5,
+     "newerBands": {
+      "60+": {
+       "n": 39,
+       "statedPickSide": 0.718,
+       "real": 0.615
+      },
+      "65+": {
+       "n": 35,
+       "statedPickSide": 0.729,
+       "real": 0.629
+      },
+      "70+": {
+       "n": 22,
+       "statedPickSide": 0.765,
+       "real": 0.682
+      }
+     }
+    },
+    {
+     "name": "none",
+     "olderLL": 0.6197,
+     "newerLL": 0.7243,
+     "newerStated": 0.538,
+     "newerReal": 0.5,
+     "newerBands": {
+      "60+": {
+       "n": 44,
+       "statedPickSide": 0.761,
+       "real": 0.591
+      },
+      "65+": {
+       "n": 38,
+       "statedPickSide": 0.782,
+       "real": 0.605
+      },
+      "70+": {
+       "n": 32,
+       "statedPickSide": 0.803,
+       "real": 0.594
+      }
+     }
+    }
+   ],
+   "olderWinner": "logitShrink0.85",
+   "newerPaired": {
+    "logitShrink0.85_minus_none": {
+     "d": -0.0182,
+     "ci95": [
+      -0.0294,
+      -0.0001
+     ]
+    },
+    "platt_minus_none": {
+     "d": -0.0311,
+     "ci95": [
+      -0.0518,
+      0.0027
+     ]
+    }
+   }
+  },
+  "U2": {
+   "label": "U2 production stated ML chance (mainline log, logged pre-tip)",
+   "olderN": 48,
+   "olderDays": 6,
+   "newerN": 74,
+   "newerDays": 13,
+   "ranking": [
+    {
+     "name": "logitShrink0.85",
+     "olderLL": 0.6656,
+     "newerLL": 0.6745,
+     "newerStated": 0.562,
+     "newerReal": 0.595,
+     "newerBands": {
+      "60+": {
+       "n": 20,
+       "statedPickSide": 0.653,
+       "real": 0.7
+      },
+      "65+": {
+       "n": 9,
+       "statedPickSide": 0.687,
+       "real": 0.444
+      },
+      "70+": {
+       "n": 3,
+       "statedPickSide": 0.726,
+       "real": 0.333
+      }
+     }
+    },
+    {
+     "name": "none",
+     "olderLL": 0.668,
+     "newerLL": 0.6746,
+     "newerStated": 0.572,
+     "newerReal": 0.595,
+     "newerBands": {
+      "60+": {
+       "n": 24,
+       "statedPickSide": 0.666,
+       "real": 0.708
+      },
+      "65+": {
+       "n": 13,
+       "statedPickSide": 0.7,
+       "real": 0.615
+      },
+      "70+": {
+       "n": 5,
+       "statedPickSide": 0.741,
+       "real": 0.2
+      }
+     }
+    },
+    {
+     "name": "platt",
+     "olderLL": 0.7515,
+     "newerLL": 0.706,
+     "coef": [
+      -0.4836,
+      1.3353
+     ],
+     "newerStated": 0.479,
+     "newerReal": 0.595,
+     "newerBands": {
+      "60+": {
+       "n": 42,
+       "statedPickSide": 0.625,
+       "real": 0.524
+      },
+      "65+": {
+       "n": 6,
+       "statedPickSide": 0.705,
+       "real": 0.333
+      },
+      "70+": {
+       "n": 3,
+       "statedPickSide": 0.741,
+       "real": 0.333
+      }
+     }
+    }
+   ],
+   "olderWinner": "logitShrink0.85",
+   "newerPaired": {
+    "logitShrink0.85_minus_none": {
+     "d": -0.0001,
+     "ci95": [
+      -0.0042,
+      0.0071
+     ]
+    },
+    "platt_minus_none": {
+     "d": 0.0314,
+     "ci95": [
+      -0.0174,
+      0.0781
+     ]
+    }
+   }
+  },
+  "U3_t70Published": {
+   "n": 19,
+   "days": 9,
+   "real": 0.737,
+   "statedNone": 0.657,
+   "statedShrunk": 0.635,
+   "llNone": 0.6566,
+   "llShrunk": 0.6545,
+   "shrunkMinusNone": [
+    -0.0226,
+    0.021
+   ],
+   "note": "confirm-only: t70 calibration was fitted on log days < 2026-12-03"
+  },
+  "olderWinner": "logitShrink0.85",
+  "fellBack": false,
+  "final": "logitShrink0.85",
+  "runnerUps": [
+   "platt",
+   "none"
+  ],
+  "plattCoefU2older": [
+   -0.4836,
+   1.3353
+  ],
+  "plattCoefU1older": [
+   -0.0602,
+   0.7329
+  ]
+ },
+ "d2_teammateOutBoost": {
+  "perStat": {
+   "pts": {
+    "ranking": [
+     {
+      "B": 0.5,
+      "olderSyn": {
+       "n": 12263,
+       "days": 30,
+       "logloss": 0.6472
+      },
+      "olderReal": {
+       "n": 81,
+       "days": 6,
+       "logloss": 0.6977
+      },
+      "newerSyn": {
+       "n": 4235,
+       "days": 12,
+       "logloss": 0.6313
+      },
+      "newerReal": {
+       "n": 110,
+       "days": 12,
+       "logloss": 0.7016
+      }
+     },
+     {
+      "B": 0.25,
+      "olderSyn": {
+       "n": 12263,
+       "days": 30,
+       "logloss": 0.6498
+      },
+      "olderReal": {
+       "n": 81,
+       "days": 6,
+       "logloss": 0.7091
+      },
+      "newerSyn": {
+       "n": 4235,
+       "days": 12,
+       "logloss": 0.6324
+      },
+      "newerReal": {
+       "n": 110,
+       "days": 12,
+       "logloss": 0.7055
+      }
+     },
+     {
+      "B": 0,
+      "olderSyn": {
+       "n": 12263,
+       "days": 30,
+       "logloss": 0.655
+      },
+      "olderReal": {
+       "n": 81,
+       "days": 6,
+       "logloss": 0.7247
+      },
+      "newerSyn": {
+       "n": 4235,
+       "days": 12,
+       "logloss": 0.6352
+      },
+      "newerReal": {
+       "n": 110,
+       "days": 12,
+       "logloss": 0.7137
+      }
+     }
+    ],
+    "olderWinner": 0.5,
+    "confirm": {
+     "newerSyn_vsShipped05": {
+      "n": 4235,
+      "dLogloss": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     },
+     "newerReal_vsShipped05": {
+      "n": 110,
+      "dLogloss": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     },
+     "olderSyn_vsShipped05": {
+      "n": 12263,
+      "dLogloss": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     }
+    },
+    "fellBack": false,
+    "final": 0.5
+   },
+   "reb": {
+    "ranking": [
+     {
+      "B": 0.25,
+      "olderSyn": {
+       "n": 10475,
+       "days": 30,
+       "logloss": 0.4765
+      },
+      "olderReal": {
+       "n": 142,
+       "days": 6,
+       "logloss": 0.6943
+      },
+      "newerSyn": {
+       "n": 3636,
+       "days": 12,
+       "logloss": 0.4816
+      },
+      "newerReal": {
+       "n": 174,
+       "days": 12,
+       "logloss": 0.6911
+      }
+     },
+     {
+      "B": 0,
+      "olderSyn": {
+       "n": 10475,
+       "days": 30,
+       "logloss": 0.477
+      },
+      "olderReal": {
+       "n": 142,
+       "days": 6,
+       "logloss": 0.6984
+      },
+      "newerSyn": {
+       "n": 3636,
+       "days": 12,
+       "logloss": 0.4824
+      },
+      "newerReal": {
+       "n": 174,
+       "days": 12,
+       "logloss": 0.6946
+      }
+     },
+     {
+      "B": 0.5,
+      "olderSyn": {
+       "n": 10475,
+       "days": 30,
+       "logloss": 0.4777
+      },
+      "olderReal": {
+       "n": 142,
+       "days": 6,
+       "logloss": 0.6931
+      },
+      "newerSyn": {
+       "n": 3636,
+       "days": 12,
+       "logloss": 0.4819
+      },
+      "newerReal": {
+       "n": 174,
+       "days": 12,
+       "logloss": 0.6907
+      }
+     }
+    ],
+    "olderWinner": 0.25,
+    "confirm": {
+     "newerSyn_vsShipped05": {
+      "n": 3636,
+      "dLogloss": -0.0003,
+      "ci95": [
+       -0.0018,
+       0.0007
+      ]
+     },
+     "newerReal_vsShipped05": {
+      "n": 174,
+      "dLogloss": 0.0004,
+      "ci95": [
+       -0.0107,
+       0.0114
+      ]
+     },
+     "olderSyn_vsShipped05": {
+      "n": 10475,
+      "dLogloss": -0.0012,
+      "ci95": [
+       -0.0021,
+       -0.0001
+      ]
+     }
+    },
+    "fellBack": false,
+    "final": 0.25
+   },
+   "ast": {
+    "ranking": [
+     {
+      "B": 0.25,
+      "olderSyn": {
+       "n": 6642,
+       "days": 30,
+       "logloss": 0.4485
+      },
+      "olderReal": {
+       "n": 70,
+       "days": 6,
+       "logloss": 0.7394
+      },
+      "newerSyn": {
+       "n": 2354,
+       "days": 12,
+       "logloss": 0.4253
+      },
+      "newerReal": {
+       "n": 106,
+       "days": 12,
+       "logloss": 0.6732
+      }
+     },
+     {
+      "B": 0.5,
+      "olderSyn": {
+       "n": 6642,
+       "days": 30,
+       "logloss": 0.4489
+      },
+      "olderReal": {
+       "n": 70,
+       "days": 6,
+       "logloss": 0.7363
+      },
+      "newerSyn": {
+       "n": 2354,
+       "days": 12,
+       "logloss": 0.425
+      },
+      "newerReal": {
+       "n": 106,
+       "days": 12,
+       "logloss": 0.6777
+      }
+     },
+     {
+      "B": 0,
+      "olderSyn": {
+       "n": 6642,
+       "days": 30,
+       "logloss": 0.4494
+      },
+      "olderReal": {
+       "n": 70,
+       "days": 6,
+       "logloss": 0.745
+      },
+      "newerSyn": {
+       "n": 2354,
+       "days": 12,
+       "logloss": 0.4265
+      },
+      "newerReal": {
+       "n": 106,
+       "days": 12,
+       "logloss": 0.6706
+      }
+     }
+    ],
+    "olderWinner": 0.25,
+    "confirm": {
+     "newerSyn_vsShipped05": {
+      "n": 2354,
+      "dLogloss": 0.0003,
+      "ci95": [
+       -0.001,
+       0.0013
+      ]
+     },
+     "newerReal_vsShipped05": {
+      "n": 106,
+      "dLogloss": -0.0046,
+      "ci95": [
+       -0.0122,
+       -0.0001
+      ]
+     },
+     "olderSyn_vsShipped05": {
+      "n": 6642,
+      "dLogloss": -0.0004,
+      "ci95": [
+       -0.0014,
+       0.0006
+      ]
+     }
+    },
+    "fellBack": false,
+    "final": 0.25
+   }
+  },
+  "minutes": {
+   "rowsWithTeammateOut": {
+    "older": 2328,
+    "newer": 704
+   },
+   "ranking": [
+    {
+     "B": 0.25,
+     "olderMSE": 38.5443,
+     "olderBias": 0.2296,
+     "newerMSE": 39.9833,
+     "newerBias": 0.0749
+    },
+    {
+     "B": 0,
+     "olderMSE": 39.803,
+     "olderBias": 1.2109,
+     "newerMSE": 40.8916,
+     "newerBias": 0.9201
+    },
+    {
+     "B": 0.5,
+     "olderMSE": 39.898,
+     "olderBias": -0.7516,
+     "newerMSE": 41.0798,
+     "newerBias": -0.7703
+    }
+   ],
+   "olderWinner": 0.25,
+   "newerMSE_vsShipped05_ci95": [
+    -1.8609,
+    -0.4056
+   ],
+   "fellBack": false,
+   "final": 0.25
+  },
+  "hindsightContrast": {
+   "older": {
+    "rowsTeammateOutT30": 2328,
+    "rowsTeammateOutBox": 2517,
+    "meanMissT30": 0.0953,
+    "meanMissBox": 0.1047,
+    "ptsBiasT30rows_B05": 0.0174,
+    "ptsBiasT30rows_B0": 0.9069
+   },
+   "newer": {
+    "rowsTeammateOutT30": 704,
+    "rowsTeammateOutBox": 761,
+    "meanMissT30": 0.0737,
+    "meanMissBox": 0.082,
+    "ptsBiasT30rows_B05": -0.0494,
+    "ptsBiasT30rows_B0": 0.7108
+   }
+  }
+ },
+ "d3_pointsDispersion": {
+  "atPtsBoost": 0.5,
+  "ranking": [
+   {
+    "mult": 2,
+    "olderSyn": {
+     "n": 12263,
+     "days": 30,
+     "logloss": 0.6414
+    },
+    "olderReal": {
+     "n": 81,
+     "days": 6,
+     "logloss": 0.7093
+    },
+    "newerSyn": {
+     "n": 4235,
+     "days": 12,
+     "logloss": 0.6249
+    },
+    "newerReal": {
+     "n": 110,
+     "days": 12,
+     "logloss": 0.6966
+    }
+   },
+   {
+    "mult": 2.5,
+    "olderSyn": {
+     "n": 12263,
+     "days": 30,
+     "logloss": 0.6416
+    },
+    "olderReal": {
+     "n": 81,
+     "days": 6,
+     "logloss": 0.716
+    },
+    "newerSyn": {
+     "n": 4235,
+     "days": 12,
+     "logloss": 0.6246
+    },
+    "newerReal": {
+     "n": 110,
+     "days": 12,
+     "logloss": 0.6972
+    }
+   },
+   {
+    "mult": 1.5,
+    "olderSyn": {
+     "n": 12263,
+     "days": 30,
+     "logloss": 0.6427
+    },
+    "olderReal": {
+     "n": 81,
+     "days": 6,
+     "logloss": 0.703
+    },
+    "newerSyn": {
+     "n": 4235,
+     "days": 12,
+     "logloss": 0.6267
+    },
+    "newerReal": {
+     "n": 110,
+     "days": 12,
+     "logloss": 0.6976
+    }
+   },
+   {
+    "mult": 1,
+    "olderSyn": {
+     "n": 12263,
+     "days": 30,
+     "logloss": 0.6472
+    },
+    "olderReal": {
+     "n": 81,
+     "days": 6,
+     "logloss": 0.6977
+    },
+    "newerSyn": {
+     "n": 4235,
+     "days": 12,
+     "logloss": 0.6313
+    },
+    "newerReal": {
+     "n": 110,
+     "days": 12,
+     "logloss": 0.7016
+    }
+   }
+  ],
+  "olderWinnerLineFree": 2,
+  "olderWinnerRealLines": 1,
+  "confirm": {
+   "newerSyn_vsMult1": {
+    "n": 4235,
+    "dLogloss": -0.0064,
+    "ci95": [
+     -0.0083,
+     -0.0048
+    ]
+   },
+   "newerReal_vsMult1": {
+    "n": 110,
+    "dLogloss": -0.0049,
+    "ci95": [
+     -0.0244,
+     0.0163
+    ]
+   },
+   "olderReal_vsMult1": {
+    "n": 81,
+    "dLogloss": 0.0116,
+    "ci95": [
+     -0.0003,
+     0.0288
+    ]
+   }
+  },
+  "fellBack": false,
+  "final": 2,
+  "reboundAssistCurveInfo": {
+   "reb": [
+    {
+     "mult": 1,
+     "olderSyn": 0.4765
+    },
+    {
+     "mult": 1.5,
+     "olderSyn": 0.4766
+    },
+    {
+     "mult": 2,
+     "olderSyn": 0.4778
+    },
+    {
+     "mult": 2.5,
+     "olderSyn": 0.4795
+    }
+   ],
+   "ast": [
+    {
+     "mult": 1,
+     "olderSyn": 0.4485
+    },
+    {
+     "mult": 1.5,
+     "olderSyn": 0.4492
+    },
+    {
+     "mult": 2,
+     "olderSyn": 0.4506
+    },
+    {
+     "mult": 2.5,
+     "olderSyn": 0.4524
+    }
+   ]
+  }
+ },
+ "d4_comboPricing": {
+  "realLines": {
+   "n": 247,
+   "older": 63,
+   "newer": 184,
+   "pushesDropped": 11,
+   "bySource": {
+    "bookPRA": 89,
+    "proxy": 158
+   }
+  },
+  "rhoLastDay": {
+   "ptsreb": 0.335,
+   "ptsast": 0.218,
+   "rebast": 0.277
+  },
+  "ranking": [
+   {
+    "method": "simCop",
+    "older": {
+     "n": 63,
+     "days": 6,
+     "logloss": 0.6787
+    },
+    "newer": {
+     "n": 184,
+     "days": 12,
+     "logloss": 0.681
+    },
+    "bookPRAonlyAll": {
+     "n": 89,
+     "days": 1,
+     "logloss": 0.6848
+    }
+   },
+   {
+    "method": "normCorr",
+    "older": {
+     "n": 63,
+     "days": 6,
+     "logloss": 0.6824
+    },
+    "newer": {
+     "n": 184,
+     "days": 12,
+     "logloss": 0.6854
+    },
+    "bookPRAonlyAll": {
+     "n": 89,
+     "days": 1,
+     "logloss": 0.6923
+    }
+   },
+   {
+    "method": "normInd",
+    "older": {
+     "n": 63,
+     "days": 6,
+     "logloss": 0.6847
+    },
+    "newer": {
+     "n": 184,
+     "days": 12,
+     "logloss": 0.6879
+    },
+    "bookPRAonlyAll": {
+     "n": 89,
+     "days": 1,
+     "logloss": 0.6945
+    }
+   }
+  ],
+  "paired": {
+   "normCorr_minus_normInd": {
+    "older": {
+     "n": 63,
+     "dLogloss": -0.0023,
+     "ci95": [
+      -0.0075,
+      0.0041
+     ]
+    },
+    "newer": {
+     "n": 184,
+     "dLogloss": -0.0026,
+     "ci95": [
+      -0.0071,
+      0.0013
+     ]
+    }
+   },
+   "simCop_minus_normInd": {
+    "older": {
+     "n": 63,
+     "dLogloss": -0.006,
+     "ci95": [
+      -0.0386,
+      0.0455
+     ]
+    },
+    "newer": {
+     "n": 184,
+     "dLogloss": -0.007,
+     "ci95": [
+      -0.0195,
+      0.0285
+     ]
+    }
+   }
+  },
+  "olderWinner": "simCop",
+  "fellBack": false,
+  "final": "simCop",
+  "note": "means use decision-2 boosts and decision-3 points dispersion; proxies are sums of real logged component lines for the same player-game (the log has no combo lines)"
+ },
+ "d5_reboundAssistFilters": {
+  "rebOver": {
+   "primary": {
+    "label": "all graded logged rebound overs",
+    "olderN": 130,
+    "olderDays": 6,
+    "newerN": 153,
+    "newerDays": 12,
+    "variants": 4,
+    "olderTop": {
+     "name": "seasonModelAgrees_BS04",
+     "older": {
+      "all": {
+       "n": 130,
+       "hit": 68,
+       "rate": 0.523,
+       "wilson95": [
+        0.438,
+        0.607
+       ]
+      },
+      "kept": {
+       "n": 77,
+       "hit": 42,
+       "rate": 0.545,
+       "wilson95": [
+        0.435,
+        0.652
+       ]
+      },
+      "dropped": 53,
+      "keptMinusAll_ci95": [
+       -0.0279,
+       0.0823
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 153,
+       "hit": 85,
+       "rate": 0.556,
+       "wilson95": [
+        0.476,
+        0.632
+       ]
+      },
+      "kept": {
+       "n": 82,
+       "hit": 50,
+       "rate": 0.61,
+       "wilson95": [
+        0.502,
+        0.708
+       ]
+      },
+      "dropped": 71,
+      "keptMinusAll_ci95": [
+       0.0065,
+       0.1174
+      ]
+     }
+    },
+    "olderTopExcessHits": 1.723,
+    "runnerUps": [
+     {
+      "excessHits": 0,
+      "name": "none",
+      "older": {
+       "all": {
+        "n": 130,
+        "hit": 68,
+        "rate": 0.523,
+        "wilson95": [
+         0.438,
+         0.607
+        ]
+       },
+       "kept": {
+        "n": 130,
+        "hit": 68,
+        "rate": 0.523,
+        "wilson95": [
+         0.438,
+         0.607
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      },
+      "newer": {
+       "all": {
+        "n": 153,
+        "hit": 85,
+        "rate": 0.556,
+        "wilson95": [
+         0.476,
+         0.632
+        ]
+       },
+       "kept": {
+        "n": 153,
+        "hit": 85,
+        "rate": 0.556,
+        "wilson95": [
+         0.476,
+         0.632
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      }
+     },
+     {
+      "excessHits": -1.492,
+      "name": "seasonAgrees_and_noTeammateOutT30",
+      "older": {
+       "all": {
+        "n": 130,
+        "hit": 68,
+        "rate": 0.523,
+        "wilson95": [
+         0.438,
+         0.607
+        ]
+       },
+       "kept": {
+        "n": 43,
+        "hit": 21,
+        "rate": 0.488,
+        "wilson95": [
+         0.346,
+         0.632
+        ]
+       },
+       "dropped": 87,
+       "keptMinusAll_ci95": [
+        -0.103,
+        0.0546
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 153,
+        "hit": 85,
+        "rate": 0.556,
+        "wilson95": [
+         0.476,
+         0.632
+        ]
+       },
+       "kept": {
+        "n": 43,
+        "hit": 25,
+        "rate": 0.581,
+        "wilson95": [
+         0.433,
+         0.716
+        ]
+       },
+       "dropped": 110,
+       "keptMinusAll_ci95": [
+        -0.0615,
+        0.1686
+       ]
+      }
+     },
+     {
+      "excessHits": -2.723,
+      "name": "noTeammateOutT30",
+      "older": {
+       "all": {
+        "n": 130,
+        "hit": 68,
+        "rate": 0.523,
+        "wilson95": [
+         0.438,
+         0.607
+        ]
+       },
+       "kept": {
+        "n": 53,
+        "hit": 25,
+        "rate": 0.472,
+        "wilson95": [
+         0.344,
+         0.603
+        ]
+       },
+       "dropped": 77,
+       "keptMinusAll_ci95": [
+        -0.1094,
+        0.0432
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 153,
+        "hit": 85,
+        "rate": 0.556,
+        "wilson95": [
+         0.476,
+         0.632
+        ]
+       },
+       "kept": {
+        "n": 66,
+        "hit": 38,
+        "rate": 0.576,
+        "wilson95": [
+         0.456,
+         0.688
+        ]
+       },
+       "dropped": 87,
+       "keptMinusAll_ci95": [
+        -0.0395,
+        0.1086
+       ]
+      }
+     }
+    ],
+    "shareBeatingNone": 0.25,
+    "adopted": false,
+    "fellBack": false,
+    "final": "none"
+   },
+   "t70Published": {
+    "label": "t70-published rebound overs (T-30 features)",
+    "olderN": 0,
+    "olderDays": 0,
+    "newerN": 0,
+    "newerDays": 0,
+    "variants": 4,
+    "olderTop": {
+     "name": "none",
+     "older": {
+      "all": {
+       "n": 0,
+       "hit": 0,
+       "rate": null,
+       "wilson95": [
+        null,
+        null
+       ]
+      },
+      "kept": {
+       "n": 0,
+       "hit": 0,
+       "rate": null,
+       "wilson95": [
+        null,
+        null
+       ]
+      },
+      "dropped": 0,
+      "keptMinusAll_ci95": null
+     },
+     "newer": {
+      "all": {
+       "n": 0,
+       "hit": 0,
+       "rate": null,
+       "wilson95": [
+        null,
+        null
+       ]
+      },
+      "kept": {
+       "n": 0,
+       "hit": 0,
+       "rate": null,
+       "wilson95": [
+        null,
+        null
+       ]
+      },
+      "dropped": 0,
+      "keptMinusAll_ci95": null
+     }
+    },
+    "olderTopExcessHits": 0,
+    "runnerUps": [
+     {
+      "excessHits": null,
+      "name": "seasonModelAgrees_BS04",
+      "older": {
+       "all": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "kept": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      },
+      "newer": {
+       "all": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "kept": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      }
+     },
+     {
+      "excessHits": null,
+      "name": "noTeammateOutT30",
+      "older": {
+       "all": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "kept": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      },
+      "newer": {
+       "all": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "kept": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      }
+     },
+     {
+      "excessHits": null,
+      "name": "seasonAgrees_and_noTeammateOutT30",
+      "older": {
+       "all": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "kept": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      },
+      "newer": {
+       "all": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "kept": {
+        "n": 0,
+        "hit": 0,
+        "rate": null,
+        "wilson95": [
+         null,
+         null
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      }
+     }
+    ],
+    "shareBeatingNone": 0,
+    "adopted": false,
+    "fellBack": false,
+    "final": "none"
+   }
+  },
+  "astOver": {
+   "primary": {
+    "label": "all graded logged assist overs",
+    "olderN": 59,
+    "olderDays": 6,
+    "newerN": 90,
+    "newerDays": 12,
+    "variants": 4,
+    "olderTop": {
+     "name": "dropStatedP70plus_BS04",
+     "older": {
+      "all": {
+       "n": 59,
+       "hit": 33,
+       "rate": 0.559,
+       "wilson95": [
+        0.433,
+        0.678
+       ]
+      },
+      "kept": {
+       "n": 24,
+       "hit": 17,
+       "rate": 0.708,
+       "wilson95": [
+        0.508,
+        0.851
+       ]
+      },
+      "dropped": 35,
+      "keptMinusAll_ci95": [
+       0.1,
+       0.2532
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 90,
+       "hit": 44,
+       "rate": 0.489,
+       "wilson95": [
+        0.388,
+        0.59
+       ]
+      },
+      "kept": {
+       "n": 50,
+       "hit": 27,
+       "rate": 0.54,
+       "wilson95": [
+        0.404,
+        0.67
+       ]
+      },
+      "dropped": 40,
+      "keptMinusAll_ci95": [
+       -0.0267,
+       0.1275
+      ]
+     }
+    },
+    "olderTopExcessHits": 3.576,
+    "runnerUps": [
+     {
+      "excessHits": 0.966,
+      "name": "dropP70plus_or_teammateOutT30",
+      "older": {
+       "all": {
+        "n": 59,
+        "hit": 33,
+        "rate": 0.559,
+        "wilson95": [
+         0.433,
+         0.678
+        ]
+       },
+       "kept": {
+        "n": 9,
+        "hit": 6,
+        "rate": 0.667,
+        "wilson95": [
+         0.354,
+         0.879
+        ]
+       },
+       "dropped": 50,
+       "keptMinusAll_ci95": [
+        -0.2894,
+        0.3452
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 90,
+        "hit": 44,
+        "rate": 0.489,
+        "wilson95": [
+         0.388,
+         0.59
+        ]
+       },
+       "kept": {
+        "n": 27,
+        "hit": 12,
+        "rate": 0.444,
+        "wilson95": [
+         0.276,
+         0.627
+        ]
+       },
+       "dropped": 63,
+       "keptMinusAll_ci95": [
+        -0.2428,
+        0.0871
+       ]
+      }
+     },
+     {
+      "excessHits": 0.373,
+      "name": "noTeammateOutT30",
+      "older": {
+       "all": {
+        "n": 59,
+        "hit": 33,
+        "rate": 0.559,
+        "wilson95": [
+         0.433,
+         0.678
+        ]
+       },
+       "kept": {
+        "n": 19,
+        "hit": 11,
+        "rate": 0.579,
+        "wilson95": [
+         0.363,
+         0.769
+        ]
+       },
+       "dropped": 40,
+       "keptMinusAll_ci95": [
+        -0.2667,
+        0.1231
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 90,
+        "hit": 44,
+        "rate": 0.489,
+        "wilson95": [
+         0.388,
+         0.59
+        ]
+       },
+       "kept": {
+        "n": 38,
+        "hit": 15,
+        "rate": 0.395,
+        "wilson95": [
+         0.256,
+         0.553
+        ]
+       },
+       "dropped": 52,
+       "keptMinusAll_ci95": [
+        -0.2252,
+        -0.0106
+       ]
+      }
+     },
+     {
+      "excessHits": 0,
+      "name": "none",
+      "older": {
+       "all": {
+        "n": 59,
+        "hit": 33,
+        "rate": 0.559,
+        "wilson95": [
+         0.433,
+         0.678
+        ]
+       },
+       "kept": {
+        "n": 59,
+        "hit": 33,
+        "rate": 0.559,
+        "wilson95": [
+         0.433,
+         0.678
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      },
+      "newer": {
+       "all": {
+        "n": 90,
+        "hit": 44,
+        "rate": 0.489,
+        "wilson95": [
+         0.388,
+         0.59
+        ]
+       },
+       "kept": {
+        "n": 90,
+        "hit": 44,
+        "rate": 0.489,
+        "wilson95": [
+         0.388,
+         0.59
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": null
+      }
+     }
+    ],
+    "shareBeatingNone": 0.75,
+    "adopted": true,
+    "fellBack": false,
+    "final": "dropStatedP70plus_BS04"
+   },
+   "t70Published": {
+    "label": "t70-published assist overs (T-30 features)",
+    "olderN": 4,
+    "olderDays": 3,
+    "newerN": 12,
+    "newerDays": 7,
+    "variants": 4,
+    "olderTop": {
+     "name": "none",
+     "older": {
+      "all": {
+       "n": 4,
+       "hit": 4,
+       "rate": 1,
+       "wilson95": [
+        0.51,
+        1
+       ]
+      },
+      "kept": {
+       "n": 4,
+       "hit": 4,
+       "rate": 1,
+       "wilson95": [
+        0.51,
+        1
+       ]
+      },
+      "dropped": 0,
+      "keptMinusAll_ci95": null
+     },
+     "newer": {
+      "all": {
+       "n": 12,
+       "hit": 10,
+       "rate": 0.833,
+       "wilson95": [
+        0.552,
+        0.953
+       ]
+      },
+      "kept": {
+       "n": 12,
+       "hit": 10,
+       "rate": 0.833,
+       "wilson95": [
+        0.552,
+        0.953
+       ]
+      },
+      "dropped": 0,
+      "keptMinusAll_ci95": null
+     }
+    },
+    "olderTopExcessHits": 0,
+    "runnerUps": [
+     {
+      "excessHits": 0,
+      "name": "noTeammateOutT30",
+      "older": {
+       "all": {
+        "n": 4,
+        "hit": 4,
+        "rate": 1,
+        "wilson95": [
+         0.51,
+         1
+        ]
+       },
+       "kept": {
+        "n": 1,
+        "hit": 1,
+        "rate": 1,
+        "wilson95": [
+         0.207,
+         1
+        ]
+       },
+       "dropped": 3,
+       "keptMinusAll_ci95": [
+        0,
+        0
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 12,
+        "hit": 10,
+        "rate": 0.833,
+        "wilson95": [
+         0.552,
+         0.953
+        ]
+       },
+       "kept": {
+        "n": 7,
+        "hit": 6,
+        "rate": 0.857,
+        "wilson95": [
+         0.487,
+         0.974
+        ]
+       },
+       "dropped": 5,
+       "keptMinusAll_ci95": [
+        -0.125,
+        0.2857
+       ]
+      }
+     },
+     {
+      "excessHits": 0,
+      "name": "dropP70plus_or_teammateOutT30",
+      "older": {
+       "all": {
+        "n": 4,
+        "hit": 4,
+        "rate": 1,
+        "wilson95": [
+         0.51,
+         1
+        ]
+       },
+       "kept": {
+        "n": 1,
+        "hit": 1,
+        "rate": 1,
+        "wilson95": [
+         0.207,
+         1
+        ]
+       },
+       "dropped": 3,
+       "keptMinusAll_ci95": [
+        0,
+        0
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 12,
+        "hit": 10,
+        "rate": 0.833,
+        "wilson95": [
+         0.552,
+         0.953
+        ]
+       },
+       "kept": {
+        "n": 7,
+        "hit": 6,
+        "rate": 0.857,
+        "wilson95": [
+         0.487,
+         0.974
+        ]
+       },
+       "dropped": 5,
+       "keptMinusAll_ci95": [
+        -0.125,
+        0.2857
+       ]
+      }
+     },
+     {
+      "excessHits": null,
+      "name": "dropStatedP70plus_BS04",
+      "older": {
+       "all": {
+        "n": 4,
+        "hit": 4,
+        "rate": 1,
+        "wilson95": [
+         0.51,
+         1
+        ]
+       },
+       "kept": {
+        "n": 4,
+        "hit": 4,
+        "rate": 1,
+        "wilson95": [
+         0.51,
+         1
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": [
+        0,
+        0
+       ]
+      },
+      "newer": {
+       "all": {
+        "n": 12,
+        "hit": 10,
+        "rate": 0.833,
+        "wilson95": [
+         0.552,
+         0.953
+        ]
+       },
+       "kept": {
+        "n": 12,
+        "hit": 10,
+        "rate": 0.833,
+        "wilson95": [
+         0.552,
+         0.953
+        ]
+       },
+       "dropped": 0,
+       "keptMinusAll_ci95": [
+        0,
+        0
+       ]
+      }
+     }
+    ],
+    "shareBeatingNone": 0,
+    "adopted": false,
+    "fellBack": false,
+    "final": "none"
+   }
+  },
+  "finalReb": "none",
+  "finalAst": "dropStatedP70plus_BS04"
+ },
+ "d6_liveAssistsAfterQ3": {
+  "source": "data/bs2r2-nba-08-live.json (split 2026-12-01; seed 20261214, 2000 date draws)",
+  "pairedBrier_shippedMinusTested": {
+   "older": {
+    "n": 2807,
+    "games": 294,
+    "days": 40,
+    "diff": 0.00071,
+    "ci95DateBoot": [
+     0.00033,
+     0.00109
+    ],
+    "z": 3.79,
+    "verdict": "worse"
+   },
+   "newer": {
+    "n": 784,
+    "games": 72,
+    "days": 12,
+    "diff": 0.0012,
+    "ci95DateBoot": [
+     0.00057,
+     0.00175
+    ],
+    "z": 3.85,
+    "verdict": "worse"
+   },
+   "season": {
+    "n": 3591,
+    "games": 366,
+    "days": 52,
+    "diff": 0.00082,
+    "ci95DateBoot": [
+     0.00048,
+     0.00113
+    ],
+    "z": 5.05,
+    "verdict": "worse"
+   }
+  },
+  "shippedVsOldSite": {
+   "older": {
+    "n": 2807,
+    "games": 294,
+    "days": 40,
+    "diff": -0.005,
+    "ci95DateBoot": [
+     -0.00667,
+     -0.00338
+    ],
+    "z": -5.22,
+    "verdict": "better (CI below 0)"
+   },
+   "newer": {
+    "n": 784,
+    "games": 72,
+    "days": 12,
+    "diff": -0.00249,
+    "ci95DateBoot": [
+     -0.00595,
+     0.0019
+    ],
+    "z": -1.42,
+    "verdict": "not worse, not proven"
+   }
+  },
+  "atHalfIdentical": true,
+  "olderWinner": "tested_sM1.2_cap0.92",
+  "fellBack": false,
+  "final": "tested_sM1.2_cap0.92",
+  "note": "assists only: after Q3 the app's QP block (m 1.3, cap 0.95) also drives points, which were tested with those values; keep points at 1.3/0.95."
+ },
+ "d7_pregameQuarterSplit": {
+  "games": {
+   "older": 139,
+   "olderDays": 19,
+   "newer": 35,
+   "newerDays": 7
+  },
+  "ranking": [
+   {
+    "name": "lowerQ1",
+    "qf": [
+     0.9975,
+     1.01,
+     1.0231,
+     0.9694
+    ],
+    "olderMSE": 68.1407,
+    "newerMSE": 78.0271
+   },
+   {
+    "name": "allFourShares",
+    "qf": [
+     0.9975,
+     1.0011,
+     1.0308,
+     0.9707
+    ],
+    "olderMSE": 68.4417,
+    "newerMSE": 78.3055
+   },
+   {
+    "name": "current",
+    "qf": [
+     1.036,
+     0.997,
+     1.01,
+     0.957
+    ],
+    "olderMSE": 69.4844,
+    "newerMSE": 80.6008
+   }
+  ],
+  "olderWinner": "lowerQ1",
+  "newerMSE_winnerMinusCurrent_ci95": [
+   -7.2608,
+   1.1289
+  ],
+  "fellBack": false,
+  "final": "lowerQ1",
+  "finalQF": [
+   0.9975,
+   1.01,
+   1.0231,
+   0.9694
+  ],
+  "shareOnlyResidual": {
+   "Q1": {
+    "older": {
+     "n": 139,
+     "meanActualMinusProj": -2.476,
+     "shareBeyondGame": -2.155,
+     "ci95": [
+      -3.626,
+      -0.6949
+     ]
+    },
+    "newer": {
+     "n": 35,
+     "meanActualMinusProj": -2.583,
+     "shareBeyondGame": -2.949,
+     "ci95": [
+      -6.1868,
+      -0.3525
+     ]
+    }
+   },
+   "Q4": {
+    "older": {
+     "n": 139,
+     "meanActualMinusProj": 0.468,
+     "shareBeyondGame": 0.765,
+     "ci95": [
+      -0.3057,
+      1.8812
+     ]
+    },
+    "newer": {
+     "n": 35,
+     "meanActualMinusProj": 3.122,
+     "shareBeyondGame": 2.784,
+     "ci95": [
+      0.0645,
+      6.2993
+     ]
+    }
+   }
+  },
+  "brierAtCurrentHalfLine_sd7": {
+   "Q1": {
+    "olderCurrent": 0.2495,
+    "newerCurrent": 0.2501,
+    "newerFinal": 0.2216
+   },
+   "Q4": {
+    "newerCurrent": 0.2568,
+    "newerFinal": 0.2463
+   }
+  },
+  "crossCheck08": "bs2r2-nba-08 pregameSegments: Q1 share-only residual -2.16 (site) / -2.15 (EWMA flat QF) older, both CIs below 0; Q4 CIs include 0 on older."
+ },
+ "d8_mlSkip": {
+  "U1": {
+   "label": "U1 model ML picks, every game with a T-30 report",
+   "olderN": 248,
+   "olderDays": 34,
+   "newerN": 72,
+   "newerDays": 12,
+   "variants": 203,
+   "olderTop": {
+    "name": "BOTH[BS10_oppOut>1|BS06_own_morning_thr20_ge35]",
+    "older": {
+     "all": {
+      "n": 248,
+      "hit": 161,
+      "rate": 0.649,
+      "wilson95": [
+       0.588,
+       0.706
+      ]
+     },
+     "kept": {
+      "n": 147,
+      "hit": 98,
+      "rate": 0.667,
+      "wilson95": [
+       0.587,
+       0.738
+      ]
+     },
+     "dropped": 101,
+     "keptMinusAll_ci95": [
+      -0.0316,
+      0.062
+     ]
+    },
+    "newer": {
+     "all": {
+      "n": 72,
+      "hit": 44,
+      "rate": 0.611,
+      "wilson95": [
+       0.496,
+       0.715
+      ]
+     },
+     "kept": {
+      "n": 46,
+      "hit": 27,
+      "rate": 0.587,
+      "wilson95": [
+       0.443,
+       0.717
+      ]
+     },
+     "dropped": 26,
+     "keptMinusAll_ci95": [
+      -0.0972,
+      0.0762
+     ]
+    }
+   },
+   "olderTopExcessHits": 2.569,
+   "runnerUps": [
+    {
+     "excessHits": 2.073,
+     "name": "ownOut>2",
+     "older": {
+      "all": {
+       "n": 248,
+       "hit": 161,
+       "rate": 0.649,
+       "wilson95": [
+        0.588,
+        0.706
+       ]
+      },
+      "kept": {
+       "n": 214,
+       "hit": 141,
+       "rate": 0.659,
+       "wilson95": [
+        0.593,
+        0.719
+       ]
+      },
+      "dropped": 34,
+      "keptMinusAll_ci95": [
+       -0.0106,
+       0.0299
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 72,
+       "hit": 44,
+       "rate": 0.611,
+       "wilson95": [
+        0.496,
+        0.715
+       ]
+      },
+      "kept": {
+       "n": 69,
+       "hit": 41,
+       "rate": 0.594,
+       "wilson95": [
+        0.476,
+        0.702
+       ]
+      },
+      "dropped": 3,
+      "keptMinusAll_ci95": [
+       -0.0325,
+       0
+      ]
+     }
+    },
+    {
+     "excessHits": 1.899,
+     "name": "BOTH[BS10_oppOut>2|BS06_own_morning_thr15_ge35]",
+     "older": {
+      "all": {
+       "n": 248,
+       "hit": 161,
+       "rate": 0.649,
+       "wilson95": [
+        0.588,
+        0.706
+       ]
+      },
+      "kept": {
+       "n": 185,
+       "hit": 122,
+       "rate": 0.659,
+       "wilson95": [
+        0.589,
+        0.724
+       ]
+      },
+      "dropped": 63,
+      "keptMinusAll_ci95": [
+       -0.021,
+       0.0438
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 72,
+       "hit": 44,
+       "rate": 0.611,
+       "wilson95": [
+        0.496,
+        0.715
+       ]
+      },
+      "kept": {
+       "n": 59,
+       "hit": 36,
+       "rate": 0.61,
+       "wilson95": [
+        0.483,
+        0.724
+       ]
+      },
+      "dropped": 13,
+      "keptMinusAll_ci95": [
+       -0.028,
+       0.0477
+      ]
+     }
+    },
+    {
+     "excessHits": 1.815,
+     "name": "BOTH[BS10_oppOut>1|BS06_own_morning_thr15_ge35]",
+     "older": {
+      "all": {
+       "n": 248,
+       "hit": 161,
+       "rate": 0.649,
+       "wilson95": [
+        0.588,
+        0.706
+       ]
+      },
+      "kept": {
+       "n": 142,
+       "hit": 94,
+       "rate": 0.662,
+       "wilson95": [
+        0.581,
+        0.735
+       ]
+      },
+      "dropped": 106,
+      "keptMinusAll_ci95": [
+       -0.0385,
+       0.0595
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 72,
+       "hit": 44,
+       "rate": 0.611,
+       "wilson95": [
+        0.496,
+        0.715
+       ]
+      },
+      "kept": {
+       "n": 45,
+       "hit": 26,
+       "rate": 0.578,
+       "wilson95": [
+        0.433,
+        0.71
+       ]
+      },
+      "dropped": 27,
+      "keptMinusAll_ci95": [
+       -0.102,
+       0.0678
+      ]
+     }
+    }
+   ],
+   "shareBeatingNone": 0.133,
+   "adopted": false,
+   "fellBack": false,
+   "final": "none"
+  },
+  "U2t70": {
+   "label": "U2t70 t70-published ML picks (T-30 features)",
+   "olderN": 20,
+   "olderDays": 6,
+   "newerN": 22,
+   "newerDays": 11,
+   "variants": 203,
+   "olderTop": {
+    "name": "BS10_oppOut>1",
+    "older": {
+     "all": {
+      "n": 20,
+      "hit": 16,
+      "rate": 0.8,
+      "wilson95": [
+       0.584,
+       0.919
+      ]
+     },
+     "kept": {
+      "n": 14,
+      "hit": 12,
+      "rate": 0.857,
+      "wilson95": [
+       0.601,
+       0.96
+      ]
+     },
+     "dropped": 6,
+     "keptMinusAll_ci95": [
+      -0.0158,
+      0.0772
+     ]
+    },
+    "newer": {
+     "all": {
+      "n": 22,
+      "hit": 15,
+      "rate": 0.682,
+      "wilson95": [
+       0.473,
+       0.836
+      ]
+     },
+     "kept": {
+      "n": 12,
+      "hit": 9,
+      "rate": 0.75,
+      "wilson95": [
+       0.468,
+       0.911
+      ]
+     },
+     "dropped": 10,
+     "keptMinusAll_ci95": [
+      -0.0577,
+      0.2333
+     ]
+    }
+   },
+   "olderTopExcessHits": 0.8,
+   "runnerUps": [
+    {
+     "excessHits": 0.6,
+     "name": "BOTH[BS10_oppOut>1|BS06_net_prev_thr15_ge35]",
+     "older": {
+      "all": {
+       "n": 20,
+       "hit": 16,
+       "rate": 0.8,
+       "wilson95": [
+        0.584,
+        0.919
+       ]
+      },
+      "kept": {
+       "n": 13,
+       "hit": 11,
+       "rate": 0.846,
+       "wilson95": [
+        0.578,
+        0.957
+       ]
+      },
+      "dropped": 7,
+      "keptMinusAll_ci95": [
+       -0.0522,
+       0.0571
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 22,
+       "hit": 15,
+       "rate": 0.682,
+       "wilson95": [
+        0.473,
+        0.836
+       ]
+      },
+      "kept": {
+       "n": 11,
+       "hit": 8,
+       "rate": 0.727,
+       "wilson95": [
+        0.434,
+        0.903
+       ]
+      },
+      "dropped": 11,
+      "keptMinusAll_ci95": [
+       -0.1154,
+       0.2244
+      ]
+     }
+    },
+    {
+     "excessHits": 0.6,
+     "name": "BOTH[BS10_oppOut>1|BS06_own_prev_thr15_ge35]",
+     "older": {
+      "all": {
+       "n": 20,
+       "hit": 16,
+       "rate": 0.8,
+       "wilson95": [
+        0.584,
+        0.919
+       ]
+      },
+      "kept": {
+       "n": 13,
+       "hit": 11,
+       "rate": 0.846,
+       "wilson95": [
+        0.578,
+        0.957
+       ]
+      },
+      "dropped": 7,
+      "keptMinusAll_ci95": [
+       -0.0522,
+       0.0571
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 22,
+       "hit": 15,
+       "rate": 0.682,
+       "wilson95": [
+        0.473,
+        0.836
+       ]
+      },
+      "kept": {
+       "n": 11,
+       "hit": 8,
+       "rate": 0.727,
+       "wilson95": [
+        0.434,
+        0.903
+       ]
+      },
+      "dropped": 11,
+      "keptMinusAll_ci95": [
+       -0.1154,
+       0.2244
+      ]
+     }
+    },
+    {
+     "excessHits": 0.6,
+     "name": "BOTH[BS10_oppOut>1|BS06_net_prev_thr20_ge35]",
+     "older": {
+      "all": {
+       "n": 20,
+       "hit": 16,
+       "rate": 0.8,
+       "wilson95": [
+        0.584,
+        0.919
+       ]
+      },
+      "kept": {
+       "n": 13,
+       "hit": 11,
+       "rate": 0.846,
+       "wilson95": [
+        0.578,
+        0.957
+       ]
+      },
+      "dropped": 7,
+      "keptMinusAll_ci95": [
+       -0.0522,
+       0.0571
+      ]
+     },
+     "newer": {
+      "all": {
+       "n": 22,
+       "hit": 15,
+       "rate": 0.682,
+       "wilson95": [
+        0.473,
+        0.836
+       ]
+      },
+      "kept": {
+       "n": 11,
+       "hit": 8,
+       "rate": 0.727,
+       "wilson95": [
+        0.434,
+        0.903
+       ]
+      },
+      "dropped": 11,
+      "keptMinusAll_ci95": [
+       -0.1154,
+       0.2244
+      ]
+     }
+    }
+   ],
+   "shareBeatingNone": 0.296,
+   "adopted": false,
+   "fellBack": false,
+   "final": "none"
+  },
+  "hindsightContrastU1": {
+   "rule": "HINDSIGHT box oppOut>3 (not selectable)",
+   "older": {
+    "kept": {
+     "n": 204,
+     "hit": 133,
+     "rate": 0.652,
+     "wilson95": [
+      0.584,
+      0.714
+     ]
+    },
+    "all": {
+     "n": 248,
+     "hit": 161,
+     "rate": 0.649,
+     "wilson95": [
+      0.588,
+      0.706
+     ]
+    }
+   },
+   "newer": {
+    "kept": {
+     "n": 58,
+     "hit": 38,
+     "rate": 0.655,
+     "wilson95": [
+      0.527,
+      0.764
+     ]
+    },
+    "all": {
+     "n": 72,
+     "hit": 44,
+     "rate": 0.611,
+     "wilson95": [
+      0.496,
+      0.715
+     ]
+    }
+   }
+  },
+  "oppOutMean": {
+   "t30": 1.338,
+   "box": 2.091
+  },
+  "final": "none"
+ },
+ "d9_t70Regrade": {
+  "from": "2026-12-03",
+  "to": "2026-12-14",
+  "voidedOrPushedPicksNotCounted": [],
+  "hindsightReproduction": {
+   "n": 43,
+   "hit": 31,
+   "rate": 0.721,
+   "wilson95": [
+    0.573,
+    0.833
+   ],
+   "days": 9,
+   "dayBoot95": [
+    0.661,
+    0.8
+   ],
+   "byMarket": {
+    "ml": {
+     "n": 20,
+     "hit": 14,
+     "rate": 0.7,
+     "wilson95": [
+      0.481,
+      0.855
+     ]
+    },
+    "prop_ast_over": {
+     "n": 11,
+     "hit": 9,
+     "rate": 0.818,
+     "wilson95": [
+      0.523,
+      0.949
+     ]
+    },
+    "prop_other_under": {
+     "n": 6,
+     "hit": 5,
+     "rate": 0.833,
+     "wilson95": [
+      0.436,
+      0.97
+     ]
+    },
+    "prop_pts_over": {
+     "n": 6,
+     "hit": 3,
+     "rate": 0.5,
+     "wilson95": [
+      0.188,
+      0.812
+     ]
+    }
+   },
+   "priced155": {
+    "n": 1,
+    "hit": 1,
+    "rate": 1,
+    "wilson95": [
+     0.207,
+     1
+    ]
+   }
+  },
+  "honestStoredRules": {
+   "n": 42,
+   "hit": 31,
+   "rate": 0.738,
+   "wilson95": [
+    0.589,
+    0.847
+   ],
+   "days": 9,
+   "dayBoot95": [
+    0.6667,
+    0.8182
+   ],
+   "byMarket": {
+    "ml": {
+     "n": 19,
+     "hit": 14,
+     "rate": 0.737,
+     "wilson95": [
+      0.512,
+      0.882
+     ]
+    },
+    "prop_ast_over": {
+     "n": 11,
+     "hit": 9,
+     "rate": 0.818,
+     "wilson95": [
+      0.523,
+      0.949
+     ]
+    },
+    "prop_other_under": {
+     "n": 6,
+     "hit": 5,
+     "rate": 0.833,
+     "wilson95": [
+      0.436,
+      0.97
+     ]
+    },
+    "prop_pts_over": {
+     "n": 6,
+     "hit": 3,
+     "rate": 0.5,
+     "wilson95": [
+      0.188,
+      0.812
+     ]
+    }
+   },
+   "priced155": {
+    "n": 1,
+    "hit": 1,
+    "rate": 1,
+    "wilson95": [
+     0.207,
+     1
+    ]
+   }
+  },
+  "honestRefitT30": {
+   "portfolio": {
+    "ml": {
+     "threshold": 0.55,
+     "filter": "none",
+     "olderN": 23,
+     "olderHit": 17
+    },
+    "prop_ast_over": {
+     "threshold": 0,
+     "filter": "gap30",
+     "olderN": 8,
+     "olderHit": 7
+    },
+    "prop_other_under": {
+     "threshold": 0.625,
+     "filter": "none",
+     "olderN": 10,
+     "olderHit": 8
+    },
+    "prop_pts_over": {
+     "threshold": 0.625,
+     "filter": "gap30_notCold",
+     "olderN": 17,
+     "olderHit": 15
+    },
+    "prop_pts_under": {
+     "exclude": true
+    },
+    "prop_reb_over": {
+     "threshold": 0.575,
+     "filter": "stableMin",
+     "olderN": 9,
+     "olderHit": 7
+    },
+    "prop_tpm_over": {
+     "threshold": 0.575,
+     "filter": "notCold",
+     "olderN": 28,
+     "olderHit": 19
+    },
+    "spread": {
+     "exclude": true
+    },
+    "total": {
+     "threshold": 0.6,
+     "filter": "none",
+     "olderN": 12,
+     "olderHit": 8
+    }
+   },
+   "n": 42,
+   "hit": 31,
+   "rate": 0.738,
+   "wilson95": [
+    0.589,
+    0.847
+   ],
+   "days": 9,
+   "dayBoot95": [
+    0.6667,
+    0.8182
+   ],
+   "byMarket": {
+    "ml": {
+     "n": 19,
+     "hit": 14,
+     "rate": 0.737,
+     "wilson95": [
+      0.512,
+      0.882
+     ]
+    },
+    "prop_ast_over": {
+     "n": 11,
+     "hit": 9,
+     "rate": 0.818,
+     "wilson95": [
+      0.523,
+      0.949
+     ]
+    },
+    "prop_other_under": {
+     "n": 5,
+     "hit": 4,
+     "rate": 0.8,
+     "wilson95": [
+      0.376,
+      0.964
+     ]
+    },
+    "prop_pts_over": {
+     "n": 7,
+     "hit": 4,
+     "rate": 0.571,
+     "wilson95": [
+      0.25,
+      0.842
+     ]
+    }
+   },
+   "priced155": {
+    "n": 1,
+    "hit": 1,
+    "rate": 1,
+    "wilson95": [
+     0.207,
+     1
+    ]
+   }
+  },
+  "pickChurn": {
+   "inHindsightOnly": [
+    {
+     "day": "2026-12-11",
+     "seg": "ml",
+     "pick": "19",
+     "y": 0
+    }
+   ],
+   "inT30Only": []
+  },
+  "note": "hindsight = t70-nba-publish --check/--seed (isAbsent = not in the final box). The totals drop and prop guards were added after the newer results were seen (look-ahead in rule choice, not in data)."
+ },
+ "honestHitRates": {
+  "topPicks": {
+   "walkForwardHonestT30": {
+    "all": {
+     "n": 42,
+     "hit": 31,
+     "rate": 0.738,
+     "wilson95": [
+      0.589,
+      0.847
+     ]
+    },
+    "priced155": {
+     "n": 1,
+     "hit": 1,
+     "rate": 1,
+     "wilson95": [
+      0.207,
+      1
+     ]
+    }
+   },
+   "ledgerAsStored": {
+    "seedHindsight": {
+     "n": 43,
+     "hit": 31,
+     "rate": 0.721,
+     "wilson95": [
+      0.573,
+      0.833
+     ]
+    },
+    "seedPriced155": {
+     "n": 1,
+     "hit": 1,
+     "rate": 1,
+     "wilson95": [
+      0.207,
+      1
+     ]
+    },
+    "publishedGraded": {
+     "n": 0,
+     "hit": 0,
+     "rate": null,
+     "wilson95": [
+      null,
+      null
+     ]
+    },
+    "publishedPriced155": {
+     "n": 0,
+     "hit": 0,
+     "rate": null,
+     "wilson95": [
+      null,
+      null
+     ]
+    },
+    "publishedPending": 35
+   },
+   "pricedPicksTowards20": {
+    "honestWalkForward": 1,
+    "publishedGraded": 0,
+    "reached20": false
+   }
+  },
+  "mainlineLogAll": {
+   "all": {
+    "n": 1236,
+    "hit": 675,
+    "rate": 0.546,
+    "wilson95": [
+     0.518,
+     0.574
+    ],
+    "dayBoot95": [
+     0.5191,
+     0.5701
+    ]
+   },
+   "priced155": {
+    "n": 80,
+    "hit": 41,
+    "rate": 0.513,
+    "wilson95": [
+     0.405,
+     0.619
+    ],
+    "dayBoot95": [
+     0.4091,
+     0.6333
+    ]
+   },
+   "byMarket": {
+    "ml": {
+     "all": {
+      "n": 122,
+      "hit": 70,
+      "rate": 0.574,
+      "wilson95": [
+       0.485,
+       0.658
+      ]
+     },
+     "priced155": {
+      "n": 52,
+      "hit": 25,
+      "rate": 0.481,
+      "wilson95": [
+       0.351,
+       0.613
+      ]
+     }
+    },
+    "spread": {
+     "all": {
+      "n": 116,
+      "hit": 58,
+      "rate": 0.5,
+      "wilson95": [
+       0.41,
+       0.59
+      ]
+     },
+     "priced155": {
+      "n": 17,
+      "hit": 8,
+      "rate": 0.471,
+      "wilson95": [
+       0.262,
+       0.69
+      ]
+     }
+    },
+    "total": {
+     "all": {
+      "n": 116,
+      "hit": 54,
+      "rate": 0.466,
+      "wilson95": [
+       0.377,
+       0.556
+      ]
+     },
+     "priced155": {
+      "n": 11,
+      "hit": 8,
+      "rate": 0.727,
+      "wilson95": [
+       0.434,
+       0.903
+      ]
+     }
+    },
+    "prop": {
+     "all": {
+      "n": 882,
+      "hit": 493,
+      "rate": 0.559,
+      "wilson95": [
+       0.526,
+       0.591
+      ]
+     },
+     "priced155": {
+      "n": 0,
+      "hit": 0,
+      "rate": null,
+      "wilson95": [
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "older": {
+    "n": 517,
+    "hit": 278,
+    "rate": 0.538,
+    "wilson95": [
+     0.495,
+     0.58
+    ]
+   },
+   "newer": {
+    "n": 719,
+    "hit": 397,
+    "rate": 0.552,
+    "wilson95": [
+     0.516,
+     0.588
+    ]
+   },
+   "note": "every graded main-line pick in the published mainline log (logged pre-tip); props have no stored price so never count as priced"
+  }
+ },
+ "finalConfig": {
+  "absenceSource": {
+   "source": "official NBA injury report, latest at or before tip-30min",
+   "flag": [
+    "Out",
+    "Doubtful"
+   ],
+   "parser": "scripts/nba_injuries.py",
+   "never": [
+    "box.inj",
+    "did-not-play / not-in-box as pre-tip knowledge"
+   ]
+  },
+  "mlCalibration": {
+   "method": "logitShrink",
+   "s": 0.85,
+   "form": "p' = sig(s*logit(p))",
+   "applyTo": [
+    "model ML chance",
+    "t70 publish calibrated ML chance"
+   ]
+  },
+  "teammateOutBoost": {
+   "pts": 0.5,
+   "reb": 0.25,
+   "ast": 0.25,
+   "minutes": 0.25,
+   "form": "mean x (1 + B x teamMiss), teamMiss from T-30 Out/Doubtful only (shipped 0.5 for all)"
+  },
+  "pointsDispersionMultiplier": 2,
+  "reboundAssistDispersionMultiplier": 1,
+  "comboPricing": {
+   "method": "simCop",
+   "correlation": "walk-forward standardised residual correlation of pts/reb/ast (decide-nba rhoLastDay)",
+   "rhoLastDay": {
+    "ptsreb": 0.335,
+    "ptsast": 0.218,
+    "rebast": 0.277
+   },
+   "sims": 4000
+  },
+  "propFilters": {
+   "reboundOver": "none",
+   "assistOver": "dropStatedP70plus_BS04"
+  },
+  "liveAssistsAfterQ3": {
+   "sM": 1.2,
+   "cap": 0.92,
+   "pointsAfterQ3Unchanged": {
+    "sM": 1.3,
+    "cap": 0.95
+   }
+  },
+  "pregameQuarterFactors": [
+   0.9975,
+   1.01,
+   1.0231,
+   0.9694
+  ],
+  "mlSkipRule": "none",
+  "t70": {
+   "rules": "data/t70-nba-portfolio.json as stored; absences from the T-30 report only",
+   "honestWalkForward": "31/42"
+  },
+  "note": "Settled by scripts/decide-nba.mjs (data/decide-nba.json). Prices never inputs. Statistical analysis only, not betting advice."
+ },
+ "headline": {
+  "topPicksBackTest": "Top picks back-test (walk-forward, 2026-12-03 to 2026-12-14, injuries as known 30 min before tip): 31/42 (73.8%, 95% range 58.9%-84.7%).",
+  "replaces": "Replaces the 31/43 back-test figure, which used who actually played.",
+  "priced": "Priced 1.55+: 1/1 in the back-test; too few priced picks to show a rate yet (needs 20).",
+  "allMainLines": "All logged main-line picks (published before tip): 675/1236 (54.6%, 95% 51.8%-57.4%); priced 1.55+: 41/80 (51.3%).",
+  "labels": [
+   "Call it a back-test, never a track record.",
+   "Statistical analysis only, not betting advice."
+  ]
+ }
+}

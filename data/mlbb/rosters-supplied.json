@@ -1,0 +1,29 @@
+{
+  "note": "Rosters from the owner's Facebook screenshots (2026-12-14), with roles taken from our own published site (oddssmash.github.io/mlbb/data/teams.json, built by the GitHub refresh from the Liquipedia MCT SEA 2026 page). Cross-checked against our MCT SEA series files.",
+  "teams": {
+    "Falcon Esports": {
+      "source": "Owner screenshot: JustML 'Champions of MLBB Championship Tour SEA 2026' poster (prize PHP 769,038)",
+      "event": "MCT SEA 2026 champion (our data: beat Vigor Apex 4-0 in the final, 2026-12-13)",
+      "starters": [
+        { "player": "New Cold", "poster": "NEWCOLD", "role": "EXP" },
+        { "player": "Lucky", "poster": "LUCKY", "role": "Jungle", "page": "Lucky (Burmese player)" },
+        { "player": "Ps", "poster": "PS", "role": "Mid" },
+        { "player": "OP Tempest", "poster": "OP", "role": "Gold" },
+        { "player": "KidX", "poster": "KIDX", "role": "Roam" }
+      ],
+      "other": [ { "player": "Royal Milk", "poster": "ROYAL MILK", "role": null, "check": "on the poster but not in the MCT SEA lineup; likely substitute or staff" } ]
+    },
+    "Saigon Phantom": {
+      "source": "Owner screenshot: Saigon Phantom 'Champions' poster (event not named on the poster)",
+      "starters": [
+        { "player": "Meow", "role": "EXP", "page": "Meow (Vietnamese player)" },
+        { "player": "Joww", "role": "Jungle", "page": "Jowga" },
+        { "player": "Hehehehehehe", "role": "Mid" },
+        { "player": "Daylight", "role": "Gold" },
+        { "player": "GNART", "role": "Roam" }
+      ],
+      "staff": [ { "player": "Bear", "role": "Head Coach" }, { "player": "Hide", "role": "Analyst" } ],
+      "other": [ { "player": "HHN", "role": "EXP (at M7 with RLG SE)", "check": "on the poster but not in the MCT SEA starting five; likely substitute" } ]
+    }
+  }
+}

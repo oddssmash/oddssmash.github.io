@@ -337,7 +337,10 @@ async function writeOdds(events) {
   const closing = { ...(prev.closing || {}) };
   for (const [id, g] of Object.entries(prev.games || {})) {
     if (closing[id] || Date.parse(g.date) > now) continue;
-    const { props: _p, ...line } = g; closing[id] = { ...line, closedAt: stamp };
+    // the last pre-game prop lines and their two prices are kept too (pts/reb/ast/tpm only, to stay small), so graded props
+    // can be counted against the owner's price floor (both prices >= 1.55 means the pick qualifies whichever side it took)
+    const { props, propPrices, ...line } = g, FAM = ["pts", "reb", "ast", "tpm"], slim = (o) => o && Object.fromEntries(Object.entries(o).map(([pid, s]) => [pid, Object.fromEntries(FAM.filter((f) => s[f] !== undefined).map((f) => [f, s[f]]))]));
+    closing[id] = { ...line, ...(props ? { props: slim(props), propPrices: slim(propPrices) } : {}), closedAt: stamp };
   }
   writeJSON(file, {
     format: 1,
@@ -453,12 +456,32 @@ async function fetchInjuries() {
       list.push({
         team: t.id, id: i.athlete?.id || ((i.athlete?.links || []).map((l) => (l.href || "").match(/\/id\/(\d+)/)?.[1]).find(Boolean) ?? null), n: i.athlete?.displayName, status: i.status,
         date: i.date, detail: i.shortComment || "", long: (i.longComment || "").slice(0, 400),
-        type: i.details?.type || "", returnDate: i.details?.returnDate || null,
+        type: i.details?.type || "", returnDate: i.details?.returnDate || null, source: "espn",
       });
     }
   }
-  writeJSON(path.join(DATA, "injuries.json"), { fetched: new Date().toISOString(), list }, true);
-  log(`injuries: ${list.length}`);
+  // Merge with the official NBA injury report (data/nba-injury-report.json, written by scripts/nba_injuries.py from the
+  // ak-static.cms.nba.com PDFs). The report is the only valid pre-tip absence source, so it wins for every player it lists on a
+  // game that has not been played yet (ET date today or later); ESPN fills the gaps. Each entry keeps `source`
+  // ("nba-injury-report" or "espn"); ESPN's own status stays in espnStatus. Without this, every run wiped the report entries.
+  const rep = readJSON(path.join(DATA, "nba-injury-report.json"), null), prev = readJSON(path.join(DATA, "injuries.json"), null);
+  const etToday = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10); // ET date (EST; a report day never changes in the DST hour)
+  const repDay = (d) => { const m = String(d || "").match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[1]}-${m[2]}` : ""; };
+  let official = 0, added = 0;
+  if (rep?.rows?.length) {
+    const byId = new Map(list.filter((e) => e.id).map((e) => [String(e.id), e])), seen = new Set();
+    for (const r of rep.rows) { // in game order: the first listing of a player is his next game
+      if (!r.id || seen.has(String(r.id)) || repDay(r.date) < etToday) continue;
+      seen.add(String(r.id));
+      const game = { date: r.date, time: r.time, matchup: r.matchup }, reason = String(r.reason || "").replace(/\s+/g, " ").trim();
+      const e = byId.get(String(r.id));
+      if (e) { Object.assign(e, { espnStatus: e.status, status: r.status, source: "nba-injury-report", reportTime: rep.time, reason, reportGame: game }); if (!e.detail && reason) e.detail = reason; if (!e.team && r.tid) e.team = r.tid; }
+      else { list.push({ team: r.tid, id: String(r.id), n: r.n, status: r.status, date: rep.time, detail: reason, long: "", type: "", returnDate: null, source: "nba-injury-report", reportTime: rep.time, reason, reportGame: game }); added++; }
+      official++;
+    }
+  }
+  writeJSON(path.join(DATA, "injuries.json"), { fetched: new Date().toISOString(), list, ...(prev?.officialReport && rep?.rows?.length ? { officialReport: prev.officialReport } : {}) }, true);
+  log(`injuries: ${list.length} (ESPN ${list.length - added}; official report ${rep?.time || "none"}: ${official} applied, ${added} added)`);
 }
 
 // ---------- NBA.com stats (advanced / defense / hustle) ----------

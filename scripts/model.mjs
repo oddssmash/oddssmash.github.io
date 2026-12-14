@@ -996,7 +996,20 @@ const details = {};          // per game detail (written to files)
 const ledger = [];           // per game error attribution rows
 const playerGameRes = [];    // for tradeoff / buhat analysis: {gid, tid, pid, pts, ast, reb, res...}
 
+// Pre-tip availability for the back-test (2026-12-14 leak fix). The official NBA injury report at T-30 (the newest report
+// published at or before 30 minutes before tip-off) is the
+// only absence source: Out / Doubtful there = out. One shared file with the props formula: data/nba-t30-absences.json
+// (scripts/props-t30.mjs; report PDFs for the archive, frozen official injuries.json entries since). The box score (who did not play, DNP reasons)
+// and the box's post-game ESPN injury list (box.inj) are NOT used any more: both are known only after tip-off. A game with no
+// report in that window has unknown absences: no one is marked out, and the same roster rule as upcoming games applies
+// (recent minutes, arrivals; a bench player who missed the team's previous game is left out of the rotation).
+// CL_PRETIP=box restores the old box-based rule (for comparison only).
+const PRETIP = readJSON(path.join(DATA, "nba-t30-absences.json"), { games: {} }).games || {};
+const PRETIP_BOX = process.env.CL_PRETIP === "box";
+const ML_SHRINK = Number(process.env.CL_ML_SHRINK || 0.85); // published win chance logit shrink (decide-nba finalConfig)
+const pretipStat = { games: 0, withReport: 0 };
 function knownFromBox(g, tid) {
+  if (!PRETIP_BOX) return knownPreTip(g, tid);
   // What was public before tip-off: injury report (inactive / out), starting lineup, roster.
   const box = g.players.filter((x) => x.t === tid);
   const t = getT(tid);
@@ -1037,6 +1050,26 @@ function knownLiveLike(g, tid) {
   for (const b of g.players) if (b.t === tid && !ids.has(b.id)) { const p = P.get(b.id); if (p && p.team && p.team !== tid && p.recs.some((r) => r.min > 0)) ids.add(b.id); }
   const out = [...ids].filter((pid) => P.get(pid)?.team === tid && last && !(last.box.get(pid)?.min > 0));
   return { roster: [...ids], out, starters: null };
+}
+function knownPreTip(g, tid) {
+  const box = g.players.filter((x) => x.t === tid);
+  for (const b of box) getP(b.id, b.n, b.pos); // players in the box without history still need a state entry
+  const t = getT(tid), last = t.recs.at(-1);
+  const G30 = PRETIP[String(g.id)], rep = G30 ? (G30.teams?.[String(tid)] || []).map(String) : null; // null = no report: unknown
+  if (tid === g.home) { pretipStat.games++; if (G30) pretipStat.withReport++; }
+  const played = (pid) => (P.get(pid)?.recs || []).some((r) => r.min > 0);
+  // roster: minutes in the team's last ROSTER_RECENT games and still with the team; arrivals (trades are public); every player
+  // the report lists for this team who has played before (a listed player is on the roster)
+  const ids = new Set([...recentIds(tid)].filter((pid) => P.get(pid)?.team === tid));
+  const arrivals = new Set();
+  for (const b of box) if (!ids.has(b.id)) { const p = P.get(b.id); if (p && p.team && p.team !== tid && p.recs.some((r) => r.min > 0)) { ids.add(b.id); arrivals.add(b.id); } }
+  const listed = rep || [];
+  for (const pid of listed) if (played(pid)) ids.add(pid);
+  const out = listed.filter((pid) => ids.has(pid)), questionable = [];
+  const onList = new Set(listed);
+  // same as upcoming games: a player who missed the team's previous game and is not on the report (sat)
+  const sat = last ? [...ids].filter((pid) => !(last.box.get(pid)?.min > 0) && !arrivals.has(pid) && !onList.has(pid)) : [];
+  return { roster: [...ids], out, questionable, sat, starters: new Set(box.filter((x) => x.st).map((x) => x.id)) };
 }
 const liveTrack = {}; // phase key -> accuracy of the live-like projection
 function scoreLive(g, phase, predL) {
@@ -1379,7 +1412,9 @@ for (const e of futureEvents) {
     // ...except a fresh game-specific "ruled out for <day>'s game" (under 60 hours old, so it covers the previous game) before a back-to-back: an injury
     // that kept him out last night usually keeps him out the next night, so he stays out until a newer report says otherwise.
     const freshOut = (i) => /ruled out|out for \w+'s game/i.test(i.detail || "") && !/rest|personal|suspen/i.test(i.detail || "") && i.date && Date.parse(e.date) - Date.parse(i.date) < 60 * 3600e3;
-    const backBy = (i) => i.returnDate && i.returnDate <= etDay(e.date) && !freshOut(i);
+    // the official NBA injury report (scripts/nba_injuries.py) for this game's day is the newest status: its Out stays out
+    const official = (i) => { const m = String(i.reportGame?.date || "").match(/^(\d{2})\/(\d{2})\/(\d{4})/); return i.source === "nba-injury-report" && !!m && `${m[3]}-${m[1]}-${m[2]}` === etDay(e.date); };
+    const backBy = (i) => i.returnDate && i.returnDate <= etDay(e.date) && !freshOut(i) && !official(i);
     // A starter NBA.com has CONFIRMED for this game plays, whatever an older ESPN injury status says (the confirmed line-up is
     // newer and game-specific; 2026-11-23: an ESPN "Out" for a confirmed starter used to stop the whole data run).
     const pgL = pregame[e.id]?.lineups?.[tid === e.home ? "home" : "away"], confirmedStart = new Set((pgL?.starters || []).filter((x) => x.status === "confirmed").map((x) => String(x.id)));
@@ -1401,6 +1436,10 @@ for (const e of futureEvents) {
   const up = upsetSignals(pred, H, A);
   if (UPSET_ON && up.flag) { pred.pHomeRaw = pred.pHome; pred.pHome = upsetAdj(pred.pHome); } // keep the before-upset-watch number for display
   { const ps = phaseOf(e.season, e.stype).stype, adj = phaseAdj(pred.pHome, ps); if (adj !== pred.pHome) { pred.pHomeRaw ??= pred.pHome; pred.pHome = adj; pred.phaseShrink = phaseShrink(phaseGroup(ps)); } }
+  // ML calibration (2026-12-14, data/decide-nba.json finalConfig.mlCalibration): the published win chance is pulled toward 50% by a
+  // logit shrink p' = sig(0.85 x logit p) (stated chances ran 6-10 points high on newer games; lowest older log loss, held on newer).
+  // pHomeUnshrunk keeps the model's own figure (t70-nba-publish.mjs calibrates from it and shrinks its own output once).
+  pred.pHomeUnshrunk = pred.pHome; { const q = Math.min(0.999, Math.max(0.001, pred.pHome)); pred.pHome = 1 / (1 + Math.exp(-ML_SHRINK * Math.log(q / (1 - q)))); }
   const sideOut = (side, inj) => side.proj.sort((a, b) => b.proj.pts - a.proj.pts).map((x) => ({
     id: x.id, n: x.n, pos: x.pos, role: x.role, r2k: x.r2k, min: round(x.proj.min), pts: round(x.proj.pts), reb: round(x.proj.reb), ast: round(x.proj.ast), tpm: round(x.proj.tpm),
     stl: round(x.proj.stl), blk: round(x.proj.blk), scen: x.scen.map((s) => ({ s, pts: round(learn.scen[scenKey(s, x.role, "pts")]?.w || 0, 2), n: learn.scen[scenKey(s, x.role, "pts")]?.n || 0 })),
@@ -1418,7 +1457,7 @@ for (const e of futureEvents) {
   upcomingCtx.push({ id: e.id, pred });
   upcoming.push({
     id: e.id, date: e.date, phase: phaseOf(e.season, e.stype).label, home: e.home, away: e.away, venue: e.venue,
-    pred: { hs: round(pred.h.pts), as: round(pred.a.pts), pHome: round(pred.pHome, 3), pHomeRaw: pred.pHomeRaw != null ? round(pred.pHomeRaw, 3) : undefined, pace: round(pred.expPace), close: round(pred.shape.close, 3), blowout: round(pred.shape.blowout, 3) },
+    pred: { hs: round(pred.h.pts), as: round(pred.a.pts), pHome: round(pred.pHome, 3), pHomeRaw: pred.pHomeRaw != null ? round(pred.pHomeRaw, 3) : undefined, pHomeUnshrunk: round(pred.pHomeUnshrunk, 3), pace: round(pred.expPace), close: round(pred.shape.close, 3), blowout: round(pred.shape.blowout, 3) },
     models: MODEL_KEYS.map((k) => ({ k, label: MODEL_LABEL[k], margin: round(pred.models[k]), weight: round(learn.w[k], 2) })),
     ref: pred.ref.tot || pred.ref.home ? { tot: round(pred.ref.tot), home: round(pred.ref.home), crew: g.officials } : null,
     conf: confidence(pred, H, A, e),
@@ -1970,6 +2009,8 @@ writeJSON(path.join(OUT, "learning.json"), {
   // liveTrack is the same model with neither: only who played recently, with a player assumed out
   // when he missed the previous game. Upcoming games are projected hours or days ahead with the
   // injury report, which sits between the two.
+  preTipAvailability: { rule: PRETIP_BOX ? "box (CL_PRETIP=box, old rule: who did not play + post-game injury list; comparison only)" : "official injury report at T-30", gamesWalked: pretipStat.games, withReport: pretipStat.withReport,
+    note: "Back-test absences come from the official NBA injury report at T-30 (data/nba-t30-absences.json, shared with the props formula): Out / Doubtful = out. Games with no report in that window (all of 2025-26, and any 2026-27 game the report history misses) have unknown absences: no one is marked out and the upcoming-game roster rule applies. Box-score absences and the post-game injury list are not used (both are known only after tip-off). Starting line-ups still come from the box (announced about 30 minutes before tip-off)." },
   withWithout: { applied: WW_APPLY, note: "Pairwise with/without evidence (a player's scoring in the games an absent teammate missed versus the games they shared) is counted and shown, but not added to projections. With 'without' counted as every game the teammate missed while on the team, the walk-forward points error for players projected 15+ minutes was: 4.980 (2025-26 regular season) and 4.993 (2026-27) without it; 4.990 and 5.001 with it, weighted by how recent the absence is; 5.020 and 5.019 with it unweighted. Absences still move projections through the minutes and usage that are redistributed." },
   liveTrack: { note: "Same walk-forward model, scored a second time without the starting line-ups and without the inactive list (a player is assumed out only if he missed his team's previous game; the stored injury list of a past game is not point-in-time, so it is not used). This is a lower bound for projections made ahead of time: upcoming games also have the current injury report. Never learned from. ptsMAE / minMAE: players projected 15+ minutes who played; absentShare: players projected 15+ minutes who did not play.",
     rosterRule: `Players with minutes in the team's last ${ROSTER_RECENT} games who are still on its roster, recent arrivals from another team, and players on the injury list who have played before. Rostered players with no recent minutes get no default minutes.`,

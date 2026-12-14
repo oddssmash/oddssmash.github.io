@@ -71,3 +71,19 @@ tr.sub td { padding-top: 0; border-top: 0; }
 
 /* phones: wide tables scroll inside their card instead of widening the page */
 @media (max-width: 520px) { table.ft { display: block; max-width: 100%; overflow-x: auto; } }
+
+/* Stats window switch (top of the FIBA section): changes the team and player stats shown, never the model. */
+.winbar { max-width: 980px; margin: 0 auto; padding: 10px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.winbar:empty { display: none; }
+.win-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.win-row label { font-size: 13px; font-weight: 650; color: var(--ink-2); white-space: nowrap; }
+.win-row select { flex: 1 1 180px; min-width: 0; max-width: 320px; min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; }
+.win-row select:focus-visible { border-color: var(--focus); }
+.win-note { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.win-tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-radius: 6px; padding: 1px 7px; margin-left: 4px; white-space: nowrap; }
+.stat-n { display: block; margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
+
+/* exact disclaimer line on each game card */
+.gc-disc{margin:6px 0 0;font-size:11px}
+/* round-3 QA item 1: raw-simulation tag on totals and player-points picks (no graded record yet) */
+.raw-tag { display: inline-block; margin: 3px 0 2px; padding: 1px 7px; border-radius: 8px; font-size: 11px; font-weight: 600; line-height: 1.45; color: var(--ink); background: color-mix(in srgb, var(--warn) 22%, var(--surface)); white-space: normal; }

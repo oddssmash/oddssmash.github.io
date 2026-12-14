@@ -668,3 +668,25 @@ a.rcard { display: block; color: inherit; text-decoration: none; } a.rcard:hover
 .lu-t.new { border-color: var(--accent); color: var(--accent); }
 .lu-t.warn { border-color: var(--gold); color: var(--gold); }
 .lu-x { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* Draft lab (W3) cards */
+.lc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0; }
+.lc-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0; }
+@media (min-width: 640px) { .lc-grid, .lc-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.lc-h { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--accent-ink); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.lc-h.b { border-left-color: var(--red-ink); }
+.lc-h p, .lc-t p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.lc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .lc-top b { font-size: 15px; }
+.lc-t img { vertical-align: middle; margin-right: 2px; }
+.cf-on { color: var(--accent-ink); } .cf-off { color: var(--red-ink); } .cf-mid { color: var(--muted); }
+.ds-pl em.small { display: block; font-style: normal; color: var(--muted); }
+/* stats window selector */
+.wbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 980px; margin: 0 auto; padding: 10px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
+.wbar select { font: inherit; font-size: 16px; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); color: inherit; max-width: 100%; }
+.wbar .small { flex-basis: 100%; }
+.dur-warn { color: var(--red-ink); }
+/* team market records: let numbers wrap on phones so the third column is not clipped at 375px */
+@media (max-width: 480px) { .tbl.mk .n { white-space: normal; } .tbl.mk td { padding: 6px 3px; } }
+
+/* main lines: date passed, no result yet (greyed, not graded) */
+.ln-stale .pk-card{opacity:.6;filter:grayscale(1)}

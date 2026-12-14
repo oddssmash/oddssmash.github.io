@@ -19,7 +19,8 @@ import { DATA, ROOT, readJSON, writeJSON } from "../lib/util.mjs";
 const D = path.join(DATA, "dota2"), OUT = path.join(ROOT, "public-dota2", "data");
 for (const d of ["", "teams", "series", "matches"]) fs.mkdirSync(path.join(OUT, d), { recursive: true });
 for (const d of ["teams", "series", "matches"]) for (const f of fs.readdirSync(path.join(OUT, d))) fs.rmSync(path.join(OUT, d, f));
-const lg = (x) => 1 / (1 + Math.exp(-x)), logit = (p) => Math.log(p / (1 - p)), DAY = 86400, now = Math.floor(Date.now() / 1000);
+// DOTA_NOW (test runs only): pretend the clock is at this ISO time, so a run on old data still sees its schedule as upcoming
+const lg = (x) => 1 / (1 + Math.exp(-x)), logit = (p) => Math.log(p / (1 - p)), DAY = 86400, now = Math.floor((process.env.DOTA_NOW ? Date.parse(process.env.DOTA_NOW) : Date.now()) / 1000);
 const r3 = (x) => Math.round(x * 1000) / 1000, r1 = (x) => Math.round(x * 10) / 10;
 const shr = (w, n, k = 10) => (w + k / 2) / (n + k);
 
@@ -31,6 +32,25 @@ const HEROES = readJSON(path.join(D, "heroes.json"), { heroes: {} }).heroes, HST
 const PLAYERS = readJSON(path.join(D, "players.json"), { players: {} }).players, PATCHES = readJSON(path.join(D, "patches.json"), { patches: [] }).patches;
 const PNOTES = readJSON(path.join(D, "patchnotes.json"), null), UP = readJSON(path.join(D, "upcoming.json"), { matches: [] });
 const TRAITS = readJSON(path.join(D, "herotraits.json"), { heroes: {} }).heroes;
+// 2026-12-14 FINAL CHANGES. Research outputs this model reads (all verified offline, see data/dota2/*.json):
+//  - t70-portfolio.json: bias terms (step1: new-player prior, tier mismatch), the per-market calibrators and the published-pick
+//    rules (noFloor.final.rules: calibrated chance + independent families agreeing). Prices are never an input.
+//  - draft-formula.json: the adopted post-draft formula (stage2_recommended, model W3_comfortFeats, without deny1D/gotD) and the
+//    hero table (metaSection.heroTiers). The old draft layer is kept beside it as pDraftOld (shadow test on new games).
+//  - decide-dota.json (round-2 decider, scripts/dota2/decide-dota.mjs) finalConfig, the settled formula: per-market Platt
+//    stated chance (replaces the trim k above 75%), series model +-0.07 carry-over plus a pooled series shock (SD 0.4 logit),
+//    Elo fade H 1460 days with no post-patch K boost, form decay 0.9 a game, W3 as the published post-draft chance, the t70
+//    rules, calibrators refitted on games before the 2026-10-24 cut, per-tier Platt off, tier-2 disagreement shadow only.
+const T70 = readJSON(path.join(D, "t70-portfolio.json"), null), DFM = readJSON(path.join(D, "draft-formula.json"), null);
+const DECIDE = readJSON(path.join(D, "decide-dota.json"), null), FCFG = DECIDE?.finalConfig || null;
+if (!DECIDE) console.log("::warning::data/dota2/decide-dota.json missing: Dota 2 uses fallback settings and the out-of-sample headline is withheld");
+const BIAS = { newP: FCFG?.replay?.newPlayerPrior ?? T70?.step1?.newPlayerPrior?.chosen ?? -0.4, tierC: FCFG?.replay?.tierC ?? T70?.step1?.terms?.tierC ?? 0.4 };
+const T1RE = /(BLAST SLAM|^SLAM [IVX]+$|PGL Wallachia|DreamLeague Season|ESL One|The International 20|Esports World Cup 20|Riyadh|FISSURE Universe|FISSURE PLAYGROUND|FISSURE Special|PARI UNIVERSE by FISSURE|BetBoom Dacha|Clavision)/i;
+const EXCLRE = /Streamers|Party To Play|互联网联赛|肛宝|护鼠宝|刀塔校运会|Ticu/i;
+const lgName0 = (id) => LEAGUES[id]?.name || "";
+const isT1 = (id) => { const n = lgName0(id); return T1RE.test(n) && !/qualif/i.test(n) && !/China Closed|Qualifier/i.test(n); };
+const isExcl = (id) => EXCLRE.test(lgName0(id));
+const exDraft = (id) => { const n = lgName0(id) || `league ${id}`; return /streamer|party to play|ticu/i.test(n) || /[㐀-鿿]/.test(n); }; // draft-formula's learning exclusion
 // DRAFT FACTORS: what a five-hero draft brings, from what heroes do in pro games (OpenDota averages, last 120 days) and Valve's
 // role tags. Each trait is a z-score across heroes; a draft's factor is the sum over its five heroes. The power curve (tempo)
 // is learned walk-forward from results (record in games under 30 vs 40+ minutes), so it never sees the game it scores.
@@ -123,7 +143,41 @@ for (const g of G) {
   if (g.pick[0].length !== 5) { g.pick = [g.lines[0].map((l) => l.hero), g.lines[1].map((l) => l.hero)]; } // drafts not parsed: heroes from the player lines
   g.team = [g.r, g.d];
   g.obj = {}; for (const x of g.ob ? g.ob.split(",") : []) { const [k, t] = x.split(":"), type = k[0], side = +k[1]; if (!(type in g.obj)) g.obj[type] = { side, t: +t }; if (type === "T" || type === "R") g.obj[type + "n"] = (g.obj[type + "n"] || [0, 0]), g.obj[type + "n"][side]++; }
+  g.t1 = isT1(g.lg); g.ex = isExcl(g.lg); g.acc = [g.lines[0].map((l) => l.acc), g.lines[1].map((l) => l.acc)];
+  g.kills = g.lines[0].length === 5 && g.lines[1].length === 5 ? [g.lines[0].reduce((a, l) => a + (l.k || 0), 0), g.lines[1].reduce((a, l) => a + (l.k || 0), 0)] : null;
 }
+// ---------------------------------------------------------------- pre-game context (as t70-portfolio.mjs, history only)
+// weak-league share (last 30 games outside tier 1), sample counts, head-to-head, the three independent agreement families
+// (team Elo with kill margin, recent form, tier-aware Elo) and the team-kills features. W3M = the current 3-month window.
+const GT = G.slice().sort((a, b) => a.t - b.t), LASTT = GT.length ? GT.at(-1).t : now, W3M = Math.min(now, LASTT) - 91 * DAY;
+const CTX = (() => {
+  const TH = new Map(), th = (id) => TH.get(id) || TH.set(id, { gl: [], n: 0, nW: 0 }).get(id), PG = new Map(), PGW = new Map(), H2 = new Map(), pk2 = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const EB = new Map(), FC = new Map(), TD = new Map(), eb = (id) => EB.get(id) ?? 0, td = (id) => TD.get(id) ?? 0, fc = (id) => FC.get(id) || { w: 0, n: 0 };
+  const KT = new Map(), glob = { k: 26 }, kteam = (id) => KT.get(id) || KT.set(id, { kf: 13, ka: 13, n: 0 }).get(id), hist = new Int32Array(200), KQ = []; let kq0 = 0;
+  const ctxOf = (id, acc) => { const T = th(id), l30 = T.gl.slice(-30), pg = acc.map((a) => PG.get(a) || 0), pgw = acc.map((a) => PGW.get(a) || 0);
+    return { n: T.n, nW: T.nW, weak: l30.length ? l30.filter((e) => !e.t1).length / l30.length : null, plMin: pg.length ? Math.min(...pg) : 0, plSum: pg.reduce((a, b) => a + b, 0), plWSum: pgw.reduce((a, b) => a + b, 0) }; };
+  const famOf = (r, d, cR, cD) => { const fR = fc(r), fD = fc(d); return { elo: eb(r) - eb(d), form: logit((fR.w + 2.5) / (fR.n + 5)) - logit((fD.w + 2.5) / (fD.n + 5)), tier: td(r) - td(d) - 0.8 * ((cR.weak ?? 0.5) - (cD.weak ?? 0.5)) }; };
+  const medK = () => { const n = KQ.length - kq0; if (!n) return { med: 26, n60: 0 }; let c = 0; const want = Math.floor(n / 2); for (let v = 0; v < 200; v++) { c += hist[v]; if (c > want) return { med: v, n60: n }; } return { med: 26, n60: n }; };
+  const kfOf = (r, d, t) => { while (kq0 < KQ.length && KQ[kq0].t < t - 60 * DAY) { hist[KQ[kq0].v]--; kq0++; } const { med, n60 } = medK(), A = kteam(r), B = kteam(d), wA = A.n / (A.n + 3), wB = B.n / (B.n + 3), half = glob.k / 2;
+    return { line: Math.floor((med + 0.5) / 2) + 0.5, e: [half + (wA * (A.kf - half)) / 2 + (wB * (B.ka - half)) / 2, half + (wB * (B.kf - half)) / 2 + (wA * (A.ka - half)) / 2], n60 }; };
+  for (const g of GT) {
+    const h = H2.get(pk2(g.r, g.d)) || { n: 0, nW: 0 }, inW = g.t >= W3M && !g.ex;
+    g.ctx = [ctxOf(g.r, g.acc[0]), ctxOf(g.d, g.acc[1])]; g.h2h = { n: h.n, nW: h.nW }; g.fam = famOf(g.r, g.d, g.ctx[0], g.ctx[1]);
+    if (g.kills && g.dur > 600 && !g.ex) g.kf = kfOf(g.r, g.d, g.t);
+    for (const s of [0, 1]) { const T = th(s ? g.d : g.r); if (g.acc[s].length === 5) T.gl.push({ t1: g.t1 }); T.n++; if (inW) T.nW++; if (T.gl.length > 40) T.gl.shift();
+      for (const a of g.acc[s]) { PG.set(a, (PG.get(a) || 0) + 1); if (inW) PGW.set(a, (PGW.get(a) || 0) + 1); } }
+    h.n++; if (inW) h.nW++; H2.set(pk2(g.r, g.d), h);
+    if (g.ex) continue;
+    const y = g.rw, pB = lg(g.fam.elo), mov = g.kills ? 0.5 + Math.min(1, Math.abs(g.kills[0] - g.kills[1]) / 20) : 1;
+    EB.set(g.r, eb(g.r) + 0.12 * mov * (y - pB)); EB.set(g.d, eb(g.d) - 0.12 * mov * (y - pB));
+    for (const [id, won] of [[g.r, y], [g.d, 1 - y]]) { const f = fc(id); FC.set(id, { w: f.w * 0.9 + won, n: f.n * 0.9 + 1 }); }
+    const pD = lg(td(g.r) - td(g.d)), kD = g.t1 ? 0.15 : 0.06; TD.set(g.r, td(g.r) + kD * (y - pD)); TD.set(g.d, td(g.d) - kD * (y - pD));
+    if (g.kf) { const [ka, kb] = g.kills; for (const [X, f, a] of [[kteam(g.r), ka, kb], [kteam(g.d), kb, ka]]) { X.kf += 0.15 * (f - X.kf); X.ka += 0.15 * (a - X.ka); X.n++; } const v = Math.min(199, ka + kb); hist[v]++; KQ.push({ t: g.t, v }); glob.k += 0.01 * (ka + kb - glob.k); }
+  }
+  return { ctxOf, famOf, kfOf: (r, d) => kfOf(r, d, now), h2hOf: (a, b) => H2.get(pk2(a, b)) || { n: 0, nW: 0 } };
+})();
+// bias terms (logit, first team's view): tier mismatch = tierC x (weak-league share of A minus B), as t70 step 1
+const biasTerm = (c0, c1, P0 = BIAS) => -(P0.tierC ?? 0) * ((c0?.weak ?? 0.5) - (c1?.weak ?? 0.5));
 // ---------------------------------------------------------------- series
 const BO = { 0: 1, 1: 3, 2: 5, 3: 2 };
 const SER = new Map();
@@ -220,7 +274,7 @@ function replay(P, record = false) {
   const TR = new Map(), PRt = new Map(), DR = makeDraft(), log = [], glog = [];
   const PQ = PATCH_T.filter((p) => p.t > (G[0]?.t || 0)).map((p) => ({ ...p })); let side = { n: 40, w: 20.8 }; // Radiant wins, prior 52%
   const team = (id, t) => { let x = TR.get(id); if (!x) TR.set(id, (x = { r: P.r0, n: 0, last: t, lineup: null, hist: [] })); const f = Math.exp(-(t - x.last) / (P.H * DAY)); x.r = P.r0 + (x.r - P.r0) * f; x.last = t; return x; };
-  const player = (acc, t) => { let x = PRt.get(acc); if (!x) PRt.set(acc, (x = { r: P.r0, n: 0, last: t })); const f = Math.exp(-(t - x.last) / (P.H * DAY)); x.r = P.r0 + (x.r - P.r0) * f; x.last = t; return x; };
+  const player = (acc, t) => { let x = PRt.get(acc); if (!x) PRt.set(acc, (x = { r: P.newP ?? P.r0, n: 0, last: t })); const f = Math.exp(-(t - x.last) / (P.H * DAY)); x.r = P.r0 + (x.r - P.r0) * f; x.last = t; return x; };
   const strength = (T, accs, t) => { if (!P.w || !accs || accs.length !== 5) return T.r; const pr = accs.reduce((a, acc) => a + player(acc, t).r, 0) / 5; return (1 - P.w) * T.r + P.w * pr; };
   let bS = 0, nS = 0, bG = 0, nG = 0, bGD = 0, nGD = 0, hit = 0; const LG = [], HO = { bS: 0, nS: 0, hit: 0, bG: 0, nG: 0, bGD: 0, nGD: 0, eS: 0, eN: 0, eG: 0, eGN: 0 }, cutT = P.cutT || Infinity;
   const PH = new Map(), PA = new Map(), phGet = (M, k, t) => { let x = M.get(k); if (!x) M.set(k, (x = { n: 0, w: 0, t })); const f = Math.exp(-(t - x.t) / (365 * DAY)); x.n *= f; x.w *= f; x.t = t; return x; };
@@ -229,14 +283,16 @@ function replay(P, record = false) {
   const STY = new Map(), RM = [0, 1, 2, 3, 4].map(() => ({ a: [0.3, 0.02], k: [0.55, 0.02] })); // per position: [mean, variance] of fight involvement and kill participation
   for (const s of series) {
     const A = team(s.a, s.t), B = team(s.b, s.t), warm = A.n >= WARM && B.n >= WARM;
-    const sa = strength(A, A.lineup, s.t), sb = strength(B, B.lineup, s.t), pg = lg(sa - sb), sp = seriesP(pg, s.bo);
+    const g0 = s.games[0], aR0 = g0.r === s.a, tS = biasTerm(g0.ctx[aR0 ? 0 : 1], g0.ctx[aR0 ? 1 : 0], P);
+    const sa = strength(A, A.lineup, s.t), sb = strength(B, B.lineup, s.t), pg = lg(sa - sb + tS), sp = seriesP(pg, s.bo);
     if (s.complete) {
-      if (record) log.push({ s, pg, sp, warm, ra: sa, rb: sb, na: A.n, nb: B.n });
+      if (record) log.push({ s, pg, sp, warm, ra: sa, rb: sb, L: sa - sb + tS, na: A.n, nb: B.n });
       if (warm && !s.draw) { const y = s.score[0] > s.score[1] ? 1 : 0, p = headline(sp); bS += (p - y) ** 2; nS++; if ((p >= 0.5) === (y === 1)) hit++; if (s.t >= cutT) { HO.bS += (p - y) ** 2; HO.nS++; if ((p >= 0.5) === (y === 1)) HO.hit++; } else { HO.eS += (p - y) ** 2; HO.eN++; } }
     }
     for (const g of s.games) {
       const R = team(g.r, g.t), Dd = team(g.d, g.t), accR = g.lines[0].map((l) => l.acc), accD = g.lines[1].map((l) => l.acc);
-      const sideL = logit(side.w / side.n), base = strength(R, accR.length === 5 ? accR : R.lineup, g.t) - strength(Dd, accD.length === 5 ? accD : Dd.lineup, g.t) + sideL;
+      const sideL = logit(side.w / side.n), base0 = strength(R, accR.length === 5 ? accR : R.lineup, g.t) - strength(Dd, accD.length === 5 ? accD : Dd.lineup, g.t) + sideL, base = base0 + biasTerm(g.ctx[0], g.ctx[1], P);
+      if (record) { g.base0 = base0; g.baseT = base; g.warm = R.n >= WARM && Dd.n >= WARM; g.nR = R.n; g.nD = Dd.n; }
       const p = lg(base), y = g.rw, wm = R.n >= WARM && Dd.n >= WARM;
       if (record && wm && accR.length === 5 && accD.length === 5) { const cR = chemOf(R, accR), cD = chemOf(Dd, accD), sR = standOf(R, accR), sD = standOf(Dd, accD), oR = orbOf(STY, accR), oD = orbOf(STY, accD);
         const hR = g.pick[0].length === 5 && g.pick[1].length === 5 ? heroOrb(g.pick[0], DR.tempo) : null, hD = hR ? heroOrb(g.pick[1], DR.tempo) : null;
@@ -245,7 +301,7 @@ function replay(P, record = false) {
       if (wm && g.pick[0].length === 5 && g.pick[1].length === 5) { const pd = lg(base + P.dw * DR.logitOf(g.pick[0], g.pick[1])); bGD += (pd - y) ** 2; nGD++; if (g.t >= cutT) { HO.bGD += (pd - y) ** 2; HO.nGD++; } if (record) { const fr = draftVec(g.pick[0], DR.tempo), fd = draftVec(g.pick[1], DR.tempo); glog.push({ g, p, pd, base, dl: DR.logitOf(g.pick[0], g.pick[1]), fv: fr.map((x, i) => x - fd[i]), ex: extraVec(g.pick[0], g.pick[1], DR.counterScore(g.pick[0], g.pick[1])), fr, fd, cf: g.lines[0].length === 5 && g.lines[1].length === 5 ? (() => { const a = comfortOf(g.lines[0], g.t), b = comfortOf(g.lines[1], g.t); return [a[0] - b[0], a[1] - b[1]]; })() : null }); } }
       else if (record) glog.push({ g, p, pd: null });
       // learn
-      const KB = P.kb ?? 2, err = y - p, kR = P.K * (1 + KB / (1 + R.n / 10)), kD = P.K * (1 + KB / (1 + Dd.n / 10));
+      const KB = P.kb ?? 2, err = y - lg(base0), kR = P.K * (1 + KB / (1 + R.n / 10)), kD = P.K * (1 + KB / (1 + Dd.n / 10));
       R.r += kR * err; Dd.r -= kD * err; R.n++; Dd.n++;
       if (P.w) { for (const acc of accR) { const x = player(acc, g.t); x.r += P.K * (1 + KB / (1 + x.n / 10)) * err; x.n++; } for (const acc of accD) { const x = player(acc, g.t); x.r -= P.K * (1 + KB / (1 + x.n / 10)) * err; x.n++; } }
       for (const [T, accs] of [[R, accR], [Dd, accD]]) { if (accs.length !== 5) continue; T.chem = T.lineup && overlap(accs, T.lineup) >= 4 ? (T.chem || 0) + 1 : 1; T.pc ||= new Map(); for (const a of accs) T.pc.set(a, (T.pc.get(a) || 0) + 1); }
@@ -295,7 +351,65 @@ else {
   for (const dw of [0, 0.25, 0.5, 0.75, 1]) { const r = replay({ ...P, dw }); if (!bd || r.gBrierDraft < bd.b) bd = { dw, b: r.gBrierDraft }; }
   P.dw = bd.dw; writeJSON(FROZEN_FILE, { date: new Date().toISOString(), P, previous: FZ || null });
 }
-const R = replay(P, true);
+// DECIDER REPLAY (decide-dota.json finalConfig.replay, 2026-12-14): the rating replay is the decider's, chosen on older games
+// and confirmed on newer + fresh: K 0.1, player blend 1, new team 0, kb 2, Elo fade H 1460 days, no post-patch K boost. The
+// weekly freeze above still supplies the draft weight (dw) only.
+const P_FROZEN = { ...P };
+if (FCFG?.replay) P = { ...P, K: FCFG.replay.K ?? 0.1, H: FCFG.replay.H ?? 1460, kb: FCFG.replay.kb ?? 2, w: 1, r0: 0 };
+// BEFORE/AFTER: the same replay without the bias terms (the previous live model) is kept for the comparison and as the
+// strength input of the W3 draft formula (it was fitted on exactly that base: K 0.1, fade 730, player blend 1, no terms).
+const R_OLD = replay({ ...P, K: 0.1, H: 730, w: 1, r0: 0, kb: 2, newP: 0, tierC: 0 }, true); for (const g of G) g.bOld = g.base0;
+const OLDG = new Map(R_OLD.glog.map((x) => [x.g.id, x]));
+const R = replay({ ...P, ...BIAS }, true);
+// ---------------------------------------------------------------- W3 draft formula (draft-formula.json, adopted 2026-12-14)
+// p = logistic(intercept + w_base * base + w_pool * poolD + w_D * D), D = hero win effects (Radiant five minus Dire five, hero
+// main effect + current-patch deviation) + the five comfort features x their fitted coefficients. Comfort features are built
+// walk-forward (history only, 180-day decay) exactly as scripts/dota2/draft-formula.mjs: fam = sum log(1 + games on the hero),
+// res = sum of residual wins on it / (games + 5), off = heroes the player has (almost) never played, pool = heroes with 2+
+// decayed games per player / 5, thf = sum log(1 + team games with the hero). Differences are Radiant minus Dire.
+const DF0 = DFM?.formula || {}, FW = DF0.stage2_recommended || { intercept: 0.1014, base: 1.176, poolD: 0.0348, "D:W3_comfortFeats": 0.5758 };
+const CC = DF0.recommendedModelFinalFit?.comfortCoefs || { famD: -0.0007, resD: -0.0559, offD: -0.1597, poolD: 0.0359, thfD: -0.0047 };
+const PREW = DFM?.chosen?.preDraft?.weights || { intercept: 0.0906, base: 1.1894, poolD: 0.0482 }, KAPPA = DF0.kappa ?? 0.268;
+const HT = new Map((DFM?.metaSection?.heroTiers?.heroes || []).map((h) => [h.id, h])), heff = (h) => HT.get(h)?.winEffectLogit || 0;
+const W3ASOF = Date.parse((DFM?.metaSection?.asOf || "2026-11-29") + "T23:59:59Z") / 1000;
+const w3Logit = (b, cf, dHero) => FW.intercept + FW.base * b + FW.poolD * cf.poolD + FW["D:W3_comfortFeats"] * (Object.entries(CC).reduce((t, [k, c]) => t + c * (cf[k] || 0), 0) + dHero);
+const preLogit = (b, poolD) => PREW.intercept + PREW.base * b + PREW.poolD * poolD;
+const W3 = (() => {
+  const TAUc = 180 * DAY, PH = new Map(), TH = new Map(), f = (x, t) => Math.exp(-(t - x.t) / TAUc);
+  const feats = (L, team, t) => { let fam = 0, res = 0, off = 0, pool = 0, thf = 0;
+    for (const l of L) { const m = PH.get(l.acc), x = m?.get(l.hero), n = x ? x.n * f(x, t) : 0, r = x ? x.r * f(x, t) : 0;
+      fam += Math.log1p(n); res += r / (n + 5); off += n < 1 ? 1 : 0;
+      if (m) { let c = 0; for (const y of m.values()) if (y.n * f(y, t) >= 2) c++; pool += c / 5; }
+      const tx = TH.get(team)?.get(l.hero); thf += tx ? Math.log1p(tx.n * f(tx, t)) : 0; }
+    return { fam, res, off, pool, thf }; };
+  for (const g of GT) {
+    if (g.lines[0].length !== 5 || g.lines[1].length !== 5 || g.bOld == null) continue;
+    const F = [feats(g.lines[0], g.r, g.t), feats(g.lines[1], g.d, g.t)], H0 = g.lines.map((L) => L.map((l) => l.hero));
+    g.cf = { famD: F[0].fam - F[1].fam, resD: F[0].res - F[1].res, offD: F[0].off - F[1].off, poolD: F[0].pool - F[1].pool, thfD: F[0].thf - F[1].thf };
+    g.dHero = H0[0].reduce((t, h) => t + heff(h), 0) - H0[1].reduce((t, h) => t + heff(h), 0);
+    if (exDraft(g.lg)) continue;
+    const pb = lg(g.bOld);
+    for (const s of [0, 1]) { const ys = s ? 1 - g.rw : g.rw, ps = s ? 1 - pb : pb, team = s ? g.d : g.r;
+      for (const l of g.lines[s]) { let m = PH.get(l.acc); if (!m) PH.set(l.acc, (m = new Map())); let x = m.get(l.hero); if (!x) m.set(l.hero, (x = { n: 0, r: 0, t: g.t })); const k = f(x, g.t); x.n = x.n * k + 1; x.r = x.r * k + ys - ps; x.t = g.t;
+        let tm = TH.get(team); if (!tm) TH.set(team, (tm = new Map())); let y = tm.get(l.hero); if (!y) tm.set(l.hero, (y = { n: 0, t: g.t })); y.n = y.n * f(y, g.t) + 1; y.t = g.t; } }
+  }
+  return { PH, TH, f, TAUc };
+})();
+// before/after on games the research never tuned on: older = 2025-09-14 .. the t70 cut, newer = the cut .. data end.
+// Both teams warm (8+ games), streamer/amateur leagues out. The hero table is the latest fit (as of DFM asOf), so on these
+// games the W3 hero part is partly in-sample: the honest test is the shadow test on games after that date (accuracy.shadow).
+const CUT_T = Date.parse(T70?.meta?.cut || "2026-11-07T14:24:29Z") / 1000, FIT0_T = Date.parse("2025-09-14T00:00:00Z") / 1000;
+const CMP = (() => {
+  const rows = GT.filter((g) => g.warm && !g.ex && g.cf && g.pick[0].length === 5 && g.pick[1].length === 5 && OLDG.get(g.id)?.pd != null && g.t >= FIT0_T);
+  const V = { preOld: (g) => OLDG.get(g.id).p, preNew: (g) => lg(g.baseT), draftOld: (g) => OLDG.get(g.id).pd, draftW3: (g) => lg(w3Logit(g.bOld, g.cf, g.dHero)), draftW3bias: (g) => lg(w3Logit(g.baseT, g.cf, g.dHero)) };
+  const sc = (rs) => Object.fromEntries(Object.entries(V).map(([k, fn]) => [k, { n: rs.length, brier: +(rs.reduce((a, g) => a + (fn(g) - g.rw) ** 2, 0) / Math.max(1, rs.length)).toFixed(4), hit: r3(rs.filter((g) => (fn(g) >= 0.5) === (g.rw === 1)).length / Math.max(1, rs.length)) }]));
+  const older = sc(rows.filter((g) => g.t < CUT_T)), newer = sc(rows.filter((g) => g.t >= CUT_T)), shadow = sc(rows.filter((g) => g.t > W3ASOF));
+  // strength input of the W3 formula: the base it was fitted on, unless the bias-fixed base is better on OLDER games
+  const useBias = older.draftW3bias.brier < older.draftW3.brier - 0.0002;
+  return { older, newer, shadow, useBias, cut: new Date(CUT_T * 1000).toISOString(), asOf: DFM?.metaSection?.asOf || null };
+})();
+const w3Base = (g) => (CMP.useBias ? g.baseT : g.bOld);
+console.log(`model before/after (newer games, n ${CMP.newer.preOld.n}): pre-draft Brier ${CMP.newer.preOld.brier} -> ${CMP.newer.preNew.brier} (bias terms); post-draft ${CMP.newer.draftOld.brier} (old draft layer) -> ${CMP.newer.draftW3.brier} (W3) / ${CMP.newer.draftW3bias.brier} (W3 on bias-fixed base); older n ${CMP.older.preOld.n}: ${CMP.older.preOld.brier} -> ${CMP.older.preNew.brier}, ${CMP.older.draftOld.brier} -> ${CMP.older.draftW3.brier}/${CMP.older.draftW3bias.brier}; W3 base ${CMP.useBias ? "bias-fixed" : "as fitted"}; shadow games after ${CMP.asOf}: ${CMP.shadow.draftW3.n}`);
 // MONEYLINE TEST (DOTA_ML_TEST=1, prints and exits): series winners on the newest 30% (by date), plus head-to-head and recent
 // form adjustments chosen on the older 70%, and the hit rate by confidence. A test run only; changes nothing.
 if (process.env.DOTA_ML_TEST) {
@@ -566,11 +680,14 @@ if (SWEEP.adopted) SWEEP_D = SWEEP.d;
 console.log(`series carry-over: d ${SWEEP.d} on ${SWEEP.n} Bo3 series; newer ${SWEEP.test}: 2-0 rate real ${SWEEP.sweepReal}, said ${SWEEP.sweepSaidOld} -> ${SWEEP.sweepSaidNew}, log-lik ${SWEEP.llOld} -> ${SWEEP.llNew}${SWEEP.adopted ? " (adopted)" : " (not adopted)"}`);
 const res = R.log.slice(-400).reverse().map(seriesRow);
 writeJSON(path.join(OUT, "results.json"), res);
-// series pages: every game with both drafts, side, length, our pre-game chance and the draft layer's chance
+// series pages: every game with both drafts, side, length, our pre-game chance and the post-draft chance. POST-DRAFT CHANCE =
+// W3 (decide-dota.json finalConfig.postDraftPublishedChance), Radiant's view; null when a side's five player lines are missing.
+// The old hero/combo/counter draft layer stays beside it as pDraftOld (shadow).
+const w3P = (g) => (g?.cf && g.dHero != null ? lg(w3Logit(w3Base(g), g.cf, g.dHero)) : null), GBYID = new Map(G.map((g) => [g.id, g]));
 const gIndex = new Map(R.glog.map((x) => [x.g.id, x]));
 for (const x of R.log.slice(-400)) { const s = x.s;
   writeJSON(path.join(OUT, "series", `${s.key}.json`), { ...seriesRow(x), elo: [elo(x.ra), elo(x.rb)], games: s.games.map((g) => { const gl = gIndex.get(g.id), aSide = g.r === s.a ? 0 : 1, flip = (v) => (v == null ? null : r3(aSide === 0 ? v : 1 - v));
-    return { id: g.id, aSide: aSide === 0 ? "Radiant" : "Dire", obj: Object.fromEntries(Object.entries({ fb: "F", torm: "T", rosh: "R", tower: "W", rax: "X" }).filter(([, k]) => g.obj?.[k]).map(([n, k]) => [n, { a: (g.obj[k].side === 0) === (aSide === 0), min: Math.round(g.obj[k].t / 60) }])), winA: (g.rw ? g.r : g.d) === s.a, min: Math.round(g.dur / 60), pA: flip(gl?.p), pDraftA: flip(gl?.pd), an: gl?.fv ? gameAnalysis(g.pick[0], g.pick[1], gl.base, aSide === 0) : null, ga: (g.ga || []).map((v) => (v == null ? null : aSide === 0 ? v : -v)), draft: gl?.fv ? (() => { const part = draftPart(DMODEL, gl), pa0 = lg(part), ckR = checklist(g.pick[0], g.pick[1]), ckD = checklist(g.pick[1], g.pick[0]); return { pA: r3(aSide === 0 ? pa0 : 1 - pa0), readA: readDraft(aSide === 0 ? gl.fr : gl.fd), readB: readDraft(aSide === 0 ? gl.fd : gl.fr), ckA: aSide === 0 ? ckR : ckD, ckB: aSide === 0 ? ckD : ckR }; })() : null,
+    return { id: g.id, aSide: aSide === 0 ? "Radiant" : "Dire", obj: Object.fromEntries(Object.entries({ fb: "F", torm: "T", rosh: "R", tower: "W", rax: "X" }).filter(([, k]) => g.obj?.[k]).map(([n, k]) => [n, { a: (g.obj[k].side === 0) === (aSide === 0), min: Math.round(g.obj[k].t / 60) }])), winA: (g.rw ? g.r : g.d) === s.a, min: Math.round(g.dur / 60), pA: flip(gl?.p), pDraftA: flip(w3P(g)), pDraftOld: flip(gl?.pd), an: gl?.fv ? gameAnalysis(g.pick[0], g.pick[1], gl.base, aSide === 0) : null, ga: (g.ga || []).map((v) => (v == null ? null : aSide === 0 ? v : -v)), draft: gl?.fv ? (() => { const part = draftPart(DMODEL, gl), pa0 = lg(part), ckR = checklist(g.pick[0], g.pick[1]), ckD = checklist(g.pick[1], g.pick[0]); return { pA: r3(aSide === 0 ? pa0 : 1 - pa0), readA: readDraft(aSide === 0 ? gl.fr : gl.fd), readB: readDraft(aSide === 0 ? gl.fd : gl.fr), ckA: aSide === 0 ? ckR : ckD, ckB: aSide === 0 ? ckD : ckR }; })() : null,
       pickA: g.pick[aSide], pickB: g.pick[1 - aSide], banA: g.ban[aSide], banB: g.ban[1 - aSide], order: g.order.map(([p, sd, h]) => [p, sd === aSide ? "a" : "b", h]),
       playersA: g.lines[aSide].map((l) => ({ id: l.acc, n: pname(l.acc), h: l.hero, k: l.k, d: l.d, a: l.a, gpm: l.gpm })), playersB: g.lines[1 - aSide].map((l) => ({ id: l.acc, n: pname(l.acc), h: l.hero, k: l.k, d: l.d, a: l.a, gpm: l.gpm })) }; }) }); }
 
@@ -586,6 +703,112 @@ const accuracy = { sweep: SWEEP, draft: DRAFT_EVAL, overall: summ(gRows), last90
   buckets: bucketTable(gRows), last90Buckets: bucketTable(last90),
   games: { n: gd.length, brier: r3(gd.reduce((a, x) => a + (x.p - x.g.rw) ** 2, 0) / Math.max(1, gd.length)), brierDraft: r3(gd.reduce((a, x) => a + (x.pd - x.g.rw) ** 2, 0) / Math.max(1, gd.length)), hit: r3(gd.filter((x) => (x.p >= 0.5) === (x.g.rw === 1)).length / Math.max(1, gd.length)), hitDraft: r3(gd.filter((x) => (x.pd >= 0.5) === (x.g.rw === 1)).length / Math.max(1, gd.length)) },
   calibration: { fittedT: bestT, used: T, heldBase: r3(heldBase), heldT: r3(heldT), held: GR.length - cut }, params: P, side: r3(R.side) };
+accuracy.biasTerms = { ...BIAS, note: "From t70-portfolio step 1 (chosen on older games only): a never-seen player starts at -0.4 logit; tier mismatch = 0.4 x the difference in weak-league share (last 30 games outside tier 1)." };
+accuracy.beforeAfter = CMP;
+
+// ---------------------------------------------------------------- PUBLISHED PICKS (t70 rules; decider formula 2026-12-14)
+// Each market's chance = a per-market calibrator applied to the model's logit, refitted here on games from 2025-09-14 up to the
+// decider cut (decide-dota.json finalConfig.calibratorFitEnd, 2026-10-24) exactly as scripts/dota2/decide-dota.mjs (Newton
+// logistic, ridge 1e-3). A pick is published only when that calibrated chance and the number of independent families agreeing
+// (team Elo with kill margin, recent form, tier-aware Elo) pass that market's rule (finalConfig.rules = the t70 rules). Sportsbook
+// prices never enter; they only filter the >= 1.55 record. STATED CHANCE: the decider's per-market Platt on the calibrated chance
+// of the picked side (finalConfig.statedChance.coef: stated = logistic(a + b logit(q))); it replaced the trim k above 75%.
+// Per-tier Platt is off (finalConfig.perTierPlatt false). Tier-2 disagreement stays a shadow idea (not computed or shipped).
+let CALS = T70?.calibrators || { game: { coef: [0.0135, 1.2095] }, series: { coef: [0.0646, 1.0618] }, handicap: { coef: [-0.0356, 0.8303] }, maps: { coef: [0.0769, 0.8817] }, kills: { coef: [0.0412, 0.1041, 0.6022] } };
+const RULES = FCFG?.rules || T70?.noFloor?.final?.rules || [{ market: "series", minCalibratedP: 0.56, minFamiliesAgreeing: 0 }, { market: "game", minCalibratedP: 0.65, minFamiliesAgreeing: 2 }, { market: "handicap", minCalibratedP: 0.61, minFamiliesAgreeing: 2 }, { market: "maps", minCalibratedP: 0.67, minFamiliesAgreeing: 0 }, { market: "kills", minCalibratedP: 0.68, minFamiliesAgreeing: 2 }];
+const MKTS = ["series", "game", "handicap", "maps", "kills"], MK_LABEL = { series: "Series winner", game: "Game winner", handicap: "Map handicap", maps: "Total maps", kills: "Team kills" };
+const calP = (m, x) => lg(CALS[m].coef.reduce((a, w, j) => a + w * (j ? x[j - 1] : 1), 0));
+const clq = (q) => Math.min(0.99, Math.max(0.01, q));
+function seriesProbs(p, bo, d = 0.07) { // [P(A wins), P(A 2-0), P(B 2-0), P(3 maps)] as t70
+  const qw = clq(p + d), ql = clq(p - d);
+  if (bo === 3) { const s20 = p * qw, s02 = (1 - p) * (1 - ql), s21 = p * (1 - qw) * ql + (1 - p) * ql * qw; return [s20 + s21, s20, s02, 1 - s20 - s02]; }
+  let win = 0; const go = (a, b, last, pr) => { if (a === 3) { win += pr; return; } if (b === 3) return; const q = clq(p + (last === 1 ? d : last === -1 ? -d : 0)); go(a + 1, b, 1, pr * q); go(a, b + 1, -1, pr * (1 - q)); }; go(0, 0, 0, 1); return [win, 0, 0, 0]; }
+// SERIES MODEL (decider finalConfig.seriesModel, e.g. "d0.07_sd0.4"): +-d carry-over after each game plus a pooled series-level
+// shock: the series logit gets a normal error with this SD (series-level rating error), integrated on a 21-node grid (-4..4 SD).
+const SMF = (() => { const m = /^d([\d.]+)_sd([\d.]+)$/.exec(FCFG?.seriesModel || ""); return m ? { name: FCFG.seriesModel, d: +m[1], sd: +m[2] } : { name: "d0.07_sd0", d: 0.07, sd: 0 }; })();
+const NODES = 21, zN = Array.from({ length: NODES }, (_, i) => -4 + (8 * i) / (NODES - 1)), wN = (() => { const w = zN.map((z) => Math.exp(-z * z / 2)), t = w.reduce((a, b) => a + b, 0); return w.map((x) => x / t); })();
+const sprobs = (Ls, bo) => { if (!SMF.sd) return seriesProbs(lg(Ls), bo, SMF.d); const acc = [0, 0, 0, 0]; for (let i = 0; i < NODES; i++) { const pr = seriesProbs(lg(Ls + SMF.sd * zN[i]), bo, SMF.d); for (let j = 0; j < 4; j++) acc[j] += wN[i] * pr[j]; } return acc; };
+const clp = (p) => Math.min(0.999, Math.max(0.001, p)); // the decider's clamp for calibrator inputs
+const agreeOf = (fam, dir) => ["elo", "form", "tier"].filter((k) => Math.sign(fam[k]) === dir).length;
+const mapsAgree = (fam, over) => { const big = ["elo", "form", "tier"].filter((k) => Math.abs(fam[k]) > 0.5).length; return over ? 3 - Math.min(3, big) : big; };
+const sampleOf = (c0, c1, h) => ({ teamWindowGames: [c0.nW, c1.nW], teamAllGames: [c0.n, c1.n], rosterPlayerGames: [c0.plSum, c1.plSum], rosterPlayerWindowGames: [c0.plWSum, c1.plWSum], minPlayerGames: Math.min(c0.plMin, c1.plMin), h2hGames: h.n, h2hWindowGames: h.nW });
+const ruleOf = (m) => RULES.find((r) => r.market === m) || null, passes = (c) => { const r = ruleOf(c.market); return !!r && c.qRaw >= r.minCalibratedP && c.agree >= r.minFamiliesAgreeing; };
+// every candidate of one series / game, A-side view. L = A's logit (with bias terms); fam oriented to A.
+function candidates({ L, Lg, bo, fam, kf, names, gnum = 1, aIsRad = null }) {
+  const out = [], A = names[0], B = names[1], add = (market, pc, sideA, pick, agree, extra = {}) => out.push({ market, qRaw: Math.max(pc, 1 - pc), sideA, pick, agree, ...extra });
+  if (bo === 3 || bo === 5) { const pr = sprobs(L, bo), ps = calP("series", [logit(clp(pr[0]))]); add("series", ps, ps >= 0.5, `${ps >= 0.5 ? A : B} to win the series`, agreeOf(fam, ps >= 0.5 ? 1 : -1));
+    if (bo === 3) { const favA = pr[0] >= 0.5, ph = calP("handicap", [logit(clp(favA ? pr[1] : pr[2]))]), take = ph >= 0.5, favDir = favA ? 1 : -1;
+      add("handicap", ph, take ? favA : !favA, take ? `${favA ? A : B} -1.5 maps` : `${favA ? B : A} +1.5 maps`, agreeOf(fam, take ? favDir : -favDir), { favA, takeFav: take });
+      const pm = calP("maps", [logit(clp(pr[3]))]); add("maps", pm, null, pm >= 0.5 ? "Over 2.5 maps" : "Under 2.5 maps", mapsAgree(fam, pm >= 0.5), { over: pm >= 0.5 }); } }
+  const lG = Lg ?? L, pg = calP("game", [lG]); add("game", pg, pg >= 0.5, `${pg >= 0.5 ? A : B} to win game ${gnum}${aIsRad == null ? " (side not known yet)" : ""}`, agreeOf(fam, pg >= 0.5 ? 1 : -1), { gnum });
+  if (kf && kf.n60 >= 100) { let best = null; for (const s of [0, 1]) { const pc = calP("kills", [kf.e[s] - kf.line, s ? -lG : lG]), q = Math.max(pc, 1 - pc); if (!best || q > best.q) best = { s, pc, q }; }
+    const over = best.pc >= 0.5, dir = (best.s ? -1 : 1) * (over ? 1 : -1); add("kills", best.pc, null, `${best.s ? B : A} ${over ? "over" : "under"} ${kf.line} kills (game ${gnum})`, agreeOf(fam, dir), { team: best.s ? "b" : "a", over, line: kf.line, gnum }); }
+  return out;
+}
+// CALIBRATOR REFIT (decider): rows from 2025-09-14 to the 2026-10-24 cut, same filters as the back-test below (warm teams, no
+// amateur leagues, complete Bo3/Bo5 series; kills when 100+ games set the 60-day line). Inputs: series logit(P(A wins)),
+// handicap logit(P(favourite 2-0)), maps logit(P(3 maps)), game the pre-game logit, kills [expected kills - line, +-logit].
+function fitLR(X, y, ridge = 1e-3) {
+  const k = X[0].length; let w = new Array(k).fill(0);
+  for (let it = 0; it < 50; it++) {
+    const g = new Array(k).fill(0), H = Array.from({ length: k }, () => new Array(k).fill(0));
+    for (let i = 0; i < X.length; i++) { const p = lg(X[i].reduce((a, x, j) => a + x * w[j], 0)), e = y[i] - p, v = p * (1 - p);
+      for (let a = 0; a < k; a++) { g[a] += e * X[i][a]; for (let b = 0; b < k; b++) H[a][b] += v * X[i][a] * X[i][b]; } }
+    for (let a = 0; a < k; a++) { g[a] -= ridge * w[a]; H[a][a] += ridge; }
+    const M = H.map((r, i) => [...r, g[i]]);
+    for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < k; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let j = c; j <= k; j++) M[r][j] -= f * M[c][j]; } }
+    const d = M.map((r, i) => r[k] / r[i]); w = w.map((x, i) => x + d[i]); if (Math.max(...d.map(Math.abs)) < 1e-9) break;
+  }
+  return w;
+}
+const CAL_END = (() => { const m = /\.\.(\d{4}-\d\d-\d\dT[\d:.]+Z)/.exec(DECIDE?.meta?.split?.older || ""), d = FCFG?.calibratorFitEnd; const t = m ? Date.parse(m[1]) / 1000 : d ? Date.parse(d + "T00:00:00Z") / 1000 : null; return t && (!d || m?.[1].startsWith(d)) ? t : d ? Date.parse(d + "T00:00:00Z") / 1000 : null; })();
+const CALFIT = (() => { if (!CAL_END) return { refit: false, note: "decide-dota.json missing: t70-portfolio calibrators used" };
+  const R0 = { game: [], series: [], handicap: [], maps: [], kills: [] }, inFit = (t) => t >= FIT0_T && t < CAL_END;
+  for (const x of R.log) { const s = x.s, g0 = s.games[0]; if (!inFit(s.t) || !s.complete || s.draw || g0.ex || ![3, 5].includes(s.bo) || x.na < WARM || x.nb < WARM) continue;
+    const pr = sprobs(x.L, s.bo); R0.series.push([[logit(clp(pr[0]))], s.score[0] > s.score[1] ? 1 : 0]);
+    if (s.bo === 3) { const favA = pr[0] >= 0.5; R0.handicap.push([[logit(clp(favA ? pr[1] : pr[2]))], (favA ? s.score[0] === 2 && s.score[1] === 0 : s.score[1] === 2 && s.score[0] === 0) ? 1 : 0]); R0.maps.push([[logit(clp(pr[3]))], s.games.length === 3 ? 1 : 0]); } }
+  for (const g of GT) { if (!inFit(g.t) || g.ex || !g.warm || g.baseT == null) continue; R0.game.push([[g.baseT], g.rw]);
+    if (g.kf && g.kf.n60 >= 100) for (const s of [0, 1]) R0.kills.push([[g.kf.e[s] - g.kf.line, s ? -g.baseT : g.baseT], g.kills[s] > g.kf.line ? 1 : 0]); }
+  const out = {}; for (const [m, rows] of Object.entries(R0)) { if (rows.length < 50) { out[m] = CALS[m]; continue; } out[m] = { coef: fitLR(rows.map(([x]) => [1, ...x]), rows.map(([, y]) => y)).map((v) => Math.round(v * 10000) / 10000), trainRows: rows.length }; }
+  return { refit: true, fitFrom: "2025-09-14", fitEnd: new Date(CAL_END * 1000).toISOString(), cals: out }; })();
+if (CALFIT.refit) CALS = CALFIT.cals;
+console.log(`calibrators refitted to ${CALFIT.fitEnd || "-"} (series model ${SMF.name}): ${Object.entries(CALS).map(([m, c]) => `${m} [${c.coef.join(", ")}] n ${c.trainRows ?? "-"}`).join("; ")}`);
+// back-test: every past series and game from 2025-09-14, each from what was known before it (walk-forward replay)
+const BT = (() => {
+  const rows = [], ok = (t) => t >= FIT0_T;
+  for (const x of R.log) { const s = x.s, g0 = s.games[0]; if (!ok(s.t) || !s.complete || s.draw || g0.ex || ![3, 5].includes(s.bo) || x.na < WARM || x.nb < WARM) continue;
+    const aR = g0.r === s.a, c0 = g0.ctx[aR ? 0 : 1], c1 = g0.ctx[aR ? 1 : 0], fam = aR ? g0.fam : { elo: -g0.fam.elo, form: -g0.fam.form, tier: -g0.fam.tier }, aWon = s.score[0] > s.score[1];
+    for (const c of candidates({ L: x.L, bo: s.bo, fam, names: [tname(s.a), tname(s.b)] })) { if (c.market === "game" || c.market === "kills") continue;
+      const hit = c.market === "series" ? c.sideA === aWon : c.market === "handicap" ? ((c.favA ? s.score[0] === 2 && s.score[1] === 0 : s.score[1] === 2 && s.score[0] === 0) === c.takeFav) : (s.games.length === 3) === c.over;
+      rows.push({ ...c, t: s.t, sk: s.key, hit: hit ? 1 : 0, sample: sampleOf(c0, c1, g0.h2h), league: leagueName(s.league), a: tname(s.a), b: tname(s.b), date: new Date(s.t * 1000).toISOString() }); } }
+  for (const g of GT) { if (!ok(g.t) || g.ex || !g.warm || g.baseT == null) continue; const fam = g.fam;
+    for (const c of candidates({ L: g.baseT, bo: 1, fam, kf: g.kf, names: [tname(g.r), tname(g.d)], gnum: 1, aIsRad: true })) {
+      const hit = c.market === "game" ? c.sideA === (g.rw === 1) : (g.kills[c.team === "a" ? 0 : 1] > c.line) === c.over;
+      rows.push({ ...c, pick: c.pick.replace(/game 1( \(side not known yet\))?/, "this game"), t: g.t, sk: g.sid ? `s${g.sid}` : `g${g.id}`, hit: hit ? 1 : 0, sample: sampleOf(g.ctx[0], g.ctx[1], g.h2h), league: leagueName(g.lg), a: tname(g.r), b: tname(g.d), date: new Date(g.t * 1000).toISOString() }); } }
+  return rows.sort((a, b) => a.t - b.t);
+})();
+const STATED = (() => { const sc = FCFG?.statedChance, coef = sc?.method === "perMarketPlatt" ? sc.coef : null;
+  const fn = (m, q) => { const c = coef?.[m]; return Array.isArray(c) ? lg(c[0] + c[1] * logit(clp(q))) : q; };
+  const band = (rs) => { const B = [[0.5, 0.6], [0.6, 0.65], [0.65, 0.7], [0.7, 0.75], [0.75, 0.8], [0.8, 1.01]]; return Object.fromEntries(B.map(([lo, hi]) => { const b = rs.filter((r) => r.q >= lo && r.q < hi); return [`${Math.round(lo * 100)}-${Math.min(100, Math.round(hi * 100))}`, { n: b.length, stated: b.length ? r3(b.reduce((a, r) => a + r.q, 0) / b.length) : null, real: b.length ? r3(b.reduce((a, r) => a + r.hit, 0) / b.length) : null }]; })); };
+  return { method: coef ? "perMarketPlatt" : "calibrated chance as stated", coef, source: "data/dota2/decide-dota.json finalConfig.statedChance", fn, band }; })();
+for (const r of BT) { r.q = STATED.fn(r.market, r.qRaw); r.published = passes(r); }
+// COUNTED PORTFOLIO switches (red-team bs2-d04, owner 2026-12-14; to be settled on older data only by the round-2 decider).
+// data/dota2/pick-config.json { killsCounted, onePerSeries } (env DOTA_KILLS_COUNTED / DOTA_ONE_PER_SERIES = 0|1 override).
+// killsCounted false: team-kills picks become information only (newer kills candidates stated 62.5%, won 54.8%; published
+// ones hit 87% when the backed team won the game, 25% when it lost). They stay stored either way (infoOnly flag).
+// onePerSeries true: at most one counted pick per series, the one with the highest calibrated chance.
+const PCFG = (() => { let c = {}; try { c = JSON.parse(fs.readFileSync(path.join(D, "pick-config.json"), "utf8")); } catch {} const env = (k) => (process.env[k] == null ? null : process.env[k] === "1");
+  return { killsCounted: env("DOTA_KILLS_COUNTED") ?? c.killsCounted ?? true, onePerSeries: env("DOTA_ONE_PER_SERIES") ?? c.onePerSeries ?? false }; })();
+const countPick = (ps, key, pOf) => { const best = new Map(); for (const x of ps) { x.infoOnly = !!(x.passedRule && x.market === "kills" && !PCFG.killsCounted); x.counted = false; if (!x.passedRule || x.infoOnly) continue;
+    if (!PCFG.onePerSeries) { x.counted = true; continue; } const k = key(x), b = best.get(k); if (!b || pOf(x) > pOf(b)) best.set(k, x); } for (const x of best.values()) x.counted = true; };
+console.log(`counted portfolio: kills ${PCFG.killsCounted ? "counted" : "information only"}, ${PCFG.onePerSeries ? "one pick per series" : "no per-series cap"}`);
+for (const r of BT) r.passedRule = r.published;
+countPick(BT, (r) => r.sk, (r) => r.qRaw);
+console.log(`published picks: stated chance ${STATED.method}; back-test published ${BT.filter((r) => r.published).length} of ${BT.length} candidates`);
+// book price for a pick (main line, the picked side), only to filter the >= 1.55 record. Never a model input.
+const priceFor = (p) => { const BK = bookFor({ date: p.date, a: { name: p.a }, b: { name: p.b } }); if (!BK || !(p.market === "series" || p.market === "game")) return null; const W = BK.lines?.find((l) => l.kind === "winner" && (p.market === "series" ? !l.map : l.map === String(p.gnum || 1))); if (!W) return null;
+  const side1 = (p.sideA === true) === !BK.swapped, o = W.outcomes.find((x) => sideOf(x, BK) === (side1 ? "p1" : "p2")); return o?.price ?? null; };
 
 // ---------------------------------------------------------------- upcoming (Liquipedia schedule -> our team ids)
 const nk = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -715,13 +938,15 @@ function seriesState(Aid, Bid, start, bo, pg) {
   games.sort((a, b) => a.t - b.t);
   const sideL = logit(R.side), need = bo === 2 ? 2 : Math.ceil(bo / 2), out = []; let a = 0, b = 0;
   for (const g of games) { const aRad = g.r === Aid, gl = gIndex.get(g.id), pre = gl ? (aRad ? gl.p : 1 - gl.p) : cal(lg(logit(pg) + (aRad ? sideL : -sideL)));
-    const draft = g.pick && g.pick[0].length === 5 ? cal(lg(logit(pre) + (aRad ? 1 : -1) * P.dw * DRf.logitOf(g.pick[0], g.pick[1]))) : null, aWon = (g.rw === 1) === aRad;
-    if (aWon) a++; else b++; out.push({ n: out.length + 1, id: g.id, status: "done", aSide: aRad ? "Radiant" : "Dire", pA: r3(pre), pDraftA: draft != null ? r3(draft) : null, aWon, min: Math.round((g.dur || 0) / 60), hit: (pre >= 0.5) === aWon, an: g.pick && g.pick[0].length === 5 ? gameAnalysis(g.pick[0], g.pick[1], aRad ? logit(pre) : -logit(pre), aRad) : null, ga: (G.find((q) => q.id === g.id)?.ga || []).map((v) => (v == null ? null : aRad ? v : -v)), killsA: aRad ? g.kr : g.kd, killsB: aRad ? g.kd : g.kr, picksA: g.pick ? g.pick[aRad ? 0 : 1] : null, picksB: g.pick ? g.pick[aRad ? 1 : 0] : null }); }
+    const draftOld = g.pick && g.pick[0].length === 5 ? cal(lg(logit(pre) + (aRad ? 1 : -1) * P.dw * DRf.logitOf(g.pick[0], g.pick[1]))) : null, aWon = (g.rw === 1) === aRad;
+    const w3 = g.src === "match" ? w3P(GBYID.get(g.id)) : null, draft = w3 != null ? (aRad ? w3 : 1 - w3) : null; // W3 is the published post-draft chance
+    if (aWon) a++; else b++; out.push({ n: out.length + 1, id: g.id, status: "done", aSide: aRad ? "Radiant" : "Dire", pA: r3(pre), pDraftA: draft != null ? r3(draft) : null, pDraftOld: draftOld != null ? r3(draftOld) : null, aWon, min: Math.round((g.dur || 0) / 60), hit: (pre >= 0.5) === aWon, an: g.pick && g.pick[0].length === 5 ? gameAnalysis(g.pick[0], g.pick[1], aRad ? logit(pre) : -logit(pre), aRad) : null, ga: (G.find((q) => q.id === g.id)?.ga || []).map((v) => (v == null ? null : aRad ? v : -v)), killsA: aRad ? g.kr : g.kd, killsB: aRad ? g.kd : g.kr, picksA: g.pick ? g.pick[aRad ? 0 : 1] : null, picksB: g.pick ? g.pick[aRad ? 1 : 0] : null }); }
   const done = bo === 2 ? a + b >= 2 : a >= need || b >= need;
   const lv = (LIVE.live || []).find((g) => pair(g.r, g.d) && !seen.has(g.id));
   if (lv && !done) { const aRad = lv.r === Aid, base = cal(lg(logit(pg) + (aRad ? sideL : -sideL))), drafted = lv.hr.length === 5 && lv.hd.length === 5;
     const draft = drafted ? cal(lg(logit(base) + (aRad ? 1 : -1) * P.dw * DRf.logitOf(lv.hr, lv.hd))) : null;
-    out.push({ an: drafted ? gameAnalysis(lv.hr, lv.hd, aRad ? logit(base) : -logit(base), aRad) : null, n: out.length + 1, id: lv.id, status: "live", aSide: aRad ? "Radiant" : "Dire", pA: r3(base), pDraftA: draft != null ? r3(draft) : null, clock: Math.round(lv.t / 60), killsA: aRad ? lv.rk : lv.dk, killsB: aRad ? lv.dk : lv.rk, leadA: aRad ? lv.lead : -lv.lead, picksA: aRad ? lv.hr : lv.hd, picksB: aRad ? lv.hd : lv.hr }); }
+    out.push({ an: drafted ? gameAnalysis(lv.hr, lv.hd, aRad ? logit(base) : -logit(base), aRad) : null, n: out.length + 1, id: lv.id, status: "live", aSide: aRad ? "Radiant" : "Dire", pA: r3(base), pDraftA: null, pDraftOld: draft != null ? r3(draft) : null, // live feed has heroes but no player lines, so W3 (the published post-draft chance) waits for the finished game
+      clock: Math.round(lv.t / 60), killsA: aRad ? lv.rk : lv.dk, killsB: aRad ? lv.dk : lv.rk, leadA: aRad ? lv.lead : -lv.lead, picksA: aRad ? lv.hr : lv.hd, picksB: aRad ? lv.hd : lv.hr }); }
   if (!done) { const maxG = bo === 2 ? 2 : bo; for (let n = out.length + 1; n <= Math.min(maxG, out.filter((x) => x.status === "done").length + (lv ? 2 : 1) + (bo >= 3 ? 1 : 0)) && n <= maxG; n++) out.push({ n, status: "next", pA: r3(pg) }); }
   return { score: [a, b], done, games: out, pSeriesNow: r3(done ? (a > b ? 1 : a === b ? 0.5 : 0) : remainP(pg, a, b, bo)), live: !!lv };
 }
@@ -799,7 +1024,8 @@ for (const m of UP.matches) {
   const TA0 = A && R.TR.get(+A.id), TB0 = B && R.TR.get(+B.id), lu = (T0) => (T0?.lineup ? { chem: T0.chem || 0, fresh: T0.lineup.filter((a) => (T0.pc?.get(a) || 0) < 5).map((a) => pname(a) || `player ${a}`) } : null), LA = lu(TA0), LB = lu(TB0);
   const lineupL0 = LINEUP.adopted && LA && LB ? LINEUP.w[0] * (Math.log1p(LA.chem) - Math.log1p(LB.chem)) + LINEUP.w[1] * (LA.fresh.length - LB.fresh.length) : 0;
   const OA = A ? orbRead(+A.id) : null, OB = B ? orbRead(+B.id) : null, orbL = ORB.player.adopted && OA?.score != null && OB?.score != null ? ORB.player.w * (OA.score - OB.score) : 0, lineupL = lineupL0 + orbL;
-  const ra = A ? lineupRating(+A.id) ?? P.r0 : LUA.r ?? P.r0, rb = B ? lineupRating(+B.id) ?? P.r0 : LUB.r ?? P.r0, pg = cal(lg(ra - rb + lineupL)), sp = seriesP(pg, m.bo);
+  const accsOf = (X, LU) => (X && R.TR.get(+X.id)?.lineup) || LU.players.map((p) => p.id).filter(Boolean), cA = CTX.ctxOf(A ? +A.id : -1, accsOf(A, LUA)), cB = CTX.ctxOf(B ? +B.id : -2, accsOf(B, LUB)), tAB = biasTerm(cA, cB);
+  const ra = A ? lineupRating(+A.id) ?? P.r0 : LUA.r ?? P.r0, rb = B ? lineupRating(+B.id) ?? P.r0 : LUB.r ?? P.r0, pg = cal(lg(ra - rb + tAB + lineupL)), sp = seriesP(pg, m.bo);
   const orbInfo = { a: OA, b: OB, typical: ORB.typical, test: ORB, shiftPts: orbL ? r1((headline(seriesP(cal(lg(ra - rb + lineupL)), m.bo)) - headline(seriesP(cal(lg(ra - rb + lineupL0)), m.bo))) * 100) : 0 };
   const lineupInfo = { orb: orbInfo, a: LA, b: LB, shiftPts: r1((headline(seriesP(pg, m.bo)) - headline(seriesP(cal(lg(ra - rb)), m.bo))) * 100), adopted: LINEUP.adopted, test: LINEUP };
   const id = sid(`${m.date.slice(0, 16)}_${m.a.name}_${m.b.name}`), known = (ta?.n || 0) >= WARM && (tb?.n || 0) >= WARM;
@@ -822,7 +1048,13 @@ for (const m of UP.matches) {
   up.formA = A ? (R.TR.get(+A.id)?.hist || []).slice(-25).map(([d, r]) => elo(r)) : []; up.formB = B ? (R.TR.get(+B.id)?.hist || []).slice(-25).map(([d, r]) => elo(r)) : [];
   up.lineup = lineupInfo;
   up.markets = A && B ? nextMarkets(+A.id, +B.id, pg, m.a.name, m.b.name) : null; up.explain = explainMatch(up, A, B, pa, pb, up.markets);
-  if (A && B) { up.series = seriesState(+A.id, +B.id, start, m.bo, pg); if (up.series.done && start < now - 3600) { upcoming.pop(); } else writeJSON(path.join(OUT, "matches", `${id}.json`), up); }
+  if (A && B) { up.series = seriesState(+A.id, +B.id, start, m.bo, pg);
+    const fam = CTX.famOf(+A.id, +B.id, cA, cB), h2 = CTX.h2hOf(+A.id, +B.id), sample = sampleOf(cA, cB, h2), gnum = (up.series.games.find((g) => g.status === "next") || { n: 1 }).n, kf = CTX.kfOf(+A.id, +B.id), L0 = ra - rb + tAB;
+    const cands = candidates({ L: L0, bo: m.bo, fam, kf, names: [m.a.name, m.b.name], gnum }).filter((c) => !(up.series.games.some((g) => g.status !== "next") && ["series", "handicap", "maps"].includes(c.market)));
+    up.t70 = { L: r3(L0), bias: r3(tAB), fam: Object.fromEntries(Object.entries(fam).map(([k, v]) => [k, r3(v)])), sample, basedOnGames: sample.teamWindowGames[0] + sample.teamWindowGames[1], known,
+      picks: cands.map((c) => ({ market: c.market, label: MK_LABEL[c.market], pick: c.pick, p: r3(STATED.fn(c.market, c.qRaw)), pRaw: r3(c.qRaw), agree: c.agree, published: known && passes(c), passedRule: known && passes(c), rule: ruleOf(c.market), sideA: c.sideA, over: c.over ?? null, line: c.line ?? null, team: c.team ?? null, gnum: c.gnum ?? null, takeFav: c.takeFav ?? null, favA: c.favA ?? null })) };
+    countPick(up.t70.picks, () => id, (x) => x.pRaw); for (const x of up.t70.picks) x.published = x.counted;
+    if (up.series.done && start < now - 3600) { upcoming.pop(); } else writeJSON(path.join(OUT, "matches", `${id}.json`), up); }
   // ESTIMATED MAIN LINES (no sportsbook feed for Dota 2 is open to us): series winner, map handicap and total maps saved
   // until the series starts, and a game-winner pick for each game saved until that game starts. Graded from the results.
   if (A && B) { const L = (LN.matches[id] ||= { id, date: m.date, tournament: m.tournament, a: m.a.name, b: m.b.name, bo: m.bo, picks: {}, games: {} }); const st0 = up.series || { score: [0, 0], games: [] };
@@ -843,6 +1075,9 @@ for (const m of UP.matches) {
         const TM = Lget("totalMaps"); if (TM && (m.bo === 3 || m.bo === 5)) { const ln = numIn(TM.outcomes[0].raw) ?? TM.line; if (ln != null) { const over = Object.entries(sc).reduce((x, [k, v]) => x + (games(k) > ln ? v : 0), 0), oo = TM.outcomes.find((x) => sideOf(x, BK) === "over"); L.picks.total = { pick: `${over >= 0.5 ? "Over" : "Under"} ${ln} maps`, over: over >= 0.5, line: ln, p: r3(Math.max(over, 1 - over)), src: { ...src, bookP: oo ? r3(over >= 0.5 ? oo.p : 1 - oo.p) : null } }; } }
         L.bookGame1 = BK.lines.filter((l) => l.map === "1" || (l.map == null && /kill|duration/.test(l.kind))).map((l) => ({ kind: l.kind, line: numIn(l.outcomes[0].raw) ?? l.line, outcomes: l.outcomes, src })); }
       L.savedAt = new Date().toISOString(); }
+    if (up.t70 && !up.started) L.pub = Object.fromEntries(up.t70.picks.filter((x) => x.published || x.infoOnly).map((x) => [x.market, { ...x, basedOnGames: up.t70.basedOnGames, sample: up.t70.sample, savedAt: new Date().toISOString() }]));
+    if (L.pub) for (const [mk0, x] of Object.entries(L.pub)) { if (x.result || !(mk0 === "game" || mk0 === "kills")) continue; const g = st0.games.find((q) => q.n === x.gnum && q.status === "done"); if (!g) continue;
+      if (mk0 === "game") x.result = { won: x.sideA === g.aWon }; else if (g.killsA != null) x.result = { won: ((x.team === "a" ? g.killsA : g.killsB) > x.line) === x.over }; }
     for (const g of st0.games) if (g.status === "next" && !L.games[g.n]) { /* the next game to start gets a saved pick; later games wait */ if (g.n === (st0.games.filter((x) => x.status !== "next").length + 1)) L.games[g.n] = { pick: `${g.pA >= 0.5 ? m.a.name : m.b.name} to win game ${g.n}`, side: g.pA >= 0.5 ? "a" : "b", p: r3(Math.max(g.pA, 1 - g.pA)), savedAt: new Date().toISOString(), markets: up.markets ? bookMarkets(up.markets, g.n === 1 ? L.bookGame1 : null, m) : null }; }
       else if (g.status === "next" && L.games[g.n] && !L.games[g.n].result && g.n === (st0.games.filter((x) => x.status !== "next").length + 1)) Object.assign(L.games[g.n], { pick: `${g.pA >= 0.5 ? m.a.name : m.b.name} to win game ${g.n}`, side: g.pA >= 0.5 ? "a" : "b", p: r3(Math.max(g.pA, 1 - g.pA)), savedAt: new Date().toISOString(), markets: up.markets ? bookMarkets(up.markets, g.n === 1 ? L.bookGame1 : null, m) : L.games[g.n].markets });
     for (const g of st0.games) if (g.status === "done" && L.games[g.n] && !L.games[g.n].result) L.games[g.n].result = { won: (L.games[g.n].side === "a") === g.aWon };
@@ -865,7 +1100,10 @@ for (const L of Object.values(LN.matches)) { const e = PRE.entries[L.id]; if (!L
   if (L.final) { const [x, y] = L.final, favWon = (sd) => (sd === "a" ? x > y : y > x), tot = x + y, P0 = L.picks;
     if (P0.ml && !P0.ml.result) P0.ml.result = { won: x === y ? null : favWon(P0.ml.side) };
     if (P0.hcap && !P0.hcap.result) { const m0 = P0.hcap.side === "a" ? x - y : y - x; P0.hcap.result = { won: m0 + P0.hcap.line > 0 }; }
-    if (P0.total && !P0.total.result) P0.total.result = { won: P0.total.over ? tot > P0.total.line : tot < P0.total.line }; } }
+    if (P0.total && !P0.total.result) P0.total.result = { won: P0.total.over ? tot > P0.total.line : tot < P0.total.line };
+    const PB0 = L.pub || {}; if (PB0.series && !PB0.series.result && x !== y) PB0.series.result = { won: PB0.series.sideA === x > y };
+    if (PB0.handicap && !PB0.handicap.result && L.bo === 3) { const favSwept = PB0.handicap.favA ? x === 2 && y === 0 : y === 2 && x === 0; PB0.handicap.result = { won: favSwept === PB0.handicap.takeFav }; }
+    if (PB0.maps && !PB0.maps.result && L.bo === 3) PB0.maps.result = { won: (tot === 3) === PB0.maps.over }; } }
 for (const [k, L] of Object.entries(LN.matches)) if (Date.parse(L.date) < Date.now() - 40 * 86400000) delete LN.matches[k];
 writeJSON(LN_F, LN);
 { const rows = Object.values(LN.matches).filter((L) => Object.keys(L.picks).length || Object.keys(L.games).length), rec = {};
@@ -891,15 +1129,15 @@ for (const t of teamsOut) { const ss = (teamSeries.get(t.id) || []).filter((s) =
 
 // ---------------------------------------------------------------- picks: our own lines per scheduled match (no sportsbook data)
 const picks = [];
-for (const m of upcoming) { const line = m.bo === 3 ? 2.5 : m.bo === 5 ? 4.5 : null, games = (k) => k.split("-").reduce((x, y) => +x + +y, 0);
-  const base = { id: m.id, date: m.date, league: m.tournament, game: `${m.a.name} vs ${m.b.name}`, fewGames: !m.known };
-  if (m.bo === 2) { const top = Object.entries(m.scores).sort((a, b) => b[1] - a[1])[0]; picks.push({ ...base, kind: "score", pick: `${top[0] === "1-1" ? "Draw 1-1" : top[0] === "2-0" ? `${m.a.name} 2-0` : `${m.b.name} 2-0`}`, p: top[1], noPick: true, why: "Reference only: best-of-2 can end in a draw." }); continue; }
-  const fav = m.pSeries >= 0.5 ? m.a.name : m.b.name, p = Math.min(0.9, Math.max(m.pSeries, 1 - m.pSeries));
-  picks.push({ ...base, kind: "series", pick: `${fav} to win the series`, p: r3(p), noPick: !m.known || p < 0.6, why: !m.known ? "Reference only: a team has too few games in our data." : p < 0.6 ? "Too close to call: under 60%." : undefined });
-  if (line) { const over = Object.entries(m.scores).reduce((a, [k, v]) => a + (games(k) > line ? v : 0), 0), q = Math.min(0.85, Math.max(over, 1 - over)); picks.push({ ...base, kind: "maps", pick: `${over >= 0.5 ? "Over" : "Under"} ${line} maps`, p: r3(q), noPick: !m.known || q < 0.6, why: !m.known ? "Reference only: a team has too few games in our data." : q < 0.6 ? "Too close to call: under 60%." : undefined }); }
-  const top = Object.entries(m.scores).sort((a, b) => b[1] - a[1])[0]; const [x, y] = top[0].split("-").map(Number);
-  picks.push({ ...base, kind: "score", pick: `${x > y ? m.a.name : m.b.name} ${Math.max(x, y)}-${Math.min(x, y)}`, p: r3(top[1]), noPick: true, why: "Reference only: an exact score is a long shot." }); }
-writeJSON(path.join(OUT, "picks.json"), { picks, note: "Series chances are capped at 90% and map totals at 85%, because upsets and stand-ins happen. A pick needs 60% or more and both teams with 8+ games in our data." });
+for (const m of upcoming) { const base = { id: m.id, date: m.date, league: m.tournament, game: `${m.a.name} vs ${m.b.name}`, fewGames: !m.known };
+  for (const c of m.t70?.picks || []) { const r = c.rule;
+    picks.push({ ...base, kind: c.market, market: c.market, label: c.label, pick: c.pick, p: c.p, pRaw: c.pRaw, agree: c.agree, published: c.published, infoOnly: !!c.infoOnly, passedRule: !!c.passedRule, noPick: !c.published, basedOnGames: m.t70.basedOnGames, sample: m.t70.sample,
+      why: c.infoOnly ? "Information only: team-kills picks are not counted (their stated chances ran above what happened, and they mostly followed who won the game). Kept on record for a later recalibration."
+        : c.passedRule && !c.published ? "Passes its rule, but another pick in this series has a higher chance; only one pick per series is counted."
+        : c.published ? `Passes the ${c.label.toLowerCase()} rule: calibrated ${Math.round(c.pRaw * 100)}% (needs ${Math.round(r.minCalibratedP * 100)}%+) and ${c.agree} of 3 independent families agree (needs ${r.minFamiliesAgreeing}+).`
+        : !m.known ? "Reference only: a team has fewer than 8 games in our data." : !r ? "This market is not published." : c.pRaw < r.minCalibratedP ? `Not published: ${Math.round(c.pRaw * 100)}% is under this market's ${Math.round(r.minCalibratedP * 100)}% rule.` : `Not published: only ${c.agree} of 3 independent families agree (needs ${r.minFamiliesAgreeing}).` }); } }
+writeJSON(path.join(OUT, "picks.json"), { picks, rules: RULES, stated: { method: STATED.method, coef: STATED.coef, source: STATED.source }, calibrators: { ...CALFIT, cals: undefined, coef: CALS }, seriesModel: SMF, disclaimer: "Statistical analysis only, not betting advice.",
+  note: `A pick is published only when its calibrated chance and the number of independent rating families that agree pass that market's rule (chosen on older games). ${PCFG.onePerSeries ? "At most one pick per series is counted." : "Every pick that passes its rule is counted, several in one series included."} ${PCFG.killsCounted ? "Team-kills picks are counted." : "Team-kills picks are shown as information only."} The chance shown is the stated chance: a per-market recalibration fitted on older published picks. See hitrate.json for the record with its 95% range. Sportsbook prices are never an input.` });
 
 // ---------------------------------------------------------------- history (every graded series, compact) and learning timeline
 const hist = R.log.filter((x) => x.s.complete).map((x) => { const r = seriesRow(x); return [r.date.slice(0, 10), r.league, r.a, r.b, r.score[0], r.score[1], r.p, r.graded ? 1 : 0, fs.existsSync(path.join(OUT, "series", `${r.id}.json`)) ? r.id : null]; }).reverse();
@@ -977,3 +1215,100 @@ writeJSON(path.join(OUT, "meta.json"), meta);
 console.log(`Dota 2 out: ${upcoming.length} upcoming, ${teamsOut.length} teams, ${playersOut.length} players, ${heroList.length} heroes; pre-match record ${accuracy.prematch.hit}/${accuracy.prematch.n}`);
 // sportsbook feed status (no key, only counts and quota) for the site
 { const st = readJSON(path.join(D, "odds-status.json"), null); if (st) writeJSON(path.join(OUT, "odds-status.json"), st); }
+
+// ---------------------------------------------------------------- hit rate of counted picks (hitrate.json, 2026-12-14)
+// Counted = passes its market rule; team kills and a per-series cap follow data/dota2/pick-config.json (decider: kills counted,
+// no cap). HEADLINE (decider 2026-12-14): the out-of-sample check from decide-dota.json (finalRecord.oosAfterT70Cut, every pick
+// after the last date any rule, threshold or calibrator saw, local and site games): a back-test-style check, not a track record.
+// This build's own replay window = past 3.5 months (data end - 107 days, the red-team's longer window), each pick from a walk-forward replay
+// of what was known before it. The rules were chosen on games before the t70 cut (2026-11-07), so the part before the cut is
+// in-sample for the rules; "newer" is the part they never saw. ci95 = series-cluster bootstrap (B 2000, fixed seed): whole
+// series are resampled, because picks inside one series win or lose together. priced155 = counted picks whose sportsbook
+// main-line price in data/dota2/books.json (matched by teams and start time) is 1.55 or more: a filter and grade, never an input.
+{
+  const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10), W35 = LASTT - 107 * DAY;
+  const boot = (rs, B = 2000, seed = 4) => { if (!rs.length) return null; const cl = new Map(); for (const r of rs) { const k = r.sk || r.key || String(r.t); const c = cl.get(k) || [0, 0]; c[0] += r.hit ?? (r.result?.won ? 1 : 0); c[1]++; cl.set(k, c); }
+    const C = [...cl.values()]; let x = seed >>> 0; const rnd = () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); const v = [];
+    for (let b = 0; b < B; b++) { let h = 0, n = 0; for (let i = 0; i < C.length; i++) { const c = C[Math.floor(rnd() * C.length)]; h += c[0]; n += c[1]; } v.push(h / n); } v.sort((p, q) => p - q);
+    return { lo: r3(v[Math.floor(0.025 * B)]), hi: r3(v[Math.floor(0.975 * B) - 1]), clusters: C.length, B, seed }; };
+  const hr = (rs) => ({ hit: rs.reduce((a, r) => a + (r.hit ?? (r.result?.won ? 1 : 0)), 0), n: rs.length });
+  const hrc = (rs) => ({ ...hr(rs), rate: rs.length ? r3(hr(rs).hit / rs.length) : null, ci95: boot(rs), meanStated: rs.length && rs[0].q != null ? r3(rs.reduce((a, r) => a + r.q, 0) / rs.length) : undefined });
+  const inW = BT.filter((r) => r.counted && r.t >= W35), priced = inW.filter((r) => { const pr = priceFor(r); r.price = pr; return pr != null && pr >= 1.55; });
+  const kInfo = BT.filter((r) => r.passedRule && r.market === "kills" && r.t >= W35), dropped = BT.filter((r) => r.passedRule && !r.infoOnly && !r.counted && r.t >= W35);
+  const live = Object.entries(LN.matches).flatMap(([k, L]) => Object.values(L.pub || {}).map((x) => ({ ...x, key: k }))).filter((x) => x.result && x.result.won != null && !x.infoOnly && (PCFG.killsCounted || x.market !== "kills") && (x.counted ?? true));
+  const bog = inW.map((r) => r.sample.teamWindowGames[0] + r.sample.teamWindowGames[1]).sort((a, b) => a - b);
+  const HRJ = { all: hrc(inW), priced155: { ...hrc(priced), booksFound: !!(BOOKS.fixtures || []).length, note: (BOOKS.fixtures || []).length ? "Only counted picks with a sportsbook main-line price of 1.55 or more (price used as a filter only)." : "No sportsbook Dota 2 prices on file (data/dota2/books.json), so no pick can be counted here yet." },
+    byMarket: Object.fromEntries(MKTS.filter((m) => m !== "kills" || PCFG.killsCounted).map((m) => [m, { ...hrc(inW.filter((r) => r.market === m)), label: MK_LABEL[m] }])),
+    newer: { ...hrc(inW.filter((r) => r.t >= CUT_T)), from: iso(CUT_T), note: "Only the games the rules never saw." },
+    sinceCalCut: CAL_END ? { ...hrc(BT.filter((r) => r.counted && r.t >= CAL_END)), from: iso(CAL_END), note: "Since the calibrator cut (compare decide-dota.json finalRecord.newer; that one adds site games through 2026-12-13)." } : null,
+    statedVsReal: { sinceCalCut: CAL_END ? STATED.band(BT.filter((r) => r.counted && r.t >= CAL_END)) : null, newer: STATED.band(inW.filter((r) => r.t >= CUT_T)), note: "Counted picks by stated chance: average stated vs share that won." },
+    headline: (() => { const H = DECIDE?.finalRecord?.oosAfterT70Cut; if (!H) return { missing: true }; const m = /,\s*(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)\)/.exec(DECIDE?.headline?.recommendation || "");
+      return { label: "Out-of-sample check (back-test style)", notTrackRecord: true, picks: H.picks, hits: H.hits, rate: H.hitRate, ci95: { lo: H.ci95?.[0], hi: H.ci95?.[1] }, series: H.series, meanStated: H.meanStated, from: m?.[1] || "2026-11-07", to: m?.[2] || "2026-12-13",
+        basis: DECIDE?.headline?.basis || null, source: "data/dota2/decide-dota.json finalRecord.oosAfterT70Cut", note: "Every published pick after the last date any rule, threshold or calibrator saw, replayed from what was known before each pick. A back-test-style check, not a track record of picks published at the time. The range resamples whole series." }; })(),
+    decider: DECIDE?.finalRecord ? { newer: DECIDE.finalRecord.newer, newerClean: DECIDE.finalRecord.newerClean, fresh: DECIDE.finalRecord.fresh, statedVsRealByBand: DECIDE.finalRecord.statedVsRealByBand } : null,
+    killsInfoOnly: { ...hrc(kInfo), active: !PCFG.killsCounted, note: (PCFG.killsCounted ? "Kills switch is set to counted: team-kills picks are in the counted record above; this line shows them alone. Caution: stated" : "Team-kills picks that pass their rule. Information only, not counted: stated") + " chances ran above what happened (newer candidates stated 62.5%, won 54.8%) and they mostly followed who won the game." },
+    droppedSameSeries: { ...hr(dropped), note: "Picks that passed their rule but were not counted because a higher-chance pick in the same series was." },
+    live: { ...hrc(live), byMarket: Object.fromEntries(MKTS.filter((m) => m !== "kills" || PCFG.killsCounted).map((m) => [m, hr(live.filter((x) => x.market === m))])) },
+    window: { label: "Past 3.5 months", from: iso(W35), to: iso(LASTT), headline: false }, sampleGames: GT.filter((g) => g.t >= W35).length, sampleGamesNoAmateur: GT.filter((g) => g.t >= W35 && !g.ex).length,
+    basedOnGamesMedian: bog[Math.floor(bog.length / 2)] ?? null, rules: RULES, countedRules: { killsCounted: PCFG.killsCounted, onePerSeries: PCFG.onePerSeries, pickInSeries: PCFG.onePerSeries ? "highest calibrated chance" : null, config: "data/dota2/pick-config.json" }, stated: { method: STATED.method, coef: STATED.coef, source: STATED.source }, seriesModel: SMF, replay: { K: P.K, H: P.H, kb: P.kb, frozenDw: P_FROZEN.dw }, biasTerms: BIAS, updated: new Date().toISOString(),
+    note: "Walk-forward replay: every pick uses only games before it. The rules were chosen on games before " + iso(CUT_T) + ", so earlier picks in this window are in-sample for the rules. The 95% range resamples whole series. Statistical analysis only, not betting advice." };
+  writeJSON(path.join(OUT, "hitrate.json"), HRJ);
+  console.log(`hitrate: since cal cut ${HRJ.sinceCalCut?.hit}/${HRJ.sinceCalCut?.n} (${HRJ.sinceCalCut?.rate}, stated ${HRJ.sinceCalCut?.meanStated}); counted ${HRJ.all.hit}/${HRJ.all.n} (${HRJ.all.rate}, 95% ${HRJ.all.ci95?.lo}-${HRJ.all.ci95?.hi}, ${HRJ.all.ci95?.clusters} series) past 3.5 months; newer ${HRJ.newer.hit}/${HRJ.newer.n} (${HRJ.newer.ci95?.lo}-${HRJ.newer.ci95?.hi}); kills info ${HRJ.killsInfoOnly.hit}/${HRJ.killsInfoOnly.n}; dropped same-series ${dropped.length}; priced >= 1.55: ${priced.length}; live ${live.length}; sample games ${HRJ.sampleGames}`);
+}
+
+// ---------------------------------------------------------------- Draft lab data (draftlab.json, W3 formula)
+{
+  const k3 = (x) => Math.round(x * 1000) / 1000, k1 = (x) => Math.round(x * 10) / 10, dec = (x) => (x ? x.n * W3.f(x, now) : 0), rdec = (x) => (x ? x.r * W3.f(x, now) : 0);
+  const B = DFM?.calibration?.evalA_recommended?.model?.bands || {}, bn = Object.values(B).reduce((a, b) => a + b.n, 0), bh = Object.values(B).reduce((a, b) => a + b.n * b.favWon, 0);
+  const trainN = GT.filter((g) => g.cf && !exDraft(g.lg) && g.t <= W3ASOF && g.t > W3ASOF - 500 * DAY).length;
+  const heroesOut = {}; for (const [id, h] of HT) heroesOut[id] = [h.winEffectLogit, h.ci95?.[0] ?? null, h.ci95?.[1] ?? null, h.nSince0814 ?? 0, h.contestRate4m ?? null, h.gold15Effect ?? null, h.contestRate742 ?? null, h.n742 ?? 0, h.banRate4m ?? null, h.pickRate4m ?? null];
+  // 3-month player-on-hero record and GPM, and team checks (window: past 3 months, no amateur leagues)
+  const P3 = new Map(), TC = new Map();
+  for (const g of GT) { if (g.t < W3M || g.ex) continue;
+    for (const s of [0, 1]) { const won = s ? 1 - g.rw : g.rw, id = s ? g.d : g.r;
+      for (const l of g.lines[s]) { let p = P3.get(l.acc); if (!p) P3.set(l.acc, (p = { g: 0, gpm: 0, h: {} })); p.g++; p.gpm += l.gpm || 0; const x = (p.h[l.hero] ||= [0, 0, 0]); x[0]++; x[1] += won; x[2] += l.gpm || 0; }
+      let c = TC.get(id); if (!c) TC.set(id, (c = { g: 0, losses: 0, g15: 0, behind: 0, level: 0, aheadLost: 0, bansVs: {}, picks: {} })); c.g++;
+      for (const h of g.ban[1 - s]) c.bansVs[h] = (c.bansVs[h] || 0) + 1; for (const h of g.pick[s]) { const x = (c.picks[h] ||= [0, 0]); x[0]++; x[1] += won; }
+      if (!won) { c.losses++; const v = g.ga?.[0]; if (v != null) { const mine = s ? -v : v; c.g15++; if (mine <= -2000) c.behind++; else if (mine >= 2000) c.aheadLost++; else c.level++; } } } }
+  const teams = {};
+  for (const [tid, T0] of R.TR) { if (!T0.lineup || T0.lineup.length !== 5 || T0.n < WARM || T0.last < now - 120 * DAY) continue;
+    const ros = rosterOf(tid), posOf = new Map(ros.map((p) => [p.id, p.pos]));
+    const players = T0.lineup.map((acc) => { const m = W3.PH.get(acc), p3 = P3.get(acc), h = {};
+      if (m) for (const [hero, x] of m) { const n = dec(x); if (n >= 0.5) h[hero] = [k1(n), k3(rdec(x)), 0, 0, null]; }
+      if (p3) for (const [hero, x] of Object.entries(p3.h)) { const e = (h[hero] ||= [0, 0, 0, 0, null]); e[2] = x[0]; e[3] = x[1]; e[4] = Math.round(x[2] / x[0]); }
+      const pool = m ? [...m.values()].filter((x) => dec(x) >= 2).length : 0, top3 = m ? [...m.entries()].map(([hero, x]) => [hero, dec(x)]).filter((e) => e[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 3).map((e) => e[0]) : [];
+      return { acc, name: pname(acc) || `Player ${acc}`, pos: posOf.get(acc) || null, gpm: p3 ? Math.round(p3.gpm / p3.g) : null, g3m: p3?.g || 0, pool, top3, h }; });
+    const thf = {}; const tm = W3.TH.get(tid); if (tm) for (const [hero, x] of tm) { const n = dec(x); if (n >= 0.5) thf[hero] = k1(n); }
+    const c = TC.get(tid), top = (o, k) => Object.entries(o).sort((a, b) => (Array.isArray(b[1]) ? b[1][0] : b[1]) - (Array.isArray(a[1]) ? a[1][0] : a[1])).slice(0, k);
+    teams[tid] = { name: tname(tid), r: k3(lineupRating(tid) ?? 0), weak: (() => { const w = CTX.ctxOf(tid, T0.lineup).weak; return w == null ? null : k3(w); })(), players, thf, check: c ? { games: c.g, losses: c.losses, lossesWithGold15: c.g15, behind2kAt15: c.behind, levelAt15: c.level, ahead2kAt15ButLost: c.aheadLost,
+      bannedVs: top(c.bansVs, 5).map(([h, n]) => [+h, n]), comfort: top(c.picks, 6).map(([h, x]) => [+h, x[0], x[1]]) } : null }; }
+  writeJSON(path.join(OUT, "draftlab.json"), { built: new Date().toISOString(), asOf: DFM?.metaSection?.asOf || null, patch: DFM?.metaSection?.currentPatch || null,
+    formula: { intercept: FW.intercept, base: FW.base, poolD: FW.poolD, D: FW["D:W3_comfortFeats"], comfort: CC, pre: PREW, kappa: KAPPA, useBias: CMP.useBias, tierC: BIAS.tierC },
+    tested: { n: bn, hit: bn ? r3(bh / bn) : null, preHit: DFM?.chosen?.decomposition?.structuralOnly?.eval?.A_0814?.draftGain_vsPreDraft?.A?.hit ?? null, window: DFM?.meta?.windows?.evalA || null, note: "Walk-forward: hero effects refitted every 14 days on older games only; judged on games it never saw." },
+    basedOn: trainN, side: r3(logit(R.side)), heroes: heroesOut, teams, window: { from: new Date(W3M * 1000).toISOString().slice(0, 10), to: new Date(LASTT * 1000).toISOString().slice(0, 10) },
+    shadow: CMP.shadow, beforeAfter: { older: CMP.older, newer: CMP.newer },
+    labels: { heroLean: "Patch strength is a lean with its 95% interval, not a firm tier.", gold15: "Style only, not the win chance.", teamCheck: "Changes often." } });
+  console.log(`draft lab: ${Object.keys(teams).length} teams, ${Object.keys(heroesOut).length} heroes, tested ${bn} games (${bn ? Math.round((bh / bn) * 1000) / 10 : "-"}% favourite won)`);
+}
+
+// ---------------------------------------------------------------- player and team profiles per stats window
+// Built by scripts/dota2/profiles.mjs (no network, ~10 s) and copied for the site's window selector. DOTA_SKIP_PROFILES=1 skips
+// the rebuild (the files already in data/dota2/profiles are copied).
+{
+  const PD = path.join(D, "profiles"), PO = path.join(OUT, "profiles");
+  if (!process.env.DOTA_SKIP_PROFILES) { const { spawnSync } = await import("node:child_process"); const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dota2", "profiles.mjs")], { stdio: "inherit" }); if (r.status !== 0) console.log("profiles: rebuild failed, copying the last good files"); }
+  fs.mkdirSync(PO, { recursive: true }); let n = 0;
+  for (const w of ["3m", "4m", "last10", "last15", "last20", "last30", "last50", "all"]) for (const k of ["teams", "players"]) { const f = path.join(PD, `${k}-${w}.json`); if (fs.existsSync(f)) { fs.copyFileSync(f, path.join(PO, `${k}-${w}.json`)); n++; } }
+  if (fs.existsSync(path.join(PD, "index.json"))) fs.copyFileSync(path.join(PD, "index.json"), path.join(PO, "index.json"));
+  // TESTED DEFAULT WINDOW PER STAT (decide-dota.json finalConfig.displayWindows, from bs2-d06 lowest older error): total kills
+  // last 50 games, kill margin last 15, match length a 60-day half-life (no such window is built: the past-3-months window is the
+  // nearest, MAE 8.81 vs 8.80 min). Never last 10 by default (it stays selectable). teams-auto.json = only these stats per team.
+  { const DW = FCFG?.displayWindows || { totalKills: "last50", duration: "hl60", killMargin: "last15" }, have = (w) => fs.existsSync(path.join(PD, `teams-${w}.json`)) ? w : "3m";
+    const wK = have(DW.totalKills), wM = have(DW.killMargin), wD = DW.duration === "hl60" ? "3m" : have(DW.duration), rd = (w) => readJSON(path.join(PD, `teams-${w}.json`), { teams: {} }).teams;
+    const TK = rd(wK), TM = rd(wM), TD = rd(wD), ids = new Set([...Object.keys(TK), ...Object.keys(TM), ...Object.keys(TD)]), teams = {};
+    for (const id of ids) teams[id] = { totalKills: TK[id]?.markets?.kills ? { n: TK[id].markets.kills.n, avgFor: TK[id].markets.kills.avgFor, avgAgainst: TK[id].markets.kills.avgAgainst, avgTotal: TK[id].markets.kills.avgTotal } : null,
+      killMargin: TM[id]?.markets?.kills ? { n: TM[id].markets.kills.n, moreKills: TM[id].markets.kills.moreKills } : null, duration: TD[id]?.avgMinutes ? { n: TD[id].record?.g ?? null, ...TD[id].avgMinutes } : null };
+    writeJSON(path.join(PO, "teams-auto.json"), { built: new Date().toISOString(), source: "data/dota2/decide-dota.json finalConfig.displayWindows",
+      windows: { totalKills: { window: wK, label: "Last 50 games" }, killMargin: { window: wM, label: "Last 15 games" }, duration: { window: wD, tested: DW.duration, label: DW.duration === "hl60" ? "Past 3 months (nearest built window to the tested 60-day half-life)" : wD } }, teams }); n++; }
+  console.log(`profiles: ${n} window files copied to public-dota2/data/profiles`);
+}

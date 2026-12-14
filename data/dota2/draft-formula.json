@@ -1,0 +1,8208 @@
+{
+ "meta": {
+  "script": "scripts/dota2/draft-formula.mjs",
+  "quick": false,
+  "runSeconds": 552,
+  "windows": {
+   "tune": "2026-03-24..2026-08-13",
+   "evalA": "2026-08-14..2026-11-29",
+   "evalB": "2026-09-14..2026-11-29"
+  },
+  "rows": {
+   "tune": 1538,
+   "evalA": 1146,
+   "evalB": 852,
+   "eval742": 105
+  },
+  "warmGate": 8,
+  "refits": [
+   "2026-03-24",
+   "2026-03-27",
+   "2026-04-07",
+   "2026-04-21",
+   "2026-05-05",
+   "2026-05-19",
+   "2026-06-02",
+   "2026-06-04",
+   "2026-06-16",
+   "2026-06-30",
+   "2026-07-14",
+   "2026-07-28",
+   "2026-07-30",
+   "2026-08-11",
+   "2026-08-25",
+   "2026-09-08",
+   "2026-09-15",
+   "2026-09-22",
+   "2026-10-06",
+   "2026-10-20",
+   "2026-11-03",
+   "2026-11-17",
+   "2026-11-24"
+  ],
+  "exclusion": "league name ~ /streamer|party to play|ticu/i or CJK characters",
+  "patchMajors": [
+   "7.37@1970-01-01",
+   "7.38@2025-02-19",
+   "7.39@2025-05-22",
+   "7.40@2025-12-15",
+   "7.41@2026-03-24",
+   "7.42@2026-11-18"
+  ]
+ },
+ "chosen": {
+  "features": [
+   "base",
+   "poolD",
+   "D:W3_comfortFeats",
+   "deny1D",
+   "gotD"
+  ],
+  "weights": {
+   "intercept": 0.0973,
+   "base": 1.1657,
+   "poolD": 0.0396,
+   "D:W3_comfortFeats": 0.5088,
+   "deny1D": 0.1124,
+   "gotD": 0.0563
+  },
+  "tune": {
+   "n": 1538,
+   "brier": 0.2124,
+   "logloss": 0.6134,
+   "hit": 0.658
+  },
+  "aic": 949.4344,
+  "preDraft": {
+   "features": [
+    "base",
+    "poolD"
+   ],
+   "weights": {
+    "intercept": 0.0906,
+    "base": 1.1894,
+    "poolD": 0.0482
+   },
+   "tune": {
+    "n": 1538,
+    "brier": 0.2148,
+    "logloss": 0.6189,
+    "hit": 0.659
+   },
+   "aic": 954.8196,
+   "eval": {
+    "A": {
+     "n": 1146,
+     "series": 505,
+     "A": {
+      "n": 1146,
+      "brier": 0.2263,
+      "logloss": 0.6432,
+      "hit": 0.627
+     },
+     "B": {
+      "n": 1146,
+      "brier": 0.2237,
+      "logloss": 0.6378,
+      "hit": 0.634
+     },
+     "dBrier": -0.0026,
+     "dBrierSE": 0.0009,
+     "dLogloss": -0.0055,
+     "dLoglossSE": 0.0021,
+     "tBrier": -2.82,
+     "bootBrier95": [
+      -0.0044,
+      -0.0009
+     ],
+     "bootLL95": [
+      -0.0094,
+      -0.0016
+     ],
+     "bootShareBetter": 0.997
+    },
+    "B": {
+     "n": 852,
+     "series": 375,
+     "A": {
+      "n": 852,
+      "brier": 0.2266,
+      "logloss": 0.6442,
+      "hit": 0.631
+     },
+     "B": {
+      "n": 852,
+      "brier": 0.2232,
+      "logloss": 0.6372,
+      "hit": 0.637
+     },
+     "dBrier": -0.0034,
+     "dBrierSE": 0.0011,
+     "dLogloss": -0.0071,
+     "dLoglossSE": 0.0023,
+     "tBrier": -3.19,
+     "bootBrier95": [
+      -0.0055,
+      -0.0013
+     ],
+     "bootLL95": [
+      -0.0117,
+      -0.0025
+     ],
+     "bootShareBetter": 0.999
+    }
+   }
+  },
+  "strengthTune": {
+   "n": 1538,
+   "brier": 0.2162,
+   "logloss": 0.6222,
+   "hit": 0.657
+  },
+  "strengthAic": 958.8936,
+  "eval": {
+   "A_0814": {
+    "draftGain_vsPreDraft": {
+     "n": 1146,
+     "series": 505,
+     "A": {
+      "n": 1146,
+      "brier": 0.2237,
+      "logloss": 0.6378,
+      "hit": 0.634
+     },
+     "B": {
+      "n": 1146,
+      "brier": 0.2223,
+      "logloss": 0.6352,
+      "hit": 0.645
+     },
+     "dBrier": -0.0013,
+     "dBrierSE": 0.0014,
+     "dLogloss": -0.0025,
+     "dLoglossSE": 0.0031,
+     "tBrier": -0.95,
+     "bootBrier95": [
+      -0.0041,
+      0.0013
+     ],
+     "bootLL95": [
+      -0.0087,
+      0.0035
+     ],
+     "bootShareBetter": 0.804
+    },
+    "vsStrengthRecal": {
+     "n": 1146,
+     "series": 505,
+     "A": {
+      "n": 1146,
+      "brier": 0.2263,
+      "logloss": 0.6432,
+      "hit": 0.627
+     },
+     "B": {
+      "n": 1146,
+      "brier": 0.2223,
+      "logloss": 0.6352,
+      "hit": 0.645
+     },
+     "dBrier": -0.004,
+     "dBrierSE": 0.0019,
+     "dLogloss": -0.008,
+     "dLoglossSE": 0.0041,
+     "tBrier": -2.15,
+     "bootBrier95": [
+      -0.0078,
+      -0.0004
+     ],
+     "bootLL95": [
+      -0.0162,
+      0
+     ],
+     "bootShareBetter": 0.975
+    },
+    "vsRawBase": {
+     "n": 1146,
+     "series": 505,
+     "A": {
+      "n": 1146,
+      "brier": 0.2262,
+      "logloss": 0.6436,
+      "hit": 0.635
+     },
+     "B": {
+      "n": 1146,
+      "brier": 0.2223,
+      "logloss": 0.6352,
+      "hit": 0.645
+     },
+     "dBrier": -0.0039,
+     "dBrierSE": 0.0022,
+     "dLogloss": -0.0083,
+     "dLoglossSE": 0.005,
+     "tBrier": -1.79,
+     "bootBrier95": [
+      -0.0081,
+      0.0001
+     ],
+     "bootLL95": [
+      -0.0181,
+      0.0012
+     ],
+     "bootShareBetter": 0.964
+    }
+   },
+   "B_0914": {
+    "draftGain_vsPreDraft": {
+     "n": 852,
+     "series": 375,
+     "A": {
+      "n": 852,
+      "brier": 0.2232,
+      "logloss": 0.6372,
+      "hit": 0.637
+     },
+     "B": {
+      "n": 852,
+      "brier": 0.2206,
+      "logloss": 0.6315,
+      "hit": 0.651
+     },
+     "dBrier": -0.0026,
+     "dBrierSE": 0.0016,
+     "dLogloss": -0.0056,
+     "dLoglossSE": 0.0034,
+     "tBrier": -1.68,
+     "bootBrier95": [
+      -0.0056,
+      0.0004
+     ],
+     "bootLL95": [
+      -0.0121,
+      0.0008
+     ],
+     "bootShareBetter": 0.956
+    },
+    "vsStrengthRecal": {
+     "n": 852,
+     "series": 375,
+     "A": {
+      "n": 852,
+      "brier": 0.2266,
+      "logloss": 0.6442,
+      "hit": 0.631
+     },
+     "B": {
+      "n": 852,
+      "brier": 0.2206,
+      "logloss": 0.6315,
+      "hit": 0.651
+     },
+     "dBrier": -0.006,
+     "dBrierSE": 0.002,
+     "dLogloss": -0.0127,
+     "dLoglossSE": 0.0045,
+     "tBrier": -2.96,
+     "bootBrier95": [
+      -0.0101,
+      -0.0019
+     ],
+     "bootLL95": [
+      -0.0218,
+      -0.0039
+     ],
+     "bootShareBetter": 0.999
+    },
+    "vsRawBase": {
+     "n": 852,
+     "series": 375,
+     "A": {
+      "n": 852,
+      "brier": 0.2264,
+      "logloss": 0.6441,
+      "hit": 0.637
+     },
+     "B": {
+      "n": 852,
+      "brier": 0.2206,
+      "logloss": 0.6315,
+      "hit": 0.651
+     },
+     "dBrier": -0.0059,
+     "dBrierSE": 0.0024,
+     "dLogloss": -0.0126,
+     "dLoglossSE": 0.0055,
+     "tBrier": -2.46,
+     "bootBrier95": [
+      -0.0103,
+      -0.0013
+     ],
+     "bootLL95": [
+      -0.0228,
+      -0.0022
+     ],
+     "bootShareBetter": 0.99
+    }
+   },
+   "p742_descriptiveOnly": {
+    "n": 105,
+    "series": 46,
+    "A": {
+     "n": 105,
+     "brier": 0.2477,
+     "logloss": 0.693,
+     "hit": 0.6
+    },
+    "B": {
+     "n": 105,
+     "brier": 0.2483,
+     "logloss": 0.6952,
+     "hit": 0.61
+    },
+    "dBrier": 0.0007,
+    "dBrierSE": 0.0037,
+    "dLogloss": 0.0022,
+    "dLoglossSE": 0.0081,
+    "tBrier": 0.18,
+    "bootBrier95": [
+     -0.0063,
+     0.0079
+    ],
+    "bootLL95": [
+     -0.0131,
+     0.0178
+    ],
+    "bootShareBetter": 0.395
+   }
+  },
+  "decomposition": {
+   "structuralOnly": {
+    "features": [
+     "base",
+     "poolD",
+     "D:W3_comfortFeats"
+    ],
+    "eval": {
+     "A_0814": {
+      "draftGain_vsPreDraft": {
+       "n": 1146,
+       "series": 505,
+       "A": {
+        "n": 1146,
+        "brier": 0.2237,
+        "logloss": 0.6378,
+        "hit": 0.634
+       },
+       "B": {
+        "n": 1146,
+        "brier": 0.2208,
+        "logloss": 0.6316,
+        "hit": 0.641
+       },
+       "dBrier": -0.0029,
+       "dBrierSE": 0.001,
+       "dLogloss": -0.0061,
+       "dLoglossSE": 0.0022,
+       "tBrier": -2.84,
+       "bootBrier95": [
+        -0.0048,
+        -0.0008
+       ],
+       "bootLL95": [
+        -0.0103,
+        -0.0016
+       ],
+       "bootShareBetter": 0.995
+      },
+      "vsStrengthRecal": {
+       "n": 1146,
+       "series": 505,
+       "A": {
+        "n": 1146,
+        "brier": 0.2263,
+        "logloss": 0.6432,
+        "hit": 0.627
+       },
+       "B": {
+        "n": 1146,
+        "brier": 0.2208,
+        "logloss": 0.6316,
+        "hit": 0.641
+       },
+       "dBrier": -0.0055,
+       "dBrierSE": 0.0015,
+       "dLogloss": -0.0116,
+       "dLoglossSE": 0.0034,
+       "tBrier": -3.63,
+       "bootBrier95": [
+        -0.0085,
+        -0.0025
+       ],
+       "bootLL95": [
+        -0.0184,
+        -0.0049
+       ],
+       "bootShareBetter": 0.999
+      },
+      "vsRawBase": {
+       "n": 1146,
+       "series": 505,
+       "A": {
+        "n": 1146,
+        "brier": 0.2262,
+        "logloss": 0.6436,
+        "hit": 0.635
+       },
+       "B": {
+        "n": 1146,
+        "brier": 0.2208,
+        "logloss": 0.6316,
+        "hit": 0.641
+       },
+       "dBrier": -0.0054,
+       "dBrierSE": 0.0019,
+       "dLogloss": -0.0119,
+       "dLoglossSE": 0.0043,
+       "tBrier": -2.9,
+       "bootBrier95": [
+        -0.0089,
+        -0.0019
+       ],
+       "bootLL95": [
+        -0.02,
+        -0.0038
+       ],
+       "bootShareBetter": 0.998
+      }
+     },
+     "B_0914": {
+      "draftGain_vsPreDraft": {
+       "n": 852,
+       "series": 375,
+       "A": {
+        "n": 852,
+        "brier": 0.2232,
+        "logloss": 0.6372,
+        "hit": 0.637
+       },
+       "B": {
+        "n": 852,
+        "brier": 0.2203,
+        "logloss": 0.6309,
+        "hit": 0.655
+       },
+       "dBrier": -0.0029,
+       "dBrierSE": 0.0011,
+       "dLogloss": -0.0063,
+       "dLoglossSE": 0.0025,
+       "tBrier": -2.56,
+       "bootBrier95": [
+        -0.0052,
+        -0.0006
+       ],
+       "bootLL95": [
+        -0.0112,
+        -0.0013
+       ],
+       "bootShareBetter": 0.995
+      },
+      "vsStrengthRecal": {
+       "n": 852,
+       "series": 375,
+       "A": {
+        "n": 852,
+        "brier": 0.2266,
+        "logloss": 0.6442,
+        "hit": 0.631
+       },
+       "B": {
+        "n": 852,
+        "brier": 0.2203,
+        "logloss": 0.6309,
+        "hit": 0.655
+       },
+       "dBrier": -0.0063,
+       "dBrierSE": 0.0017,
+       "dLogloss": -0.0133,
+       "dLoglossSE": 0.0038,
+       "tBrier": -3.67,
+       "bootBrier95": [
+        -0.0098,
+        -0.0028
+       ],
+       "bootLL95": [
+        -0.0211,
+        -0.0056
+       ],
+       "bootShareBetter": 1
+      },
+      "vsRawBase": {
+       "n": 852,
+       "series": 375,
+       "A": {
+        "n": 852,
+        "brier": 0.2264,
+        "logloss": 0.6441,
+        "hit": 0.637
+       },
+       "B": {
+        "n": 852,
+        "brier": 0.2203,
+        "logloss": 0.6309,
+        "hit": 0.655
+       },
+       "dBrier": -0.0062,
+       "dBrierSE": 0.0021,
+       "dLogloss": -0.0132,
+       "dLoglossSE": 0.0049,
+       "tBrier": -2.92,
+       "bootBrier95": [
+        -0.0104,
+        -0.0019
+       ],
+       "bootLL95": [
+        -0.0231,
+        -0.0031
+       ],
+       "bootShareBetter": 0.998
+      }
+     },
+     "p742_descriptiveOnly": {
+      "n": 105,
+      "series": 46,
+      "A": {
+       "n": 105,
+       "brier": 0.2477,
+       "logloss": 0.693,
+       "hit": 0.6
+      },
+      "B": {
+       "n": 105,
+       "brier": 0.2472,
+       "logloss": 0.6934,
+       "hit": 0.6
+      },
+      "dBrier": -0.0004,
+      "dBrierSE": 0.003,
+      "dLogloss": 0.0004,
+      "dLoglossSE": 0.0067,
+      "tBrier": -0.14,
+      "bootBrier95": [
+       -0.0056,
+       0.0046
+      ],
+      "bootLL95": [
+       -0.0116,
+       0.0123
+      ],
+      "bootShareBetter": 0.478
+     }
+    }
+   },
+   "comfortExtrasOnly": {
+    "features": [
+     "base",
+     "poolD",
+     "deny1D",
+     "gotD"
+    ],
+    "eval": {
+     "A_0814": {
+      "draftGain_vsPreDraft": {
+       "n": 1146,
+       "series": 505,
+       "A": {
+        "n": 1146,
+        "brier": 0.2237,
+        "logloss": 0.6378,
+        "hit": 0.634
+       },
+       "B": {
+        "n": 1146,
+        "brier": 0.2249,
+        "logloss": 0.6407,
+        "hit": 0.638
+       },
+       "dBrier": 0.0012,
+       "dBrierSE": 0.0012,
+       "dLogloss": 0.003,
+       "dLoglossSE": 0.0026,
+       "tBrier": 1.02,
+       "bootBrier95": [
+        -0.0011,
+        0.0034
+       ],
+       "bootLL95": [
+        -0.002,
+        0.0078
+       ],
+       "bootShareBetter": 0.121
+      },
+      "vsStrengthRecal": {
+       "n": 1146,
+       "series": 505,
+       "A": {
+        "n": 1146,
+        "brier": 0.2263,
+        "logloss": 0.6432,
+        "hit": 0.627
+       },
+       "B": {
+        "n": 1146,
+        "brier": 0.2249,
+        "logloss": 0.6407,
+        "hit": 0.638
+       },
+       "dBrier": -0.0014,
+       "dBrierSE": 0.0016,
+       "dLogloss": -0.0025,
+       "dLoglossSE": 0.0035,
+       "tBrier": -0.91,
+       "bootBrier95": [
+        -0.0047,
+        0.0017
+       ],
+       "bootLL95": [
+        -0.0096,
+        0.0044
+       ],
+       "bootShareBetter": 0.777
+      },
+      "vsRawBase": {
+       "n": 1146,
+       "series": 505,
+       "A": {
+        "n": 1146,
+        "brier": 0.2262,
+        "logloss": 0.6436,
+        "hit": 0.635
+       },
+       "B": {
+        "n": 1146,
+        "brier": 0.2249,
+        "logloss": 0.6407,
+        "hit": 0.638
+       },
+       "dBrier": -0.0013,
+       "dBrierSE": 0.002,
+       "dLogloss": -0.0028,
+       "dLoglossSE": 0.0045,
+       "tBrier": -0.68,
+       "bootBrier95": [
+        -0.0052,
+        0.0023
+       ],
+       "bootLL95": [
+        -0.0116,
+        0.0055
+       ],
+       "bootShareBetter": 0.753
+      }
+     },
+     "B_0914": {
+      "draftGain_vsPreDraft": {
+       "n": 852,
+       "series": 375,
+       "A": {
+        "n": 852,
+        "brier": 0.2232,
+        "logloss": 0.6372,
+        "hit": 0.637
+       },
+       "B": {
+        "n": 852,
+        "brier": 0.2231,
+        "logloss": 0.637,
+        "hit": 0.648
+       },
+       "dBrier": -0.0001,
+       "dBrierSE": 0.0013,
+       "dLogloss": -0.0002,
+       "dLoglossSE": 0.0029,
+       "tBrier": -0.11,
+       "bootBrier95": [
+        -0.0026,
+        0.0023
+       ],
+       "bootLL95": [
+        -0.0053,
+        0.0051
+       ],
+       "bootShareBetter": 0.51
+      },
+      "vsStrengthRecal": {
+       "n": 852,
+       "series": 375,
+       "A": {
+        "n": 852,
+        "brier": 0.2266,
+        "logloss": 0.6442,
+        "hit": 0.631
+       },
+       "B": {
+        "n": 852,
+        "brier": 0.2231,
+        "logloss": 0.637,
+        "hit": 0.648
+       },
+       "dBrier": -0.0035,
+       "dBrierSE": 0.0017,
+       "dLogloss": -0.0072,
+       "dLoglossSE": 0.0038,
+       "tBrier": -2.04,
+       "bootBrier95": [
+        -0.0068,
+        -0.0002
+       ],
+       "bootLL95": [
+        -0.0145,
+        0.0001
+       ],
+       "bootShareBetter": 0.974
+      },
+      "vsRawBase": {
+       "n": 852,
+       "series": 375,
+       "A": {
+        "n": 852,
+        "brier": 0.2264,
+        "logloss": 0.6441,
+        "hit": 0.637
+       },
+       "B": {
+        "n": 852,
+        "brier": 0.2231,
+        "logloss": 0.637,
+        "hit": 0.648
+       },
+       "dBrier": -0.0034,
+       "dBrierSE": 0.0021,
+       "dLogloss": -0.0071,
+       "dLoglossSE": 0.005,
+       "tBrier": -1.58,
+       "bootBrier95": [
+        -0.0074,
+        0.0006
+       ],
+       "bootLL95": [
+        -0.0163,
+        0.0021
+       ],
+       "bootShareBetter": 0.931
+      }
+     },
+     "p742_descriptiveOnly": {
+      "n": 105,
+      "series": 46,
+      "A": {
+       "n": 105,
+       "brier": 0.2477,
+       "logloss": 0.693,
+       "hit": 0.6
+      },
+      "B": {
+       "n": 105,
+       "brier": 0.248,
+       "logloss": 0.6934,
+       "hit": 0.61
+      },
+      "dBrier": 0.0003,
+      "dBrierSE": 0.0032,
+      "dLogloss": 0.0004,
+      "dLoglossSE": 0.0072,
+      "tBrier": 0.11,
+      "bootBrier95": [
+       -0.0065,
+       0.0068
+      ],
+      "bootLL95": [
+       -0.0147,
+       0.0148
+      ],
+      "bootShareBetter": 0.485
+     }
+    }
+   }
+  }
+ },
+ "proven": false,
+ "provenStructural": true,
+ "recommended": {
+  "features": [
+   "base",
+   "poolD",
+   "D:W3_comfortFeats"
+  ],
+  "note": "stage-2 before greedy extras; picked by tune AIC like everything else. Dropping the greedy extras (deny1D, gotD) is a choice made AFTER seeing they fail on eval (comfortExtrasOnly), so treat the extras result as a failed test, not as tuning."
+ },
+ "diagnostics": {
+  "W0_hero": {
+   "tune": {
+    "sd": 0.208,
+    "corrGold15": 0.057,
+    "corrStrengthResid": 0.065,
+    "corrBase": 0.006
+   },
+   "evalA": {
+    "sd": 0.177,
+    "corrGold15": 0.034,
+    "corrStrengthResid": 0.082,
+    "corrBase": -0.008
+   }
+  },
+  "W1_hero_patch": {
+   "tune": {
+    "sd": 0.237,
+    "corrGold15": 0.071,
+    "corrStrengthResid": 0.057,
+    "corrBase": 0.01
+   },
+   "evalA": {
+    "sd": 0.218,
+    "corrGold15": 0.026,
+    "corrStrengthResid": 0.086,
+    "corrBase": -0.013
+   }
+  },
+  "W1_hero_patch_lb10": {
+   "tune": {
+    "sd": 0.34,
+    "corrGold15": 0.066,
+    "corrStrengthResid": 0.056,
+    "corrBase": 0.018
+   },
+   "evalA": {
+    "sd": 0.304,
+    "corrGold15": 0.033,
+    "corrStrengthResid": 0.091,
+    "corrBase": -0.009
+   }
+  },
+  "W1_hero_patch_lb100": {
+   "tune": {
+    "sd": 0.126,
+    "corrGold15": 0.074,
+    "corrStrengthResid": 0.056,
+    "corrBase": 0.001
+   },
+   "evalA": {
+    "sd": 0.114,
+    "corrGold15": 0.019,
+    "corrStrengthResid": 0.075,
+    "corrBase": -0.019
+   }
+  },
+  "W1_hero_patch_tau365": {
+   "tune": {
+    "sd": 0.251,
+    "corrGold15": 0.072,
+    "corrStrengthResid": 0.059,
+    "corrBase": 0.013
+   },
+   "evalA": {
+    "sd": 0.235,
+    "corrGold15": 0.041,
+    "corrStrengthResid": 0.083,
+    "corrBase": 0.002
+   }
+  },
+  "W1_hero_patch_tau90": {
+   "tune": {
+    "sd": 0.221,
+    "corrGold15": 0.069,
+    "corrStrengthResid": 0.053,
+    "corrBase": 0.011
+   },
+   "evalA": {
+    "sd": 0.2,
+    "corrGold15": 0,
+    "corrStrengthResid": 0.085,
+    "corrBase": -0.032
+   }
+  },
+  "W2_fm3": {
+   "tune": {
+    "sd": 0.237,
+    "corrGold15": 0.071,
+    "corrStrengthResid": 0.057,
+    "corrBase": 0.01
+   },
+   "evalA": {
+    "sd": 0.218,
+    "corrGold15": 0.026,
+    "corrStrengthResid": 0.086,
+    "corrBase": -0.013
+   }
+  },
+  "W2_fm3_lf100": {
+   "tune": {
+    "sd": 0.237,
+    "corrGold15": 0.071,
+    "corrStrengthResid": 0.057,
+    "corrBase": 0.01
+   },
+   "evalA": {
+    "sd": 0.218,
+    "corrGold15": 0.026,
+    "corrStrengthResid": 0.086,
+    "corrBase": -0.013
+   }
+  },
+  "W3_comfortFeats": {
+   "tune": {
+    "sd": 0.307,
+    "corrGold15": 0.19,
+    "corrStrengthResid": 0.115,
+    "corrBase": 0.269
+   },
+   "evalA": {
+    "sd": 0.32,
+    "corrGold15": 0.169,
+    "corrStrengthResid": 0.164,
+    "corrBase": 0.266
+   }
+  },
+  "W4_playerHero": {
+   "tune": {
+    "sd": 0.241,
+    "corrGold15": 0.072,
+    "corrStrengthResid": 0.056,
+    "corrBase": 0.049
+   },
+   "evalA": {
+    "sd": 0.219,
+    "corrGold15": 0.035,
+    "corrStrengthResid": 0.083,
+    "corrBase": 0.03
+   }
+  },
+  "G1_gold_hero_patch": {
+   "tune": {
+    "sd": 0.355,
+    "corrGold15": 0.27,
+    "corrStrengthResid": 0.032,
+    "corrBase": -0.008
+   },
+   "evalA": {
+    "sd": 0.364,
+    "corrGold15": 0.168,
+    "corrStrengthResid": -0.063,
+    "corrBase": -0.012
+   }
+  },
+  "G1_gold_hero_patch_lb10": {
+   "tune": {
+    "sd": 0.645,
+    "corrGold15": 0.273,
+    "corrStrengthResid": 0.033,
+    "corrBase": -0.01
+   },
+   "evalA": {
+    "sd": 0.636,
+    "corrGold15": 0.19,
+    "corrStrengthResid": -0.057,
+    "corrBase": -0.012
+   }
+  },
+  "G1_gold_tau365": {
+   "tune": {
+    "sd": 0.45,
+    "corrGold15": 0.263,
+    "corrStrengthResid": 0.032,
+    "corrBase": -0.015
+   },
+   "evalA": {
+    "sd": 0.463,
+    "corrGold15": 0.18,
+    "corrStrengthResid": -0.07,
+    "corrBase": -0.004
+   }
+  },
+  "G2_gold_fm3_lane2": {
+   "tune": {
+    "sd": 0.355,
+    "corrGold15": 0.27,
+    "corrStrengthResid": 0.032,
+    "corrBase": -0.008
+   },
+   "evalA": {
+    "sd": 0.364,
+    "corrGold15": 0.168,
+    "corrStrengthResid": -0.063,
+    "corrBase": -0.012
+   }
+  },
+  "G3_gold_comfort_ph": {
+   "tune": {
+    "sd": 0.596,
+    "corrGold15": 0.351,
+    "corrStrengthResid": 0.122,
+    "corrBase": 0.333
+   },
+   "evalA": {
+    "sd": 0.675,
+    "corrGold15": 0.284,
+    "corrStrengthResid": 0.1,
+    "corrBase": 0.331
+   }
+  }
+ },
+ "calibration": {
+  "evalA_greedyChosen": {
+   "model": {
+    "slope": 0.938,
+    "intercept": -0.162,
+    "bands": {
+     "50-55": {
+      "n": 220,
+      "said": 0.527,
+      "favWon": 0.564
+     },
+     "55-60": {
+      "n": 229,
+      "said": 0.575,
+      "favWon": 0.581
+     },
+     "60-65": {
+      "n": 200,
+      "said": 0.624,
+      "favWon": 0.625
+     },
+     "65-70": {
+      "n": 179,
+      "said": 0.674,
+      "favWon": 0.62
+     },
+     "70-80": {
+      "n": 206,
+      "said": 0.744,
+      "favWon": 0.748
+     },
+     "80+": {
+      "n": 112,
+      "said": 0.849,
+      "favWon": 0.821
+     }
+    }
+   },
+   "preDraftRecal": {
+    "slope": 0.985,
+    "intercept": -0.157
+   }
+  },
+  "evalA_recommended": {
+   "model": {
+    "slope": 0.999,
+    "intercept": -0.163,
+    "bands": {
+     "50-55": {
+      "n": 224,
+      "said": 0.527,
+      "favWon": 0.545
+     },
+     "55-60": {
+      "n": 242,
+      "said": 0.575,
+      "favWon": 0.562
+     },
+     "60-65": {
+      "n": 207,
+      "said": 0.628,
+      "favWon": 0.575
+     },
+     "65-70": {
+      "n": 163,
+      "said": 0.675,
+      "favWon": 0.736
+     },
+     "70-80": {
+      "n": 212,
+      "said": 0.742,
+      "favWon": 0.745
+     },
+     "80+": {
+      "n": 98,
+      "said": 0.847,
+      "favWon": 0.816
+     }
+    }
+   },
+   "preDraftRecal": {
+    "slope": 0.985,
+    "intercept": -0.157
+   }
+  },
+  "evalB_recommended": {
+   "model": {
+    "slope": 0.991,
+    "intercept": -0.138,
+    "bands": {
+     "50-55": {
+      "n": 158,
+      "said": 0.527,
+      "favWon": 0.595
+     },
+     "55-60": {
+      "n": 178,
+      "said": 0.575,
+      "favWon": 0.579
+     },
+     "60-65": {
+      "n": 156,
+      "said": 0.628,
+      "favWon": 0.583
+     },
+     "65-70": {
+      "n": 130,
+      "said": 0.676,
+      "favWon": 0.731
+     },
+     "70-80": {
+      "n": 158,
+      "said": 0.741,
+      "favWon": 0.741
+     },
+     "80+": {
+      "n": 72,
+      "said": 0.849,
+      "favWon": 0.806
+     }
+    }
+   },
+   "preDraftRecal": {
+    "slope": 0.973,
+    "intercept": -0.132
+   }
+  }
+ },
+ "candidates": [
+  {
+   "features": "base+poolD",
+   "weights": [
+    0.0906,
+    1.1894,
+    0.0482
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2148,
+    "logloss": 0.6189,
+    "hit": 0.659
+   },
+   "aic": 954.8196,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "dBrier": 0,
+    "dBrierSE": 0,
+    "dLogloss": 0,
+    "dLoglossSE": 0,
+    "tBrier": null,
+    "bootBrier95": [
+     0,
+     0
+    ],
+    "bootLL95": [
+     0,
+     0
+    ],
+    "bootShareBetter": 0
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "dBrier": 0,
+    "dBrierSE": 0,
+    "dLogloss": 0,
+    "dLoglossSE": 0,
+    "tBrier": null,
+    "bootBrier95": [
+     0,
+     0
+    ],
+    "bootLL95": [
+     0,
+     0
+    ],
+    "bootShareBetter": 0
+   }
+  },
+  {
+   "features": "base+poolD+D:W0_hero",
+   "weights": [
+    0.0992,
+    1.1931,
+    0.0482,
+    0.6689
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.214,
+    "logloss": 0.6168,
+    "hit": 0.661
+   },
+   "aic": 952.6288,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2224,
+     "logloss": 0.635,
+     "hit": 0.638
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0008,
+    "dLogloss": -0.0028,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.78,
+    "bootBrier95": [
+     -0.0028,
+     0.0002
+    ],
+    "bootLL95": [
+     -0.006,
+     0.0005
+    ],
+    "bootShareBetter": 0.958
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2219,
+     "logloss": 0.6346,
+     "hit": 0.646
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0008,
+    "dLogloss": -0.0025,
+    "dLoglossSE": 0.0018,
+    "tBrier": -1.52,
+    "bootBrier95": [
+     -0.0028,
+     0.0003
+    ],
+    "bootLL95": [
+     -0.006,
+     0.0008
+    ],
+    "bootShareBetter": 0.921
+   }
+  },
+  {
+   "features": "base+poolD+D:W1_hero_patch",
+   "weights": [
+    0.0974,
+    1.191,
+    0.048,
+    0.4974
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2142,
+    "logloss": 0.6174,
+    "hit": 0.658
+   },
+   "aic": 953.5163,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2223,
+     "logloss": 0.6349,
+     "hit": 0.638
+    },
+    "dBrier": -0.0014,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0029,
+    "dLoglossSE": 0.0015,
+    "tBrier": -1.98,
+    "bootBrier95": [
+     -0.0027,
+     -0.0001
+    ],
+    "bootLL95": [
+     -0.0057,
+     0
+    ],
+    "bootShareBetter": 0.976
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2219,
+     "logloss": 0.6345,
+     "hit": 0.644
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0026,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.69,
+    "bootBrier95": [
+     -0.0026,
+     0.0001
+    ],
+    "bootLL95": [
+     -0.0058,
+     0.0004
+    ],
+    "bootShareBetter": 0.95
+   }
+  },
+  {
+   "features": "base+poolD+D:W1_hero_patch_lb10",
+   "weights": [
+    0.0974,
+    1.1884,
+    0.0482,
+    0.3404
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2142,
+    "logloss": 0.6174,
+    "hit": 0.657
+   },
+   "aic": 953.6001,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2223,
+     "logloss": 0.6347,
+     "hit": 0.634
+    },
+    "dBrier": -0.0014,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0031,
+    "dLoglossSE": 0.0014,
+    "tBrier": -2.16,
+    "bootBrier95": [
+     -0.0027,
+     -0.0001
+    ],
+    "bootLL95": [
+     -0.0058,
+     -0.0003
+    ],
+    "bootShareBetter": 0.983
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2219,
+     "logloss": 0.6345,
+     "hit": 0.642
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0027,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.74,
+    "bootBrier95": [
+     -0.0026,
+     0.0001
+    ],
+    "bootLL95": [
+     -0.0057,
+     0.0003
+    ],
+    "bootShareBetter": 0.958
+   }
+  },
+  {
+   "features": "base+poolD+D:W1_hero_patch_lb100",
+   "weights": [
+    0.0972,
+    1.1941,
+    0.0478,
+    0.9399
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2142,
+    "logloss": 0.6174,
+    "hit": 0.657
+   },
+   "aic": 953.5065,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2226,
+     "logloss": 0.6354,
+     "hit": 0.637
+    },
+    "dBrier": -0.0011,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0024,
+    "dLoglossSE": 0.0015,
+    "tBrier": -1.66,
+    "bootBrier95": [
+     -0.0025,
+     0.0002
+    ],
+    "bootLL95": [
+     -0.0052,
+     0.0006
+    ],
+    "bootShareBetter": 0.942
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2221,
+     "logloss": 0.6349,
+     "hit": 0.643
+    },
+    "dBrier": -0.0011,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0022,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.51,
+    "bootBrier95": [
+     -0.0025,
+     0.0002
+    ],
+    "bootLL95": [
+     -0.0054,
+     0.0007
+    ],
+    "bootShareBetter": 0.924
+   }
+  },
+  {
+   "features": "base+poolD+D:W1_hero_patch_tau365",
+   "weights": [
+    0.0982,
+    1.1911,
+    0.0481,
+    0.493
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2141,
+    "logloss": 0.6172,
+    "hit": 0.656
+   },
+   "aic": 953.295,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2224,
+     "logloss": 0.635,
+     "hit": 0.635
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0028,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.75,
+    "bootBrier95": [
+     -0.0028,
+     0.0002
+    ],
+    "bootLL95": [
+     -0.0059,
+     0.0005
+    ],
+    "bootShareBetter": 0.957
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.222,
+     "logloss": 0.6347,
+     "hit": 0.644
+    },
+    "dBrier": -0.0012,
+    "dBrierSE": 0.0008,
+    "dLogloss": -0.0025,
+    "dLoglossSE": 0.0017,
+    "tBrier": -1.46,
+    "bootBrier95": [
+     -0.0027,
+     0.0003
+    ],
+    "bootLL95": [
+     -0.0058,
+     0.0008
+    ],
+    "bootShareBetter": 0.921
+   }
+  },
+  {
+   "features": "base+poolD+D:W1_hero_patch_tau90",
+   "weights": [
+    0.0961,
+    1.1908,
+    0.0478,
+    0.4908
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2143,
+    "logloss": 0.6176,
+    "hit": 0.659
+   },
+   "aic": 953.8716,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2224,
+     "logloss": 0.635,
+     "hit": 0.638
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0006,
+    "dLogloss": -0.0027,
+    "dLoglossSE": 0.0014,
+    "tBrier": -2.09,
+    "bootBrier95": [
+     -0.0025,
+     -0.0001
+    ],
+    "bootLL95": [
+     -0.0053,
+     -0.0001
+    ],
+    "bootShareBetter": 0.982
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.222,
+     "logloss": 0.6347,
+     "hit": 0.644
+    },
+    "dBrier": -0.0012,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0024,
+    "dLoglossSE": 0.0015,
+    "tBrier": -1.7,
+    "bootBrier95": [
+     -0.0025,
+     0.0001
+    ],
+    "bootLL95": [
+     -0.0053,
+     0.0004
+    ],
+    "bootShareBetter": 0.957
+   }
+  },
+  {
+   "features": "base+poolD+D:W2_fm3",
+   "weights": [
+    0.0974,
+    1.191,
+    0.048,
+    0.4975
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2142,
+    "logloss": 0.6174,
+    "hit": 0.658
+   },
+   "aic": 953.5153,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2223,
+     "logloss": 0.6349,
+     "hit": 0.638
+    },
+    "dBrier": -0.0014,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0029,
+    "dLoglossSE": 0.0015,
+    "tBrier": -1.98,
+    "bootBrier95": [
+     -0.0027,
+     -0.0001
+    ],
+    "bootLL95": [
+     -0.0057,
+     0
+    ],
+    "bootShareBetter": 0.976
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2219,
+     "logloss": 0.6345,
+     "hit": 0.644
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0026,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.69,
+    "bootBrier95": [
+     -0.0026,
+     0.0001
+    ],
+    "bootLL95": [
+     -0.0058,
+     0.0004
+    ],
+    "bootShareBetter": 0.95
+   }
+  },
+  {
+   "features": "base+poolD+D:W2_fm3_lf100",
+   "weights": [
+    0.0974,
+    1.191,
+    0.048,
+    0.4974
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2142,
+    "logloss": 0.6174,
+    "hit": 0.658
+   },
+   "aic": 953.5159,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2223,
+     "logloss": 0.6349,
+     "hit": 0.638
+    },
+    "dBrier": -0.0014,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0029,
+    "dLoglossSE": 0.0015,
+    "tBrier": -1.98,
+    "bootBrier95": [
+     -0.0027,
+     -0.0001
+    ],
+    "bootLL95": [
+     -0.0057,
+     0
+    ],
+    "bootShareBetter": 0.976
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2219,
+     "logloss": 0.6345,
+     "hit": 0.644
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0026,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.69,
+    "bootBrier95": [
+     -0.0026,
+     0.0001
+    ],
+    "bootLL95": [
+     -0.0058,
+     0.0004
+    ],
+    "bootShareBetter": 0.95
+   }
+  },
+  {
+   "features": "base+poolD+D:W3_comfortFeats",
+   "weights": [
+    0.1014,
+    1.176,
+    0.0348,
+    0.5758
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2136,
+    "logloss": 0.6161,
+    "hit": 0.668
+   },
+   "aic": 951.5342,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2208,
+     "logloss": 0.6316,
+     "hit": 0.641
+    },
+    "dBrier": -0.0029,
+    "dBrierSE": 0.001,
+    "dLogloss": -0.0061,
+    "dLoglossSE": 0.0022,
+    "tBrier": -2.84,
+    "bootBrier95": [
+     -0.0048,
+     -0.0008
+    ],
+    "bootLL95": [
+     -0.0103,
+     -0.0016
+    ],
+    "bootShareBetter": 0.995
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2203,
+     "logloss": 0.6309,
+     "hit": 0.655
+    },
+    "dBrier": -0.0029,
+    "dBrierSE": 0.0011,
+    "dLogloss": -0.0063,
+    "dLoglossSE": 0.0025,
+    "tBrier": -2.56,
+    "bootBrier95": [
+     -0.0052,
+     -0.0006
+    ],
+    "bootLL95": [
+     -0.0112,
+     -0.0013
+    ],
+    "bootShareBetter": 0.995
+   }
+  },
+  {
+   "features": "base+poolD+D:W4_playerHero",
+   "weights": [
+    0.0976,
+    1.18,
+    0.0488,
+    0.4742
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2143,
+    "logloss": 0.6175,
+    "hit": 0.659
+   },
+   "aic": 953.6695,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2224,
+     "logloss": 0.6351,
+     "hit": 0.638
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0027,
+    "dLoglossSE": 0.0014,
+    "tBrier": -1.97,
+    "bootBrier95": [
+     -0.0026,
+     0
+    ],
+    "bootLL95": [
+     -0.0055,
+     0.0002
+    ],
+    "bootShareBetter": 0.967
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2219,
+     "logloss": 0.6345,
+     "hit": 0.648
+    },
+    "dBrier": -0.0013,
+    "dBrierSE": 0.0007,
+    "dLogloss": -0.0026,
+    "dLoglossSE": 0.0016,
+    "tBrier": -1.83,
+    "bootBrier95": [
+     -0.0027,
+     0
+    ],
+    "bootLL95": [
+     -0.0057,
+     0.0004
+    ],
+    "bootShareBetter": 0.957
+   }
+  },
+  {
+   "features": "base+poolD+D:G1_gold_hero_patch",
+   "weights": [
+    0.0944,
+    1.1894,
+    0.0486,
+    0.2049
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2146,
+    "logloss": 0.6183,
+    "hit": 0.658
+   },
+   "aic": 954.9365,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.225,
+     "logloss": 0.6407,
+     "hit": 0.631
+    },
+    "dBrier": 0.0013,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.003,
+    "dLoglossSE": 0.0011,
+    "tBrier": 2.69,
+    "bootBrier95": [
+     0.0004,
+     0.0022
+    ],
+    "bootLL95": [
+     0.001,
+     0.0049
+    ],
+    "bootShareBetter": 0.001
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2243,
+     "logloss": 0.6397,
+     "hit": 0.635
+    },
+    "dBrier": 0.0011,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.0026,
+    "dLoglossSE": 0.001,
+    "tBrier": 2.36,
+    "bootBrier95": [
+     0.0002,
+     0.002
+    ],
+    "bootLL95": [
+     0.0006,
+     0.0045
+    ],
+    "bootShareBetter": 0.005
+   }
+  },
+  {
+   "features": "base+poolD+D:G1_gold_hero_patch_lb10",
+   "weights": [
+    0.0945,
+    1.1897,
+    0.0486,
+    0.1172
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2145,
+    "logloss": 0.6182,
+    "hit": 0.659
+   },
+   "aic": 954.8677,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2249,
+     "logloss": 0.6405,
+     "hit": 0.633
+    },
+    "dBrier": 0.0012,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.0028,
+    "dLoglossSE": 0.0011,
+    "tBrier": 2.51,
+    "bootBrier95": [
+     0.0003,
+     0.0021
+    ],
+    "bootLL95": [
+     0.0008,
+     0.0048
+    ],
+    "bootShareBetter": 0.003
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2243,
+     "logloss": 0.6397,
+     "hit": 0.636
+    },
+    "dBrier": 0.0011,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.0025,
+    "dLoglossSE": 0.001,
+    "tBrier": 2.27,
+    "bootBrier95": [
+     0.0002,
+     0.002
+    ],
+    "bootLL95": [
+     0.0005,
+     0.0045
+    ],
+    "bootShareBetter": 0.007
+   }
+  },
+  {
+   "features": "base+poolD+D:G1_gold_tau365",
+   "weights": [
+    0.0944,
+    1.1903,
+    0.0487,
+    0.1642
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2145,
+    "logloss": 0.6183,
+    "hit": 0.66
+   },
+   "aic": 954.9091,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2251,
+     "logloss": 0.6411,
+     "hit": 0.629
+    },
+    "dBrier": 0.0015,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.0033,
+    "dLoglossSE": 0.0011,
+    "tBrier": 3,
+    "bootBrier95": [
+     0.0005,
+     0.0024
+    ],
+    "bootLL95": [
+     0.0013,
+     0.0054
+    ],
+    "bootShareBetter": 0.001
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2245,
+     "logloss": 0.6402,
+     "hit": 0.633
+    },
+    "dBrier": 0.0013,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.0031,
+    "dLoglossSE": 0.0011,
+    "tBrier": 2.71,
+    "bootBrier95": [
+     0.0004,
+     0.0022
+    ],
+    "bootLL95": [
+     0.0009,
+     0.0051
+    ],
+    "bootShareBetter": 0.003
+   }
+  },
+  {
+   "features": "base+poolD+D:G2_gold_fm3_lane2",
+   "weights": [
+    0.0944,
+    1.1894,
+    0.0486,
+    0.2049
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2146,
+    "logloss": 0.6183,
+    "hit": 0.658
+   },
+   "aic": 954.9365,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.225,
+     "logloss": 0.6407,
+     "hit": 0.631
+    },
+    "dBrier": 0.0013,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.003,
+    "dLoglossSE": 0.0011,
+    "tBrier": 2.69,
+    "bootBrier95": [
+     0.0004,
+     0.0022
+    ],
+    "bootLL95": [
+     0.001,
+     0.0049
+    ],
+    "bootShareBetter": 0.001
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2243,
+     "logloss": 0.6397,
+     "hit": 0.635
+    },
+    "dBrier": 0.0011,
+    "dBrierSE": 0.0005,
+    "dLogloss": 0.0026,
+    "dLoglossSE": 0.001,
+    "tBrier": 2.36,
+    "bootBrier95": [
+     0.0002,
+     0.002
+    ],
+    "bootLL95": [
+     0.0006,
+     0.0045
+    ],
+    "bootShareBetter": 0.005
+   }
+  },
+  {
+   "features": "base+poolD+D:G3_gold_comfort_ph",
+   "weights": [
+    0.1,
+    1.1865,
+    0.0275,
+    0.3076
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2136,
+    "logloss": 0.6164,
+    "hit": 0.662
+   },
+   "aic": 951.9752,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.2241,
+     "logloss": 0.6387,
+     "hit": 0.631
+    },
+    "dBrier": 0.0004,
+    "dBrierSE": 0.001,
+    "dLogloss": 0.0009,
+    "dLoglossSE": 0.0023,
+    "tBrier": 0.36,
+    "bootBrier95": [
+     -0.0016,
+     0.0023
+    ],
+    "bootLL95": [
+     -0.0034,
+     0.0053
+    ],
+    "bootShareBetter": 0.343
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2231,
+     "logloss": 0.637,
+     "hit": 0.638
+    },
+    "dBrier": -0.0001,
+    "dBrierSE": 0.0011,
+    "dLogloss": -0.0001,
+    "dLoglossSE": 0.0024,
+    "tBrier": -0.05,
+    "bootBrier95": [
+     -0.0023,
+     0.0022
+    ],
+    "bootLL95": [
+     -0.005,
+     0.0047
+    ],
+    "bootShareBetter": 0.525
+   }
+  },
+  {
+   "features": "base+poolD+D:W3_comfortFeats+D:G3_gold_comfort_ph",
+   "weights": [
+    0.103,
+    1.1786,
+    0.0276,
+    0.3868,
+    0.1736
+   ],
+   "tune": {
+    "n": 1538,
+    "brier": 0.2133,
+    "logloss": 0.6156,
+    "hit": 0.659
+   },
+   "aic": 951.7776,
+   "eval_A_notUsedForSelection": {
+    "n": 1146,
+    "series": 505,
+    "A": {
+     "n": 1146,
+     "brier": 0.2237,
+     "logloss": 0.6378,
+     "hit": 0.634
+    },
+    "B": {
+     "n": 1146,
+     "brier": 0.222,
+     "logloss": 0.6342,
+     "hit": 0.64
+    },
+    "dBrier": -0.0017,
+    "dBrierSE": 0.0011,
+    "dLogloss": -0.0036,
+    "dLoglossSE": 0.0025,
+    "tBrier": -1.53,
+    "bootBrier95": [
+     -0.0039,
+     0.0004
+    ],
+    "bootLL95": [
+     -0.0083,
+     0.0013
+    ],
+    "bootShareBetter": 0.929
+   },
+   "eval_B_notUsedForSelection": {
+    "n": 852,
+    "series": 375,
+    "A": {
+     "n": 852,
+     "brier": 0.2232,
+     "logloss": 0.6372,
+     "hit": 0.637
+    },
+    "B": {
+     "n": 852,
+     "brier": 0.2212,
+     "logloss": 0.6329,
+     "hit": 0.651
+    },
+    "dBrier": -0.002,
+    "dBrierSE": 0.0012,
+    "dLogloss": -0.0043,
+    "dLoglossSE": 0.0027,
+    "tBrier": -1.62,
+    "bootBrier95": [
+     -0.0046,
+     0.0006
+    ],
+    "bootLL95": [
+     -0.01,
+     0.0013
+    ],
+    "bootShareBetter": 0.932
+   }
+  }
+ ],
+ "preTries": [
+  {
+   "round": 0,
+   "fs": "base+poolD",
+   "tuneLL": 0.6189,
+   "aic": 954.8196,
+   "prevAic": 958.8936
+  },
+  {
+   "round": 0,
+   "fs": "base+actD",
+   "tuneLL": 0.6197,
+   "aic": 956.0805,
+   "prevAic": 958.8936
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+actD",
+   "tuneLL": 0.6188,
+   "aic": 955.744,
+   "prevAic": 954.8196
+  }
+ ],
+ "extraTries": [
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+gotD",
+   "tuneLL": 0.6154,
+   "aic": 951.4771,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+denyD",
+   "tuneLL": 0.6158,
+   "aic": 952.0254,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D",
+   "tuneLL": 0.6141,
+   "aic": 949.4766,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+famD",
+   "tuneLL": 0.6161,
+   "aic": 952.5317,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+offD",
+   "tuneLL": 0.6156,
+   "aic": 951.8426,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+resD",
+   "tuneLL": 0.6159,
+   "aic": 952.1793,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+thfD",
+   "tuneLL": 0.6161,
+   "aic": 952.5247,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+earlyXlate",
+   "tuneLL": 0.6161,
+   "aic": 952.4854,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+styleFit",
+   "tuneLL": 0.6158,
+   "aic": 952.1136,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+durFit",
+   "tuneLL": 0.616,
+   "aic": 952.4154,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+lateVsEarly",
+   "tuneLL": 0.6159,
+   "aic": 952.2571,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+LPC:W2_fm3",
+   "tuneLL": 0.6161,
+   "aic": 952.5342,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 0,
+   "fs": "base+poolD+D:W3_comfortFeats+LPC:W2_fm3_lf100",
+   "tuneLL": 0.6161,
+   "aic": 952.5342,
+   "prevAic": 951.5342
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD",
+   "tuneLL": 0.6134,
+   "aic": 949.4344,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+denyD",
+   "tuneLL": 0.6138,
+   "aic": 950.0628,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+famD",
+   "tuneLL": 0.6141,
+   "aic": 950.4605,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+offD",
+   "tuneLL": 0.6136,
+   "aic": 949.7324,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+resD",
+   "tuneLL": 0.6139,
+   "aic": 950.1166,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+thfD",
+   "tuneLL": 0.6141,
+   "aic": 950.4746,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+earlyXlate",
+   "tuneLL": 0.614,
+   "aic": 950.3985,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+styleFit",
+   "tuneLL": 0.6138,
+   "aic": 950.0467,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+durFit",
+   "tuneLL": 0.614,
+   "aic": 950.3971,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+lateVsEarly",
+   "tuneLL": 0.6139,
+   "aic": 950.1745,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+LPC:W2_fm3",
+   "tuneLL": 0.6141,
+   "aic": 950.4766,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 1,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+LPC:W2_fm3_lf100",
+   "tuneLL": 0.6141,
+   "aic": 950.4766,
+   "prevAic": 949.4766
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+denyD",
+   "tuneLL": 0.6131,
+   "aic": 950.0161,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+famD",
+   "tuneLL": 0.613,
+   "aic": 949.8109,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+offD",
+   "tuneLL": 0.6132,
+   "aic": 950.0347,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+resD",
+   "tuneLL": 0.613,
+   "aic": 949.8631,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+thfD",
+   "tuneLL": 0.6133,
+   "aic": 950.2956,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+earlyXlate",
+   "tuneLL": 0.6134,
+   "aic": 950.3332,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+styleFit",
+   "tuneLL": 0.6132,
+   "aic": 950.0272,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+durFit",
+   "tuneLL": 0.6134,
+   "aic": 950.3507,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+lateVsEarly",
+   "tuneLL": 0.6133,
+   "aic": 950.3018,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+LPC:W2_fm3",
+   "tuneLL": 0.6134,
+   "aic": 950.4344,
+   "prevAic": 949.4344
+  },
+  {
+   "round": 2,
+   "fs": "base+poolD+D:W3_comfortFeats+deny1D+gotD+LPC:W2_fm3_lf100",
+   "tuneLL": 0.6134,
+   "aic": 950.4344,
+   "prevAic": 949.4344
+  }
+ ],
+ "formula": {
+  "strengthInput": "base = live strength logit (player-rating mean difference + side term), from the rc-d4 replay with no draft term",
+  "draftModels": {
+   "W1_hero_patch": {
+    "spec": {
+     "lb": 30,
+     "gam": 1,
+     "lg": 60
+    },
+    "tauDays": 180,
+    "fitWindowDays": 500,
+    "penalty": "sum_w loss + sum lambda*theta^2 (lb hero main, lg hero x patch, lf embeddings, lp player x hero, ll lane); gold loss = squared/(2*SIG2), SIG2=23.373"
+   },
+   "W3_comfortFeats": {
+    "spec": {
+     "lb": 30,
+     "gam": 1,
+     "lg": 60,
+     "cf": 1
+    },
+    "tauDays": 180,
+    "fitWindowDays": 500,
+    "penalty": "sum_w loss + sum lambda*theta^2 (lb hero main, lg hero x patch, lf embeddings, lp player x hero, ll lane); gold loss = squared/(2*SIG2), SIG2=23.373"
+   },
+   "G1_gold_hero_patch": {
+    "spec": {
+     "gold": 1,
+     "lb": 30,
+     "gam": 1,
+     "lg": 60
+    },
+    "tauDays": 180,
+    "fitWindowDays": 500,
+    "penalty": "sum_w loss + sum lambda*theta^2 (lb hero main, lg hero x patch, lf embeddings, lp player x hero, ll lane); gold loss = squared/(2*SIG2), SIG2=23.373"
+   }
+  },
+  "stage2_greedyChosen": {
+   "intercept": 0.0973,
+   "base": 1.1657,
+   "poolD": 0.0396,
+   "D:W3_comfortFeats": 0.5088,
+   "deny1D": 0.1124,
+   "gotD": 0.0563
+  },
+  "stage2_recommended": {
+   "intercept": 0.1014,
+   "base": 1.176,
+   "poolD": 0.0348,
+   "D:W3_comfortFeats": 0.5758
+  },
+  "recommendedFeatures": [
+   "base",
+   "poolD",
+   "D:W3_comfortFeats"
+  ],
+  "provenStructural": true,
+  "kappa": 0.268,
+  "recommendedModelFinalFit": {
+   "name": "W3_comfortFeats",
+   "c0": -0.0003,
+   "strengthCoef": 1.1483,
+   "comfortCoefs": {
+    "famD": -0.0007,
+    "resD": -0.0559,
+    "offD": -0.1597,
+    "poolD": 0.0359,
+    "thfD": -0.0047
+   },
+   "lambdas": {
+    "heroMain": 30,
+    "heroPatch": 60,
+    "comfort": 1
+   },
+   "tauDays": 180,
+   "heroEffects": "metaSection.heroTiers.heroes[].winEffectLogit (= beta_h + gamma_{h,7.42})"
+  },
+  "fmCheck": {
+   "embeddingL2": 0.0064,
+   "maxAbs": 0.0002
+  },
+  "howToCompute": "p = logistic(intercept + w_base*base + sum_j w_j*feature_j). D:<model> = that model's draft-only logit (radiant hero sums incl. 7.42 deviation, minus dire, plus embedding terms) at the latest refit; refit every 14 days and at each patch."
+ },
+ "metaSection": {
+  "asOf": "2026-11-29",
+  "currentPatch": "7.42 (+7.42a)",
+  "games7_42": 105,
+  "gamesSince0814": 1459,
+  "heroTiers": {
+   "tag": "a (proven to predict on newer games: tune-selected structural model, both eval windows; not in 7.42 alone, n=105)",
+   "model": "W3_comfortFeats",
+   "note": "winEffectLogit = hero main + 7.42 deviation from the time-decayed regularised model fitted on top of team/player strength; 7.42 has few games so it leans on 7.41 (shrunk). ci95 = approx posterior interval. Tiers: S = interval above 0, A >= +0.08, B >= +0.02, C around 0, C- <= -0.05, D = interval below 0.",
+   "heroes": [
+    {
+     "hero": "Treant Protector",
+     "id": 83,
+     "winEffectLogit": 0.174,
+     "ci95": [
+      -0.093,
+      0.441
+     ],
+     "pctPtsVs50": 4.33,
+     "gold15Effect": 74,
+     "gold15Ci95": [
+      -224,
+      372
+     ],
+     "lateEffectLogit": 0.154,
+     "n742": 0,
+     "nSince0814": 17,
+     "nDecayedTrain": 180,
+     "pickRate4m": 0.012,
+     "banRate4m": 0.241,
+     "firstPhaseBanRate4m": 0.241,
+     "contestRate4m": 0.253,
+     "wr4m": 0.765,
+     "wr4mWilson": [
+      0.527,
+      0.904
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "A"
+    },
+    {
+     "hero": "Largo",
+     "id": 155,
+     "winEffectLogit": 0.138,
+     "ci95": [
+      -0.105,
+      0.38
+     ],
+     "pctPtsVs50": 3.43,
+     "gold15Effect": -63,
+     "gold15Ci95": [
+      -350,
+      225
+     ],
+     "lateEffectLogit": 0.154,
+     "n742": 17,
+     "nSince0814": 239,
+     "nDecayedTrain": 363,
+     "pickRate4m": 0.164,
+     "banRate4m": 0.424,
+     "firstPhaseBanRate4m": 0.289,
+     "contestRate4m": 0.588,
+     "wr4m": 0.582,
+     "wr4mWilson": [
+      0.518,
+      0.642
+     ],
+     "contestRate742": 0.448,
+     "wr742": 0.647,
+     "tier": "A"
+    },
+    {
+     "hero": "Enigma",
+     "id": 33,
+     "winEffectLogit": 0.12,
+     "ci95": [
+      -0.143,
+      0.383
+     ],
+     "pctPtsVs50": 2.99,
+     "gold15Effect": 72,
+     "gold15Ci95": [
+      -225,
+      369
+     ],
+     "lateEffectLogit": 0.101,
+     "n742": 10,
+     "nSince0814": 150,
+     "nDecayedTrain": 194,
+     "pickRate4m": 0.103,
+     "banRate4m": 0.586,
+     "firstPhaseBanRate4m": 0.482,
+     "contestRate4m": 0.689,
+     "wr4m": 0.613,
+     "wr4mWilson": [
+      0.533,
+      0.688
+     ],
+     "contestRate742": 0.619,
+     "wr742": 0.6,
+     "tier": "A"
+    },
+    {
+     "hero": "Lone Druid",
+     "id": 80,
+     "winEffectLogit": 0.12,
+     "ci95": [
+      -0.14,
+      0.38
+     ],
+     "pctPtsVs50": 3.01,
+     "gold15Effect": 95,
+     "gold15Ci95": [
+      -201,
+      391
+     ],
+     "lateEffectLogit": 0.095,
+     "n742": 11,
+     "nSince0814": 177,
+     "nDecayedTrain": 213,
+     "pickRate4m": 0.121,
+     "banRate4m": 0.6,
+     "firstPhaseBanRate4m": 0.505,
+     "contestRate4m": 0.722,
+     "wr4m": 0.542,
+     "wr4mWilson": [
+      0.469,
+      0.614
+     ],
+     "contestRate742": 0.4,
+     "wr742": 0.545,
+     "tier": "A"
+    },
+    {
+     "hero": "Monkey King",
+     "id": 114,
+     "winEffectLogit": 0.12,
+     "ci95": [
+      -0.144,
+      0.384
+     ],
+     "pctPtsVs50": 3.01,
+     "gold15Effect": 63,
+     "gold15Ci95": [
+      -235,
+      360
+     ],
+     "lateEffectLogit": 0.104,
+     "n742": 13,
+     "nSince0814": 47,
+     "nDecayedTrain": 185,
+     "pickRate4m": 0.032,
+     "banRate4m": 0.049,
+     "firstPhaseBanRate4m": 0.021,
+     "contestRate4m": 0.082,
+     "wr4m": 0.66,
+     "wr4mWilson": [
+      0.517,
+      0.778
+     ],
+     "contestRate742": 0.524,
+     "wr742": 0.846,
+     "tier": "A"
+    },
+    {
+     "hero": "Invoker",
+     "id": 74,
+     "winEffectLogit": 0.11,
+     "ci95": [
+      -0.137,
+      0.358
+     ],
+     "pctPtsVs50": 2.76,
+     "gold15Effect": -41,
+     "gold15Ci95": [
+      -332,
+      249
+     ],
+     "lateEffectLogit": 0.122,
+     "n742": 14,
+     "nSince0814": 191,
+     "nDecayedTrain": 310,
+     "pickRate4m": 0.131,
+     "banRate4m": 0.276,
+     "firstPhaseBanRate4m": 0.175,
+     "contestRate4m": 0.406,
+     "wr4m": 0.571,
+     "wr4mWilson": [
+      0.5,
+      0.639
+     ],
+     "contestRate742": 0.39,
+     "wr742": 0.571,
+     "tier": "A"
+    },
+    {
+     "hero": "Shadow Demon",
+     "id": 79,
+     "winEffectLogit": 0.094,
+     "ci95": [
+      -0.151,
+      0.339
+     ],
+     "pctPtsVs50": 2.35,
+     "gold15Effect": 18,
+     "gold15Ci95": [
+      -271,
+      308
+     ],
+     "lateEffectLogit": 0.089,
+     "n742": 27,
+     "nSince0814": 106,
+     "nDecayedTrain": 326,
+     "pickRate4m": 0.073,
+     "banRate4m": 0.049,
+     "firstPhaseBanRate4m": 0.029,
+     "contestRate4m": 0.121,
+     "wr4m": 0.585,
+     "wr4mWilson": [
+      0.49,
+      0.674
+     ],
+     "contestRate742": 0.762,
+     "wr742": 0.593,
+     "tier": "A"
+    },
+    {
+     "hero": "Keeper of the Light",
+     "id": 90,
+     "winEffectLogit": 0.075,
+     "ci95": [
+      -0.176,
+      0.327
+     ],
+     "pctPtsVs50": 1.88,
+     "gold15Effect": 36,
+     "gold15Ci95": [
+      -256,
+      327
+     ],
+     "lateEffectLogit": 0.066,
+     "n742": 3,
+     "nSince0814": 158,
+     "nDecayedTrain": 294,
+     "pickRate4m": 0.108,
+     "banRate4m": 0.366,
+     "firstPhaseBanRate4m": 0.297,
+     "contestRate4m": 0.474,
+     "wr4m": 0.538,
+     "wr4mWilson": [
+      0.46,
+      0.614
+     ],
+     "contestRate742": 0.133,
+     "wr742": 0.333,
+     "tier": "B"
+    },
+    {
+     "hero": "Winter Wyvern",
+     "id": 112,
+     "winEffectLogit": 0.074,
+     "ci95": [
+      -0.162,
+      0.311
+     ],
+     "pctPtsVs50": 1.86,
+     "gold15Effect": -36,
+     "gold15Ci95": [
+      -320,
+      248
+     ],
+     "lateEffectLogit": 0.084,
+     "n742": 12,
+     "nSince0814": 449,
+     "nDecayedTrain": 450,
+     "pickRate4m": 0.308,
+     "banRate4m": 0.256,
+     "firstPhaseBanRate4m": 0.166,
+     "contestRate4m": 0.563,
+     "wr4m": 0.537,
+     "wr4mWilson": [
+      0.491,
+      0.582
+     ],
+     "contestRate742": 0.124,
+     "wr742": 0.667,
+     "tier": "B"
+    },
+    {
+     "hero": "Windranger",
+     "id": 21,
+     "winEffectLogit": 0.073,
+     "ci95": [
+      -0.144,
+      0.29
+     ],
+     "pctPtsVs50": 1.83,
+     "gold15Effect": 67,
+     "gold15Ci95": [
+      -204,
+      338
+     ],
+     "lateEffectLogit": 0.055,
+     "n742": 44,
+     "nSince0814": 543,
+     "nDecayedTrain": 738,
+     "pickRate4m": 0.372,
+     "banRate4m": 0.159,
+     "firstPhaseBanRate4m": 0.038,
+     "contestRate4m": 0.531,
+     "wr4m": 0.516,
+     "wr4mWilson": [
+      0.474,
+      0.557
+     ],
+     "contestRate742": 0.533,
+     "wr742": 0.614,
+     "tier": "B"
+    },
+    {
+     "hero": "Earth Spirit",
+     "id": 107,
+     "winEffectLogit": 0.067,
+     "ci95": [
+      -0.175,
+      0.309
+     ],
+     "pctPtsVs50": 1.67,
+     "gold15Effect": 6,
+     "gold15Ci95": [
+      -281,
+      293
+     ],
+     "lateEffectLogit": 0.065,
+     "n742": 7,
+     "nSince0814": 329,
+     "nDecayedTrain": 385,
+     "pickRate4m": 0.225,
+     "banRate4m": 0.424,
+     "firstPhaseBanRate4m": 0.32,
+     "contestRate4m": 0.649,
+     "wr4m": 0.547,
+     "wr4mWilson": [
+      0.493,
+      0.6
+     ],
+     "contestRate742": 0.105,
+     "wr742": 0.571,
+     "tier": "B"
+    },
+    {
+     "hero": "Naga Siren",
+     "id": 89,
+     "winEffectLogit": 0.064,
+     "ci95": [
+      -0.218,
+      0.345
+     ],
+     "pctPtsVs50": 1.6,
+     "gold15Effect": 3,
+     "gold15Ci95": [
+      -300,
+      306
+     ],
+     "lateEffectLogit": 0.063,
+     "n742": 2,
+     "nSince0814": 29,
+     "nDecayedTrain": 96,
+     "pickRate4m": 0.02,
+     "banRate4m": 0.044,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.064,
+     "wr4m": 0.621,
+     "wr4mWilson": [
+      0.44,
+      0.773
+     ],
+     "contestRate742": 0.105,
+     "wr742": 0.5,
+     "tier": "B"
+    },
+    {
+     "hero": "Venomancer",
+     "id": 40,
+     "winEffectLogit": 0.063,
+     "ci95": [
+      -0.219,
+      0.345
+     ],
+     "pctPtsVs50": 1.58,
+     "gold15Effect": 59,
+     "gold15Ci95": [
+      -245,
+      362
+     ],
+     "lateEffectLogit": 0.047,
+     "n742": 0,
+     "nSince0814": 13,
+     "nDecayedTrain": 96,
+     "pickRate4m": 0.009,
+     "banRate4m": 0.001,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.01,
+     "wr4m": 0.692,
+     "wr4mWilson": [
+      0.424,
+      0.873
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "B"
+    },
+    {
+     "hero": "Bane",
+     "id": 3,
+     "winEffectLogit": 0.062,
+     "ci95": [
+      -0.182,
+      0.306
+     ],
+     "pctPtsVs50": 1.55,
+     "gold15Effect": 98,
+     "gold15Ci95": [
+      -190,
+      386
+     ],
+     "lateEffectLogit": 0.036,
+     "n742": 2,
+     "nSince0814": 174,
+     "nDecayedTrain": 362,
+     "pickRate4m": 0.119,
+     "banRate4m": 0.114,
+     "firstPhaseBanRate4m": 0.057,
+     "contestRate4m": 0.233,
+     "wr4m": 0.477,
+     "wr4mWilson": [
+      0.404,
+      0.551
+     ],
+     "contestRate742": 0.029,
+     "wr742": 1,
+     "tier": "B"
+    },
+    {
+     "hero": "Primal Beast",
+     "id": 137,
+     "winEffectLogit": 0.057,
+     "ci95": [
+      -0.21,
+      0.325
+     ],
+     "pctPtsVs50": 1.44,
+     "gold15Effect": -54,
+     "gold15Ci95": [
+      -353,
+      245
+     ],
+     "lateEffectLogit": 0.072,
+     "n742": 16,
+     "nSince0814": 34,
+     "nDecayedTrain": 158,
+     "pickRate4m": 0.023,
+     "banRate4m": 0.021,
+     "firstPhaseBanRate4m": 0.01,
+     "contestRate4m": 0.044,
+     "wr4m": 0.5,
+     "wr4mWilson": [
+      0.341,
+      0.659
+     ],
+     "contestRate742": 0.333,
+     "wr742": 0.688,
+     "tier": "B"
+    },
+    {
+     "hero": "Bounty Hunter",
+     "id": 62,
+     "winEffectLogit": 0.051,
+     "ci95": [
+      -0.218,
+      0.319
+     ],
+     "pctPtsVs50": 1.26,
+     "gold15Effect": 68,
+     "gold15Ci95": [
+      -232,
+      367
+     ],
+     "lateEffectLogit": 0.032,
+     "n742": 19,
+     "nSince0814": 137,
+     "nDecayedTrain": 150,
+     "pickRate4m": 0.094,
+     "banRate4m": 0.74,
+     "firstPhaseBanRate4m": 0.715,
+     "contestRate4m": 0.833,
+     "wr4m": 0.577,
+     "wr4mWilson": [
+      0.493,
+      0.656
+     ],
+     "contestRate742": 0.771,
+     "wr742": 0.474,
+     "tier": "B"
+    },
+    {
+     "hero": "Night Stalker",
+     "id": 60,
+     "winEffectLogit": 0.045,
+     "ci95": [
+      -0.234,
+      0.323
+     ],
+     "pctPtsVs50": 1.12,
+     "gold15Effect": 39,
+     "gold15Ci95": [
+      -264,
+      341
+     ],
+     "lateEffectLogit": 0.034,
+     "n742": 6,
+     "nSince0814": 41,
+     "nDecayedTrain": 106,
+     "pickRate4m": 0.028,
+     "banRate4m": 0.042,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.07,
+     "wr4m": 0.512,
+     "wr4mWilson": [
+      0.365,
+      0.657
+     ],
+     "contestRate742": 0.124,
+     "wr742": 0.5,
+     "tier": "B"
+    },
+    {
+     "hero": "Outworld Devourer",
+     "id": 76,
+     "winEffectLogit": 0.042,
+     "ci95": [
+      -0.231,
+      0.314
+     ],
+     "pctPtsVs50": 1.04,
+     "gold15Effect": -23,
+     "gold15Ci95": [
+      -324,
+      278
+     ],
+     "lateEffectLogit": 0.048,
+     "n742": 5,
+     "nSince0814": 151,
+     "nDecayedTrain": 137,
+     "pickRate4m": 0.103,
+     "banRate4m": 0.23,
+     "firstPhaseBanRate4m": 0.085,
+     "contestRate4m": 0.333,
+     "wr4m": 0.51,
+     "wr4mWilson": [
+      0.431,
+      0.588
+     ],
+     "contestRate742": 0.143,
+     "wr742": 0.8,
+     "tier": "B"
+    },
+    {
+     "hero": "Ember Spirit",
+     "id": 106,
+     "winEffectLogit": 0.041,
+     "ci95": [
+      -0.186,
+      0.267
+     ],
+     "pctPtsVs50": 1.02,
+     "gold15Effect": 32,
+     "gold15Ci95": [
+      -244,
+      308
+     ],
+     "lateEffectLogit": 0.032,
+     "n742": 0,
+     "nSince0814": 330,
+     "nDecayedTrain": 635,
+     "pickRate4m": 0.226,
+     "banRate4m": 0.35,
+     "firstPhaseBanRate4m": 0.109,
+     "contestRate4m": 0.576,
+     "wr4m": 0.518,
+     "wr4mWilson": [
+      0.464,
+      0.572
+     ],
+     "contestRate742": 0.048,
+     "wr742": null,
+     "tier": "B"
+    },
+    {
+     "hero": "Alchemist",
+     "id": 73,
+     "winEffectLogit": 0.039,
+     "ci95": [
+      -0.239,
+      0.317
+     ],
+     "pctPtsVs50": 0.98,
+     "gold15Effect": 10,
+     "gold15Ci95": [
+      -292,
+      313
+     ],
+     "lateEffectLogit": 0.036,
+     "n742": 2,
+     "nSince0814": 24,
+     "nDecayedTrain": 112,
+     "pickRate4m": 0.016,
+     "banRate4m": 0.016,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.033,
+     "wr4m": 0.458,
+     "wr4mWilson": [
+      0.279,
+      0.649
+     ],
+     "contestRate742": 0.076,
+     "wr742": 0.5,
+     "tier": "B"
+    },
+    {
+     "hero": "Ring Master",
+     "id": 131,
+     "winEffectLogit": 0.039,
+     "ci95": [
+      -0.207,
+      0.285
+     ],
+     "pctPtsVs50": 0.98,
+     "gold15Effect": -20,
+     "gold15Ci95": [
+      -310,
+      270
+     ],
+     "lateEffectLogit": 0.044,
+     "n742": 15,
+     "nSince0814": 129,
+     "nDecayedTrain": 320,
+     "pickRate4m": 0.088,
+     "banRate4m": 0.012,
+     "firstPhaseBanRate4m": 0.002,
+     "contestRate4m": 0.101,
+     "wr4m": 0.465,
+     "wr4mWilson": [
+      0.381,
+      0.551
+     ],
+     "contestRate742": 0.162,
+     "wr742": 0.467,
+     "tier": "B"
+    },
+    {
+     "hero": "Io",
+     "id": 91,
+     "winEffectLogit": 0.036,
+     "ci95": [
+      -0.238,
+      0.309
+     ],
+     "pctPtsVs50": 0.89,
+     "gold15Effect": -16,
+     "gold15Ci95": [
+      -317,
+      284
+     ],
+     "lateEffectLogit": 0.04,
+     "n742": 4,
+     "nSince0814": 95,
+     "nDecayedTrain": 136,
+     "pickRate4m": 0.065,
+     "banRate4m": 0.157,
+     "firstPhaseBanRate4m": 0.114,
+     "contestRate4m": 0.222,
+     "wr4m": 0.568,
+     "wr4mWilson": [
+      0.468,
+      0.663
+     ],
+     "contestRate742": 0.19,
+     "wr742": 0.5,
+     "tier": "B"
+    },
+    {
+     "hero": "Dragon Knight",
+     "id": 49,
+     "winEffectLogit": 0.034,
+     "ci95": [
+      -0.197,
+      0.264
+     ],
+     "pctPtsVs50": 0.84,
+     "gold15Effect": -17,
+     "gold15Ci95": [
+      -298,
+      264
+     ],
+     "lateEffectLogit": 0.038,
+     "n742": 28,
+     "nSince0814": 370,
+     "nDecayedTrain": 500,
+     "pickRate4m": 0.254,
+     "banRate4m": 0.254,
+     "firstPhaseBanRate4m": 0.142,
+     "contestRate4m": 0.508,
+     "wr4m": 0.535,
+     "wr4mWilson": [
+      0.484,
+      0.585
+     ],
+     "contestRate742": 0.533,
+     "wr742": 0.536,
+     "tier": "B"
+    },
+    {
+     "hero": "Dark Willow",
+     "id": 119,
+     "winEffectLogit": 0.032,
+     "ci95": [
+      -0.187,
+      0.251
+     ],
+     "pctPtsVs50": 0.79,
+     "gold15Effect": 56,
+     "gold15Ci95": [
+      -216,
+      329
+     ],
+     "lateEffectLogit": 0.017,
+     "n742": 38,
+     "nSince0814": 656,
+     "nDecayedTrain": 707,
+     "pickRate4m": 0.45,
+     "banRate4m": 0.258,
+     "firstPhaseBanRate4m": 0.125,
+     "contestRate4m": 0.707,
+     "wr4m": 0.518,
+     "wr4mWilson": [
+      0.48,
+      0.556
+     ],
+     "contestRate742": 0.476,
+     "wr742": 0.553,
+     "tier": "B"
+    },
+    {
+     "hero": "Marci",
+     "id": 136,
+     "winEffectLogit": 0.032,
+     "ci95": [
+      -0.237,
+      0.301
+     ],
+     "pctPtsVs50": 0.81,
+     "gold15Effect": 122,
+     "gold15Ci95": [
+      -177,
+      421
+     ],
+     "lateEffectLogit": 0,
+     "n742": 2,
+     "nSince0814": 14,
+     "nDecayedTrain": 164,
+     "pickRate4m": 0.01,
+     "banRate4m": 0.005,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.014,
+     "wr4m": 0.286,
+     "wr4mWilson": [
+      0.117,
+      0.546
+     ],
+     "contestRate742": 0.019,
+     "wr742": 0.5,
+     "tier": "B"
+    },
+    {
+     "hero": "Clinkz",
+     "id": 56,
+     "winEffectLogit": 0.031,
+     "ci95": [
+      -0.237,
+      0.299
+     ],
+     "pctPtsVs50": 0.76,
+     "gold15Effect": -17,
+     "gold15Ci95": [
+      -316,
+      282
+     ],
+     "lateEffectLogit": 0.035,
+     "n742": 6,
+     "nSince0814": 90,
+     "nDecayedTrain": 164,
+     "pickRate4m": 0.062,
+     "banRate4m": 0.063,
+     "firstPhaseBanRate4m": 0.003,
+     "contestRate4m": 0.125,
+     "wr4m": 0.489,
+     "wr4mWilson": [
+      0.388,
+      0.59
+     ],
+     "contestRate742": 0.067,
+     "wr742": 0.667,
+     "tier": "B"
+    },
+    {
+     "hero": "Brewmaster",
+     "id": 78,
+     "winEffectLogit": 0.03,
+     "ci95": [
+      -0.22,
+      0.28
+     ],
+     "pctPtsVs50": 0.76,
+     "gold15Effect": 42,
+     "gold15Ci95": [
+      -249,
+      334
+     ],
+     "lateEffectLogit": 0.019,
+     "n742": 18,
+     "nSince0814": 230,
+     "nDecayedTrain": 284,
+     "pickRate4m": 0.158,
+     "banRate4m": 0.381,
+     "firstPhaseBanRate4m": 0.278,
+     "contestRate4m": 0.539,
+     "wr4m": 0.539,
+     "wr4mWilson": [
+      0.475,
+      0.602
+     ],
+     "contestRate742": 0.438,
+     "wr742": 0.389,
+     "tier": "B"
+    },
+    {
+     "hero": "Earthshaker",
+     "id": 7,
+     "winEffectLogit": 0.029,
+     "ci95": [
+      -0.218,
+      0.276
+     ],
+     "pctPtsVs50": 0.72,
+     "gold15Effect": -61,
+     "gold15Ci95": [
+      -352,
+      230
+     ],
+     "lateEffectLogit": 0.045,
+     "n742": 34,
+     "nSince0814": 200,
+     "nDecayedTrain": 293,
+     "pickRate4m": 0.137,
+     "banRate4m": 0.138,
+     "firstPhaseBanRate4m": 0.047,
+     "contestRate4m": 0.276,
+     "wr4m": 0.54,
+     "wr4mWilson": [
+      0.471,
+      0.608
+     ],
+     "contestRate742": 0.59,
+     "wr742": 0.559,
+     "tier": "B"
+    },
+    {
+     "hero": "Puck",
+     "id": 13,
+     "winEffectLogit": 0.029,
+     "ci95": [
+      -0.207,
+      0.266
+     ],
+     "pctPtsVs50": 0.74,
+     "gold15Effect": -43,
+     "gold15Ci95": [
+      -326,
+      241
+     ],
+     "lateEffectLogit": 0.041,
+     "n742": 7,
+     "nSince0814": 132,
+     "nDecayedTrain": 449,
+     "pickRate4m": 0.09,
+     "banRate4m": 0.221,
+     "firstPhaseBanRate4m": 0.061,
+     "contestRate4m": 0.311,
+     "wr4m": 0.47,
+     "wr4mWilson": [
+      0.387,
+      0.554
+     ],
+     "contestRate742": 0.2,
+     "wr742": 0.429,
+     "tier": "B"
+    },
+    {
+     "hero": "Viper",
+     "id": 47,
+     "winEffectLogit": 0.029,
+     "ci95": [
+      -0.228,
+      0.286
+     ],
+     "pctPtsVs50": 0.72,
+     "gold15Effect": 84,
+     "gold15Ci95": [
+      -211,
+      379
+     ],
+     "lateEffectLogit": 0.006,
+     "n742": 6,
+     "nSince0814": 110,
+     "nDecayedTrain": 234,
+     "pickRate4m": 0.075,
+     "banRate4m": 0.234,
+     "firstPhaseBanRate4m": 0.098,
+     "contestRate4m": 0.309,
+     "wr4m": 0.527,
+     "wr4mWilson": [
+      0.435,
+      0.618
+     ],
+     "contestRate742": 0.343,
+     "wr742": 0.5,
+     "tier": "B"
+    },
+    {
+     "hero": "Sven",
+     "id": 18,
+     "winEffectLogit": 0.027,
+     "ci95": [
+      -0.226,
+      0.281
+     ],
+     "pctPtsVs50": 0.69,
+     "gold15Effect": -48,
+     "gold15Ci95": [
+      -341,
+      246
+     ],
+     "lateEffectLogit": 0.04,
+     "n742": 9,
+     "nSince0814": 204,
+     "nDecayedTrain": 255,
+     "pickRate4m": 0.14,
+     "banRate4m": 0.13,
+     "firstPhaseBanRate4m": 0.004,
+     "contestRate4m": 0.269,
+     "wr4m": 0.539,
+     "wr4mWilson": [
+      0.471,
+      0.606
+     ],
+     "contestRate742": 0.162,
+     "wr742": 0.444,
+     "tier": "B"
+    },
+    {
+     "hero": "Broodmother",
+     "id": 61,
+     "winEffectLogit": 0.026,
+     "ci95": [
+      -0.271,
+      0.324
+     ],
+     "pctPtsVs50": 0.66,
+     "gold15Effect": 13,
+     "gold15Ci95": [
+      -295,
+      320
+     ],
+     "lateEffectLogit": 0.023,
+     "n742": 0,
+     "nSince0814": 10,
+     "nDecayedTrain": 37,
+     "pickRate4m": 0.007,
+     "banRate4m": 0.01,
+     "firstPhaseBanRate4m": 0.002,
+     "contestRate4m": 0.017,
+     "wr4m": 0.5,
+     "wr4mWilson": [
+      0.237,
+      0.763
+     ],
+     "contestRate742": 0.019,
+     "wr742": null,
+     "tier": "B"
+    },
+    {
+     "hero": "Centaur Warrunner",
+     "id": 96,
+     "winEffectLogit": 0.024,
+     "ci95": [
+      -0.213,
+      0.26
+     ],
+     "pctPtsVs50": 0.59,
+     "gold15Effect": 60,
+     "gold15Ci95": [
+      -223,
+      343
+     ],
+     "lateEffectLogit": 0.008,
+     "n742": 2,
+     "nSince0814": 217,
+     "nDecayedTrain": 458,
+     "pickRate4m": 0.149,
+     "banRate4m": 0.132,
+     "firstPhaseBanRate4m": 0.023,
+     "contestRate4m": 0.281,
+     "wr4m": 0.47,
+     "wr4mWilson": [
+      0.405,
+      0.536
+     ],
+     "contestRate742": 0.029,
+     "wr742": 0,
+     "tier": "B"
+    },
+    {
+     "hero": "Pugna",
+     "id": 45,
+     "winEffectLogit": 0.023,
+     "ci95": [
+      -0.25,
+      0.296
+     ],
+     "pctPtsVs50": 0.57,
+     "gold15Effect": -16,
+     "gold15Ci95": [
+      -317,
+      284
+     ],
+     "lateEffectLogit": 0.027,
+     "n742": 1,
+     "nSince0814": 15,
+     "nDecayedTrain": 137,
+     "pickRate4m": 0.01,
+     "banRate4m": 0.003,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.013,
+     "wr4m": 0.8,
+     "wr4mWilson": [
+      0.548,
+      0.93
+     ],
+     "contestRate742": 0.019,
+     "wr742": 1,
+     "tier": "B"
+    },
+    {
+     "hero": "Riki",
+     "id": 32,
+     "winEffectLogit": 0.019,
+     "ci95": [
+      -0.282,
+      0.321
+     ],
+     "pctPtsVs50": 0.48,
+     "gold15Effect": -4,
+     "gold15Ci95": [
+      -313,
+      304
+     ],
+     "lateEffectLogit": 0.021,
+     "n742": 7,
+     "nSince0814": 9,
+     "nDecayedTrain": 22,
+     "pickRate4m": 0.006,
+     "banRate4m": 0.009,
+     "firstPhaseBanRate4m": 0.002,
+     "contestRate4m": 0.015,
+     "wr4m": 0.556,
+     "wr4mWilson": [
+      0.267,
+      0.811
+     ],
+     "contestRate742": 0.181,
+     "wr742": 0.714,
+     "tier": "C"
+    },
+    {
+     "hero": "Magnus",
+     "id": 97,
+     "winEffectLogit": 0.019,
+     "ci95": [
+      -0.26,
+      0.297
+     ],
+     "pctPtsVs50": 0.47,
+     "gold15Effect": -41,
+     "gold15Ci95": [
+      -343,
+      262
+     ],
+     "lateEffectLogit": 0.03,
+     "n742": 18,
+     "nSince0814": 38,
+     "nDecayedTrain": 104,
+     "pickRate4m": 0.026,
+     "banRate4m": 0.033,
+     "firstPhaseBanRate4m": 0.024,
+     "contestRate4m": 0.059,
+     "wr4m": 0.553,
+     "wr4mWilson": [
+      0.397,
+      0.699
+     ],
+     "contestRate742": 0.533,
+     "wr742": 0.722,
+     "tier": "C"
+    },
+    {
+     "hero": "Morphling",
+     "id": 10,
+     "winEffectLogit": 0.017,
+     "ci95": [
+      -0.267,
+      0.302
+     ],
+     "pctPtsVs50": 0.43,
+     "gold15Effect": -32,
+     "gold15Ci95": [
+      -336,
+      272
+     ],
+     "lateEffectLogit": 0.026,
+     "n742": 0,
+     "nSince0814": 11,
+     "nDecayedTrain": 85,
+     "pickRate4m": 0.008,
+     "banRate4m": 0.005,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.013,
+     "wr4m": 0.636,
+     "wr4mWilson": [
+      0.354,
+      0.848
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Clockwerk",
+     "id": 51,
+     "winEffectLogit": 0.017,
+     "ci95": [
+      -0.221,
+      0.254
+     ],
+     "pctPtsVs50": 0.42,
+     "gold15Effect": 25,
+     "gold15Ci95": [
+      -260,
+      309
+     ],
+     "lateEffectLogit": 0.01,
+     "n742": 4,
+     "nSince0814": 204,
+     "nDecayedTrain": 435,
+     "pickRate4m": 0.14,
+     "banRate4m": 0.06,
+     "firstPhaseBanRate4m": 0.013,
+     "contestRate4m": 0.2,
+     "wr4m": 0.505,
+     "wr4mWilson": [
+      0.437,
+      0.573
+     ],
+     "contestRate742": 0.038,
+     "wr742": 0.25,
+     "tier": "C"
+    },
+    {
+     "hero": "Bloodseeker",
+     "id": 4,
+     "winEffectLogit": 0.015,
+     "ci95": [
+      -0.287,
+      0.317
+     ],
+     "pctPtsVs50": 0.38,
+     "gold15Effect": -10,
+     "gold15Ci95": [
+      -318,
+      298
+     ],
+     "lateEffectLogit": 0.018,
+     "n742": 1,
+     "nSince0814": 10,
+     "nDecayedTrain": 22,
+     "pickRate4m": 0.007,
+     "banRate4m": 0.009,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.016,
+     "wr4m": 0.6,
+     "wr4mWilson": [
+      0.313,
+      0.832
+     ],
+     "contestRate742": 0.019,
+     "wr742": 0,
+     "tier": "C"
+    },
+    {
+     "hero": "Juggernaut",
+     "id": 8,
+     "winEffectLogit": 0.015,
+     "ci95": [
+      -0.267,
+      0.298
+     ],
+     "pctPtsVs50": 0.38,
+     "gold15Effect": -16,
+     "gold15Ci95": [
+      -319,
+      288
+     ],
+     "lateEffectLogit": 0.02,
+     "n742": 0,
+     "nSince0814": 16,
+     "nDecayedTrain": 93,
+     "pickRate4m": 0.011,
+     "banRate4m": 0.005,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.016,
+     "wr4m": 0.625,
+     "wr4mWilson": [
+      0.386,
+      0.815
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Mirana",
+     "id": 9,
+     "winEffectLogit": 0.015,
+     "ci95": [
+      -0.229,
+      0.258
+     ],
+     "pctPtsVs50": 0.37,
+     "gold15Effect": -37,
+     "gold15Ci95": [
+      -325,
+      251
+     ],
+     "lateEffectLogit": 0.025,
+     "n742": 9,
+     "nSince0814": 363,
+     "nDecayedTrain": 356,
+     "pickRate4m": 0.249,
+     "banRate4m": 0.113,
+     "firstPhaseBanRate4m": 0.042,
+     "contestRate4m": 0.362,
+     "wr4m": 0.512,
+     "wr4mWilson": [
+      0.461,
+      0.563
+     ],
+     "contestRate742": 0.095,
+     "wr742": 0.556,
+     "tier": "C"
+    },
+    {
+     "hero": "Spirit Breaker",
+     "id": 71,
+     "winEffectLogit": 0.015,
+     "ci95": [
+      -0.256,
+      0.285
+     ],
+     "pctPtsVs50": 0.37,
+     "gold15Effect": -1,
+     "gold15Ci95": [
+      -301,
+      298
+     ],
+     "lateEffectLogit": 0.015,
+     "n742": 4,
+     "nSince0814": 69,
+     "nDecayedTrain": 150,
+     "pickRate4m": 0.047,
+     "banRate4m": 0.024,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.071,
+     "wr4m": 0.42,
+     "wr4mWilson": [
+      0.311,
+      0.538
+     ],
+     "contestRate742": 0.048,
+     "wr742": 0.5,
+     "tier": "C"
+    },
+    {
+     "hero": "Techies",
+     "id": 105,
+     "winEffectLogit": 0.015,
+     "ci95": [
+      -0.22,
+      0.249
+     ],
+     "pctPtsVs50": 0.37,
+     "gold15Effect": -9,
+     "gold15Ci95": [
+      -293,
+      274
+     ],
+     "lateEffectLogit": 0.017,
+     "n742": 24,
+     "nSince0814": 399,
+     "nDecayedTrain": 454,
+     "pickRate4m": 0.273,
+     "banRate4m": 0.39,
+     "firstPhaseBanRate4m": 0.321,
+     "contestRate4m": 0.663,
+     "wr4m": 0.516,
+     "wr4mWilson": [
+      0.467,
+      0.565
+     ],
+     "contestRate742": 0.4,
+     "wr742": 0.375,
+     "tier": "C"
+    },
+    {
+     "hero": "Luna",
+     "id": 48,
+     "winEffectLogit": 0.012,
+     "ci95": [
+      -0.248,
+      0.272
+     ],
+     "pctPtsVs50": 0.3,
+     "gold15Effect": -52,
+     "gold15Ci95": [
+      -348,
+      244
+     ],
+     "lateEffectLogit": 0.026,
+     "n742": 5,
+     "nSince0814": 104,
+     "nDecayedTrain": 214,
+     "pickRate4m": 0.071,
+     "banRate4m": 0.05,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.121,
+     "wr4m": 0.481,
+     "wr4mWilson": [
+      0.387,
+      0.576
+     ],
+     "contestRate742": 0.152,
+     "wr742": 0.6,
+     "tier": "C"
+    },
+    {
+     "hero": "Abaddon",
+     "id": 102,
+     "winEffectLogit": 0.012,
+     "ci95": [
+      -0.253,
+      0.276
+     ],
+     "pctPtsVs50": 0.3,
+     "gold15Effect": -25,
+     "gold15Ci95": [
+      -323,
+      273
+     ],
+     "lateEffectLogit": 0.019,
+     "n742": 18,
+     "nSince0814": 19,
+     "nDecayedTrain": 175,
+     "pickRate4m": 0.013,
+     "banRate4m": 0.023,
+     "firstPhaseBanRate4m": 0.016,
+     "contestRate4m": 0.036,
+     "wr4m": 0.474,
+     "wr4mWilson": [
+      0.273,
+      0.683
+     ],
+     "contestRate742": 0.495,
+     "wr742": 0.5,
+     "tier": "C"
+    },
+    {
+     "hero": "Phoenix",
+     "id": 110,
+     "winEffectLogit": 0.012,
+     "ci95": [
+      -0.236,
+      0.261
+     ],
+     "pctPtsVs50": 0.31,
+     "gold15Effect": -39,
+     "gold15Ci95": [
+      -330,
+      252
+     ],
+     "lateEffectLogit": 0.023,
+     "n742": 11,
+     "nSince0814": 43,
+     "nDecayedTrain": 308,
+     "pickRate4m": 0.029,
+     "banRate4m": 0.018,
+     "firstPhaseBanRate4m": 0.01,
+     "contestRate4m": 0.047,
+     "wr4m": 0.465,
+     "wr4mWilson": [
+      0.325,
+      0.611
+     ],
+     "contestRate742": 0.152,
+     "wr742": 0.545,
+     "tier": "C"
+    },
+    {
+     "hero": "Kez",
+     "id": 145,
+     "winEffectLogit": 0.008,
+     "ci95": [
+      -0.232,
+      0.249
+     ],
+     "pctPtsVs50": 0.21,
+     "gold15Effect": 79,
+     "gold15Ci95": [
+      -207,
+      366
+     ],
+     "lateEffectLogit": -0.013,
+     "n742": 30,
+     "nSince0814": 254,
+     "nDecayedTrain": 376,
+     "pickRate4m": 0.174,
+     "banRate4m": 0.217,
+     "firstPhaseBanRate4m": 0.049,
+     "contestRate4m": 0.391,
+     "wr4m": 0.528,
+     "wr4mWilson": [
+      0.466,
+      0.588
+     ],
+     "contestRate742": 0.571,
+     "wr742": 0.567,
+     "tier": "C"
+    },
+    {
+     "hero": "Gyrocopter",
+     "id": 72,
+     "winEffectLogit": 0.006,
+     "ci95": [
+      -0.25,
+      0.261
+     ],
+     "pctPtsVs50": 0.15,
+     "gold15Effect": 79,
+     "gold15Ci95": [
+      -215,
+      373
+     ],
+     "lateEffectLogit": -0.015,
+     "n742": 4,
+     "nSince0814": 75,
+     "nDecayedTrain": 249,
+     "pickRate4m": 0.051,
+     "banRate4m": 0.044,
+     "firstPhaseBanRate4m": 0.019,
+     "contestRate4m": 0.095,
+     "wr4m": 0.547,
+     "wr4mWilson": [
+      0.434,
+      0.654
+     ],
+     "contestRate742": 0.048,
+     "wr742": 0.5,
+     "tier": "C"
+    },
+    {
+     "hero": "Terrorblade",
+     "id": 109,
+     "winEffectLogit": 0.006,
+     "ci95": [
+      -0.241,
+      0.253
+     ],
+     "pctPtsVs50": 0.15,
+     "gold15Effect": 6,
+     "gold15Ci95": [
+      -283,
+      296
+     ],
+     "lateEffectLogit": 0.004,
+     "n742": 8,
+     "nSince0814": 194,
+     "nDecayedTrain": 322,
+     "pickRate4m": 0.133,
+     "banRate4m": 0.214,
+     "firstPhaseBanRate4m": 0.012,
+     "contestRate4m": 0.347,
+     "wr4m": 0.495,
+     "wr4mWilson": [
+      0.425,
+      0.565
+     ],
+     "contestRate742": 0.238,
+     "wr742": 0.375,
+     "tier": "C"
+    },
+    {
+     "hero": "Ursa",
+     "id": 70,
+     "winEffectLogit": 0.003,
+     "ci95": [
+      -0.251,
+      0.257
+     ],
+     "pctPtsVs50": 0.08,
+     "gold15Effect": -18,
+     "gold15Ci95": [
+      -311,
+      275
+     ],
+     "lateEffectLogit": 0.008,
+     "n742": 1,
+     "nSince0814": 84,
+     "nDecayedTrain": 259,
+     "pickRate4m": 0.058,
+     "banRate4m": 0.093,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.15,
+     "wr4m": 0.524,
+     "wr4mWilson": [
+      0.418,
+      0.627
+     ],
+     "contestRate742": 0.114,
+     "wr742": 0,
+     "tier": "C"
+    },
+    {
+     "hero": "Sniper",
+     "id": 35,
+     "winEffectLogit": 0.002,
+     "ci95": [
+      -0.283,
+      0.288
+     ],
+     "pctPtsVs50": 0.06,
+     "gold15Effect": 8,
+     "gold15Ci95": [
+      -296,
+      312
+     ],
+     "lateEffectLogit": 0,
+     "n742": 7,
+     "nSince0814": 11,
+     "nDecayedTrain": 78,
+     "pickRate4m": 0.008,
+     "banRate4m": 0.01,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.017,
+     "wr4m": 0.636,
+     "wr4mWilson": [
+      0.354,
+      0.848
+     ],
+     "contestRate742": 0.095,
+     "wr742": 0.714,
+     "tier": "C"
+    },
+    {
+     "hero": "Timbersaw",
+     "id": 98,
+     "winEffectLogit": 0.001,
+     "ci95": [
+      -0.239,
+      0.24
+     ],
+     "pctPtsVs50": 0.02,
+     "gold15Effect": -65,
+     "gold15Ci95": [
+      -351,
+      221
+     ],
+     "lateEffectLogit": 0.018,
+     "n742": 7,
+     "nSince0814": 222,
+     "nDecayedTrain": 407,
+     "pickRate4m": 0.152,
+     "banRate4m": 0.254,
+     "firstPhaseBanRate4m": 0.077,
+     "contestRate4m": 0.406,
+     "wr4m": 0.495,
+     "wr4mWilson": [
+      0.43,
+      0.561
+     ],
+     "contestRate742": 0.362,
+     "wr742": 0.571,
+     "tier": "C"
+    },
+    {
+     "hero": "Nature's Prophet",
+     "id": 53,
+     "winEffectLogit": -0.002,
+     "ci95": [
+      -0.242,
+      0.237
+     ],
+     "pctPtsVs50": -0.06,
+     "gold15Effect": 158,
+     "gold15Ci95": [
+      -128,
+      444
+     ],
+     "lateEffectLogit": -0.045,
+     "n742": 6,
+     "nSince0814": 279,
+     "nDecayedTrain": 411,
+     "pickRate4m": 0.191,
+     "banRate4m": 0.326,
+     "firstPhaseBanRate4m": 0.2,
+     "contestRate4m": 0.517,
+     "wr4m": 0.491,
+     "wr4mWilson": [
+      0.433,
+      0.549
+     ],
+     "contestRate742": 0.219,
+     "wr742": 0.167,
+     "tier": "C"
+    },
+    {
+     "hero": "Witch Doctor",
+     "id": 30,
+     "winEffectLogit": -0.003,
+     "ci95": [
+      -0.242,
+      0.235
+     ],
+     "pctPtsVs50": -0.09,
+     "gold15Effect": 23,
+     "gold15Ci95": [
+      -264,
+      309
+     ],
+     "lateEffectLogit": -0.01,
+     "n742": 34,
+     "nSince0814": 377,
+     "nDecayedTrain": 386,
+     "pickRate4m": 0.258,
+     "banRate4m": 0.145,
+     "firstPhaseBanRate4m": 0.088,
+     "contestRate4m": 0.403,
+     "wr4m": 0.525,
+     "wr4mWilson": [
+      0.475,
+      0.575
+     ],
+     "contestRate742": 0.476,
+     "wr742": 0.471,
+     "tier": "C"
+    },
+    {
+     "hero": "Enchantress",
+     "id": 58,
+     "winEffectLogit": -0.003,
+     "ci95": [
+      -0.261,
+      0.256
+     ],
+     "pctPtsVs50": -0.07,
+     "gold15Effect": 43,
+     "gold15Ci95": [
+      -252,
+      339
+     ],
+     "lateEffectLogit": -0.014,
+     "n742": 12,
+     "nSince0814": 80,
+     "nDecayedTrain": 220,
+     "pickRate4m": 0.055,
+     "banRate4m": 0.047,
+     "firstPhaseBanRate4m": 0.023,
+     "contestRate4m": 0.102,
+     "wr4m": 0.5,
+     "wr4mWilson": [
+      0.393,
+      0.607
+     ],
+     "contestRate742": 0.371,
+     "wr742": 0.417,
+     "tier": "C"
+    },
+    {
+     "hero": "Lycan",
+     "id": 77,
+     "winEffectLogit": -0.006,
+     "ci95": [
+      -0.265,
+      0.253
+     ],
+     "pctPtsVs50": -0.15,
+     "gold15Effect": 17,
+     "gold15Ci95": [
+      -278,
+      313
+     ],
+     "lateEffectLogit": -0.011,
+     "n742": 17,
+     "nSince0814": 150,
+     "nDecayedTrain": 218,
+     "pickRate4m": 0.103,
+     "banRate4m": 0.302,
+     "firstPhaseBanRate4m": 0.196,
+     "contestRate4m": 0.404,
+     "wr4m": 0.527,
+     "wr4mWilson": [
+      0.447,
+      0.605
+     ],
+     "contestRate742": 0.714,
+     "wr742": 0.235,
+     "tier": "C"
+    },
+    {
+     "hero": "Anti-Mage",
+     "id": 1,
+     "winEffectLogit": -0.007,
+     "ci95": [
+      -0.279,
+      0.266
+     ],
+     "pctPtsVs50": -0.17,
+     "gold15Effect": 30,
+     "gold15Ci95": [
+      -270,
+      331
+     ],
+     "lateEffectLogit": -0.015,
+     "n742": 5,
+     "nSince0814": 114,
+     "nDecayedTrain": 137,
+     "pickRate4m": 0.078,
+     "banRate4m": 0.173,
+     "firstPhaseBanRate4m": 0.037,
+     "contestRate4m": 0.252,
+     "wr4m": 0.474,
+     "wr4mWilson": [
+      0.384,
+      0.565
+     ],
+     "contestRate742": 0.324,
+     "wr742": 0.4,
+     "tier": "C"
+    },
+    {
+     "hero": "Huskar",
+     "id": 59,
+     "winEffectLogit": -0.007,
+     "ci95": [
+      -0.285,
+      0.271
+     ],
+     "pctPtsVs50": -0.18,
+     "gold15Effect": 51,
+     "gold15Ci95": [
+      -251,
+      353
+     ],
+     "lateEffectLogit": -0.021,
+     "n742": 5,
+     "nSince0814": 37,
+     "nDecayedTrain": 115,
+     "pickRate4m": 0.025,
+     "banRate4m": 0.096,
+     "firstPhaseBanRate4m": 0.034,
+     "contestRate4m": 0.121,
+     "wr4m": 0.568,
+     "wr4mWilson": [
+      0.409,
+      0.713
+     ],
+     "contestRate742": 0.124,
+     "wr742": 0.2,
+     "tier": "C"
+    },
+    {
+     "hero": "Phantom Lancer",
+     "id": 12,
+     "winEffectLogit": -0.009,
+     "ci95": [
+      -0.292,
+      0.273
+     ],
+     "pctPtsVs50": -0.23,
+     "gold15Effect": -63,
+     "gold15Ci95": [
+      -366,
+      241
+     ],
+     "lateEffectLogit": 0.007,
+     "n742": 5,
+     "nSince0814": 67,
+     "nDecayedTrain": 91,
+     "pickRate4m": 0.046,
+     "banRate4m": 0.066,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.112,
+     "wr4m": 0.493,
+     "wr4mWilson": [
+      0.377,
+      0.609
+     ],
+     "contestRate742": 0.152,
+     "wr742": 0.4,
+     "tier": "C"
+    },
+    {
+     "hero": "Dawnbreaker",
+     "id": 135,
+     "winEffectLogit": -0.012,
+     "ci95": [
+      -0.262,
+      0.237
+     ],
+     "pctPtsVs50": -0.31,
+     "gold15Effect": 35,
+     "gold15Ci95": [
+      -256,
+      326
+     ],
+     "lateEffectLogit": -0.022,
+     "n742": 5,
+     "nSince0814": 134,
+     "nDecayedTrain": 304,
+     "pickRate4m": 0.092,
+     "banRate4m": 0.147,
+     "firstPhaseBanRate4m": 0.029,
+     "contestRate4m": 0.239,
+     "wr4m": 0.493,
+     "wr4mWilson": [
+      0.409,
+      0.576
+     ],
+     "contestRate742": 0.095,
+     "wr742": 0.8,
+     "tier": "C"
+    },
+    {
+     "hero": "Ancient Apparition",
+     "id": 68,
+     "winEffectLogit": -0.013,
+     "ci95": [
+      -0.297,
+      0.271
+     ],
+     "pctPtsVs50": -0.33,
+     "gold15Effect": -53,
+     "gold15Ci95": [
+      -357,
+      251
+     ],
+     "lateEffectLogit": 0.001,
+     "n742": 13,
+     "nSince0814": 24,
+     "nDecayedTrain": 85,
+     "pickRate4m": 0.016,
+     "banRate4m": 0.012,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.028,
+     "wr4m": 0.5,
+     "wr4mWilson": [
+      0.314,
+      0.686
+     ],
+     "contestRate742": 0.19,
+     "wr742": 0.462,
+     "tier": "C"
+    },
+    {
+     "hero": "Nyx Assassin",
+     "id": 88,
+     "winEffectLogit": -0.013,
+     "ci95": [
+      -0.281,
+      0.255
+     ],
+     "pctPtsVs50": -0.33,
+     "gold15Effect": -94,
+     "gold15Ci95": [
+      -393,
+      205
+     ],
+     "lateEffectLogit": 0.012,
+     "n742": 6,
+     "nSince0814": 103,
+     "nDecayedTrain": 164,
+     "pickRate4m": 0.071,
+     "banRate4m": 0.051,
+     "firstPhaseBanRate4m": 0.016,
+     "contestRate4m": 0.121,
+     "wr4m": 0.466,
+     "wr4mWilson": [
+      0.373,
+      0.562
+     ],
+     "contestRate742": 0.124,
+     "wr742": 0.333,
+     "tier": "C"
+    },
+    {
+     "hero": "Shadow Fiend",
+     "id": 11,
+     "winEffectLogit": -0.014,
+     "ci95": [
+      -0.256,
+      0.228
+     ],
+     "pctPtsVs50": -0.35,
+     "gold15Effect": 222,
+     "gold15Ci95": [
+      -64,
+      509
+     ],
+     "lateEffectLogit": -0.073,
+     "n742": 0,
+     "nSince0814": 130,
+     "nDecayedTrain": 394,
+     "pickRate4m": 0.089,
+     "banRate4m": 0.121,
+     "firstPhaseBanRate4m": 0.061,
+     "contestRate4m": 0.21,
+     "wr4m": 0.4,
+     "wr4mWilson": [
+      0.32,
+      0.486
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Death Prophet",
+     "id": 43,
+     "winEffectLogit": -0.014,
+     "ci95": [
+      -0.292,
+      0.264
+     ],
+     "pctPtsVs50": -0.35,
+     "gold15Effect": 50,
+     "gold15Ci95": [
+      -253,
+      352
+     ],
+     "lateEffectLogit": -0.027,
+     "n742": 6,
+     "nSince0814": 73,
+     "nDecayedTrain": 109,
+     "pickRate4m": 0.05,
+     "banRate4m": 0.036,
+     "firstPhaseBanRate4m": 0.021,
+     "contestRate4m": 0.086,
+     "wr4m": 0.534,
+     "wr4mWilson": [
+      0.421,
+      0.644
+     ],
+     "contestRate742": 0.171,
+     "wr742": 0.333,
+     "tier": "C"
+    },
+    {
+     "hero": "Pudge",
+     "id": 14,
+     "winEffectLogit": -0.015,
+     "ci95": [
+      -0.287,
+      0.258
+     ],
+     "pctPtsVs50": -0.37,
+     "gold15Effect": 16,
+     "gold15Ci95": [
+      -284,
+      316
+     ],
+     "lateEffectLogit": -0.019,
+     "n742": 1,
+     "nSince0814": 45,
+     "nDecayedTrain": 142,
+     "pickRate4m": 0.031,
+     "banRate4m": 0.012,
+     "firstPhaseBanRate4m": 0.002,
+     "contestRate4m": 0.042,
+     "wr4m": 0.467,
+     "wr4mWilson": [
+      0.329,
+      0.609
+     ],
+     "contestRate742": 0.01,
+     "wr742": 0,
+     "tier": "C"
+    },
+    {
+     "hero": "Lion",
+     "id": 26,
+     "winEffectLogit": -0.016,
+     "ci95": [
+      -0.271,
+      0.239
+     ],
+     "pctPtsVs50": -0.4,
+     "gold15Effect": -64,
+     "gold15Ci95": [
+      -358,
+      230
+     ],
+     "lateEffectLogit": 0.001,
+     "n742": 0,
+     "nSince0814": 57,
+     "nDecayedTrain": 254,
+     "pickRate4m": 0.039,
+     "banRate4m": 0.014,
+     "firstPhaseBanRate4m": 0.009,
+     "contestRate4m": 0.053,
+     "wr4m": 0.404,
+     "wr4mWilson": [
+      0.286,
+      0.533
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Phantom Assassin",
+     "id": 44,
+     "winEffectLogit": -0.016,
+     "ci95": [
+      -0.315,
+      0.283
+     ],
+     "pctPtsVs50": -0.4,
+     "gold15Effect": -17,
+     "gold15Ci95": [
+      -324,
+      291
+     ],
+     "lateEffectLogit": -0.012,
+     "n742": 6,
+     "nSince0814": 7,
+     "nDecayedTrain": 30,
+     "pickRate4m": 0.005,
+     "banRate4m": 0.008,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.012,
+     "wr4m": 0.429,
+     "wr4mWilson": [
+      0.158,
+      0.75
+     ],
+     "contestRate742": 0.162,
+     "wr742": 0.5,
+     "tier": "C"
+    },
+    {
+     "hero": "Dazzle",
+     "id": 50,
+     "winEffectLogit": -0.016,
+     "ci95": [
+      -0.26,
+      0.228
+     ],
+     "pctPtsVs50": -0.39,
+     "gold15Effect": 38,
+     "gold15Ci95": [
+      -251,
+      327
+     ],
+     "lateEffectLogit": -0.026,
+     "n742": 19,
+     "nSince0814": 282,
+     "nDecayedTrain": 338,
+     "pickRate4m": 0.193,
+     "banRate4m": 0.182,
+     "firstPhaseBanRate4m": 0.076,
+     "contestRate4m": 0.376,
+     "wr4m": 0.465,
+     "wr4mWilson": [
+      0.407,
+      0.523
+     ],
+     "contestRate742": 0.41,
+     "wr742": 0.421,
+     "tier": "C"
+    },
+    {
+     "hero": "Chaos Knight",
+     "id": 81,
+     "winEffectLogit": -0.016,
+     "ci95": [
+      -0.31,
+      0.278
+     ],
+     "pctPtsVs50": -0.39,
+     "gold15Effect": -9,
+     "gold15Ci95": [
+      -315,
+      298
+     ],
+     "lateEffectLogit": -0.013,
+     "n742": 16,
+     "nSince0814": 30,
+     "nDecayedTrain": 45,
+     "pickRate4m": 0.021,
+     "banRate4m": 0.018,
+     "firstPhaseBanRate4m": 0.005,
+     "contestRate4m": 0.038,
+     "wr4m": 0.533,
+     "wr4mWilson": [
+      0.361,
+      0.698
+     ],
+     "contestRate742": 0.324,
+     "wr742": 0.563,
+     "tier": "C"
+    },
+    {
+     "hero": "Batrider",
+     "id": 65,
+     "winEffectLogit": -0.017,
+     "ci95": [
+      -0.266,
+      0.232
+     ],
+     "pctPtsVs50": -0.43,
+     "gold15Effect": 46,
+     "gold15Ci95": [
+      -245,
+      338
+     ],
+     "lateEffectLogit": -0.03,
+     "n742": 23,
+     "nSince0814": 64,
+     "nDecayedTrain": 287,
+     "pickRate4m": 0.044,
+     "banRate4m": 0.043,
+     "firstPhaseBanRate4m": 0.015,
+     "contestRate4m": 0.087,
+     "wr4m": 0.391,
+     "wr4mWilson": [
+      0.281,
+      0.513
+     ],
+     "contestRate742": 0.524,
+     "wr742": 0.435,
+     "tier": "C"
+    },
+    {
+     "hero": "Slark",
+     "id": 93,
+     "winEffectLogit": -0.02,
+     "ci95": [
+      -0.279,
+      0.239
+     ],
+     "pctPtsVs50": -0.49,
+     "gold15Effect": 26,
+     "gold15Ci95": [
+      -270,
+      321
+     ],
+     "lateEffectLogit": -0.026,
+     "n742": 21,
+     "nSince0814": 184,
+     "nDecayedTrain": 210,
+     "pickRate4m": 0.126,
+     "banRate4m": 0.353,
+     "firstPhaseBanRate4m": 0.141,
+     "contestRate4m": 0.479,
+     "wr4m": 0.543,
+     "wr4mWilson": [
+      0.471,
+      0.614
+     ],
+     "contestRate742": 0.524,
+     "wr742": 0.381,
+     "tier": "C"
+    },
+    {
+     "hero": "Tidehunter",
+     "id": 29,
+     "winEffectLogit": -0.021,
+     "ci95": [
+      -0.272,
+      0.23
+     ],
+     "pctPtsVs50": -0.52,
+     "gold15Effect": -37,
+     "gold15Ci95": [
+      -329,
+      255
+     ],
+     "lateEffectLogit": -0.011,
+     "n742": 5,
+     "nSince0814": 83,
+     "nDecayedTrain": 283,
+     "pickRate4m": 0.057,
+     "banRate4m": 0.042,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.099,
+     "wr4m": 0.53,
+     "wr4mWilson": [
+      0.424,
+      0.634
+     ],
+     "contestRate742": 0.143,
+     "wr742": 0.6,
+     "tier": "C"
+    },
+    {
+     "hero": "Ogre Magi",
+     "id": 84,
+     "winEffectLogit": -0.023,
+     "ci95": [
+      -0.307,
+      0.261
+     ],
+     "pctPtsVs50": -0.56,
+     "gold15Effect": -5,
+     "gold15Ci95": [
+      -309,
+      299
+     ],
+     "lateEffectLogit": -0.021,
+     "n742": 0,
+     "nSince0814": 12,
+     "nDecayedTrain": 85,
+     "pickRate4m": 0.008,
+     "banRate4m": 0.001,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.009,
+     "wr4m": 0.333,
+     "wr4mWilson": [
+      0.138,
+      0.609
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Dark Seer",
+     "id": 55,
+     "winEffectLogit": -0.025,
+     "ci95": [
+      -0.276,
+      0.227
+     ],
+     "pctPtsVs50": -0.62,
+     "gold15Effect": -43,
+     "gold15Ci95": [
+      -335,
+      249
+     ],
+     "lateEffectLogit": -0.013,
+     "n742": 9,
+     "nSince0814": 231,
+     "nDecayedTrain": 278,
+     "pickRate4m": 0.158,
+     "banRate4m": 0.253,
+     "firstPhaseBanRate4m": 0.104,
+     "contestRate4m": 0.411,
+     "wr4m": 0.472,
+     "wr4mWilson": [
+      0.408,
+      0.536
+     ],
+     "contestRate742": 0.2,
+     "wr742": 0.556,
+     "tier": "C"
+    },
+    {
+     "hero": "Storm Spirit",
+     "id": 17,
+     "winEffectLogit": -0.027,
+     "ci95": [
+      -0.264,
+      0.21
+     ],
+     "pctPtsVs50": -0.67,
+     "gold15Effect": -74,
+     "gold15Ci95": [
+      -359,
+      211
+     ],
+     "lateEffectLogit": -0.007,
+     "n742": 16,
+     "nSince0814": 131,
+     "nDecayedTrain": 425,
+     "pickRate4m": 0.09,
+     "banRate4m": 0.095,
+     "firstPhaseBanRate4m": 0.012,
+     "contestRate4m": 0.185,
+     "wr4m": 0.489,
+     "wr4mWilson": [
+      0.405,
+      0.573
+     ],
+     "contestRate742": 0.295,
+     "wr742": 0.438,
+     "tier": "C"
+    },
+    {
+     "hero": "Slardar",
+     "id": 28,
+     "winEffectLogit": -0.027,
+     "ci95": [
+      -0.27,
+      0.216
+     ],
+     "pctPtsVs50": -0.67,
+     "gold15Effect": 44,
+     "gold15Ci95": [
+      -244,
+      331
+     ],
+     "lateEffectLogit": -0.038,
+     "n742": 5,
+     "nSince0814": 121,
+     "nDecayedTrain": 371,
+     "pickRate4m": 0.083,
+     "banRate4m": 0.077,
+     "firstPhaseBanRate4m": 0.012,
+     "contestRate4m": 0.16,
+     "wr4m": 0.388,
+     "wr4mWilson": [
+      0.306,
+      0.477
+     ],
+     "contestRate742": 0.152,
+     "wr742": 0.6,
+     "tier": "C"
+    },
+    {
+     "hero": "Doom",
+     "id": 69,
+     "winEffectLogit": -0.027,
+     "ci95": [
+      -0.265,
+      0.211
+     ],
+     "pctPtsVs50": -0.68,
+     "gold15Effect": 29,
+     "gold15Ci95": [
+      -256,
+      314
+     ],
+     "lateEffectLogit": -0.035,
+     "n742": 8,
+     "nSince0814": 305,
+     "nDecayedTrain": 422,
+     "pickRate4m": 0.209,
+     "banRate4m": 0.391,
+     "firstPhaseBanRate4m": 0.105,
+     "contestRate4m": 0.6,
+     "wr4m": 0.498,
+     "wr4mWilson": [
+      0.443,
+      0.554
+     ],
+     "contestRate742": 0.438,
+     "wr742": 0.25,
+     "tier": "C"
+    },
+    {
+     "hero": "Silencer",
+     "id": 75,
+     "winEffectLogit": -0.028,
+     "ci95": [
+      -0.299,
+      0.242
+     ],
+     "pctPtsVs50": -0.7,
+     "gold15Effect": -45,
+     "gold15Ci95": [
+      -345,
+      255
+     ],
+     "lateEffectLogit": -0.016,
+     "n742": 2,
+     "nSince0814": 11,
+     "nDecayedTrain": 150,
+     "pickRate4m": 0.008,
+     "banRate4m": 0.006,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.014,
+     "wr4m": 0.545,
+     "wr4mWilson": [
+      0.28,
+      0.787
+     ],
+     "contestRate742": 0.057,
+     "wr742": 1,
+     "tier": "C"
+    },
+    {
+     "hero": "Kunkka",
+     "id": 23,
+     "winEffectLogit": -0.029,
+     "ci95": [
+      -0.313,
+      0.254
+     ],
+     "pctPtsVs50": -0.73,
+     "gold15Effect": 30,
+     "gold15Ci95": [
+      -274,
+      334
+     ],
+     "lateEffectLogit": -0.037,
+     "n742": 3,
+     "nSince0814": 12,
+     "nDecayedTrain": 89,
+     "pickRate4m": 0.008,
+     "banRate4m": 0.003,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.012,
+     "wr4m": 0.167,
+     "wr4mWilson": [
+      0.047,
+      0.448
+     ],
+     "contestRate742": 0.029,
+     "wr742": 0.333,
+     "tier": "C"
+    },
+    {
+     "hero": "Hoodwink",
+     "id": 123,
+     "winEffectLogit": -0.031,
+     "ci95": [
+      -0.243,
+      0.18
+     ],
+     "pctPtsVs50": -0.79,
+     "gold15Effect": 156,
+     "gold15Ci95": [
+      -108,
+      419
+     ],
+     "lateEffectLogit": -0.073,
+     "n742": 22,
+     "nSince0814": 649,
+     "nDecayedTrain": 988,
+     "pickRate4m": 0.445,
+     "banRate4m": 0.245,
+     "firstPhaseBanRate4m": 0.125,
+     "contestRate4m": 0.69,
+     "wr4m": 0.47,
+     "wr4mWilson": [
+      0.432,
+      0.508
+     ],
+     "contestRate742": 0.314,
+     "wr742": 0.455,
+     "tier": "C"
+    },
+    {
+     "hero": "Tiny",
+     "id": 19,
+     "winEffectLogit": -0.033,
+     "ci95": [
+      -0.264,
+      0.198
+     ],
+     "pctPtsVs50": -0.83,
+     "gold15Effect": -147,
+     "gold15Ci95": [
+      -427,
+      133
+     ],
+     "lateEffectLogit": 0.006,
+     "n742": 9,
+     "nSince0814": 192,
+     "nDecayedTrain": 528,
+     "pickRate4m": 0.132,
+     "banRate4m": 0.163,
+     "firstPhaseBanRate4m": 0.021,
+     "contestRate4m": 0.295,
+     "wr4m": 0.448,
+     "wr4mWilson": [
+      0.379,
+      0.519
+     ],
+     "contestRate742": 0.2,
+     "wr742": 0.556,
+     "tier": "C"
+    },
+    {
+     "hero": "Rubick",
+     "id": 86,
+     "winEffectLogit": -0.033,
+     "ci95": [
+      -0.263,
+      0.197
+     ],
+     "pctPtsVs50": -0.82,
+     "gold15Effect": -101,
+     "gold15Ci95": [
+      -381,
+      178
+     ],
+     "lateEffectLogit": -0.006,
+     "n742": 18,
+     "nSince0814": 276,
+     "nDecayedTrain": 539,
+     "pickRate4m": 0.189,
+     "banRate4m": 0.055,
+     "firstPhaseBanRate4m": 0.014,
+     "contestRate4m": 0.244,
+     "wr4m": 0.504,
+     "wr4mWilson": [
+      0.445,
+      0.562
+     ],
+     "contestRate742": 0.248,
+     "wr742": 0.5,
+     "tier": "C"
+    },
+    {
+     "hero": "Templar Assassin",
+     "id": 46,
+     "winEffectLogit": -0.034,
+     "ci95": [
+      -0.3,
+      0.232
+     ],
+     "pctPtsVs50": -0.85,
+     "gold15Effect": -18,
+     "gold15Ci95": [
+      -316,
+      280
+     ],
+     "lateEffectLogit": -0.029,
+     "n742": 0,
+     "nSince0814": 36,
+     "nDecayedTrain": 179,
+     "pickRate4m": 0.025,
+     "banRate4m": 0.02,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.045,
+     "wr4m": 0.444,
+     "wr4mWilson": [
+      0.295,
+      0.604
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Jakiro",
+     "id": 64,
+     "winEffectLogit": -0.036,
+     "ci95": [
+      -0.278,
+      0.207
+     ],
+     "pctPtsVs50": -0.89,
+     "gold15Effect": 45,
+     "gold15Ci95": [
+      -243,
+      333
+     ],
+     "lateEffectLogit": -0.048,
+     "n742": 8,
+     "nSince0814": 40,
+     "nDecayedTrain": 364,
+     "pickRate4m": 0.027,
+     "banRate4m": 0.001,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.029,
+     "wr4m": 0.5,
+     "wr4mWilson": [
+      0.352,
+      0.648
+     ],
+     "contestRate742": 0.076,
+     "wr742": 0.5,
+     "tier": "C"
+    },
+    {
+     "hero": "Grimstroke",
+     "id": 121,
+     "winEffectLogit": -0.039,
+     "ci95": [
+      -0.306,
+      0.228
+     ],
+     "pctPtsVs50": -0.98,
+     "gold15Effect": -75,
+     "gold15Ci95": [
+      -374,
+      223
+     ],
+     "lateEffectLogit": -0.019,
+     "n742": 20,
+     "nSince0814": 67,
+     "nDecayedTrain": 164,
+     "pickRate4m": 0.046,
+     "banRate4m": 0.038,
+     "firstPhaseBanRate4m": 0.019,
+     "contestRate4m": 0.084,
+     "wr4m": 0.433,
+     "wr4mWilson": [
+      0.321,
+      0.552
+     ],
+     "contestRate742": 0.238,
+     "wr742": 0.35,
+     "tier": "C"
+    },
+    {
+     "hero": "Lich",
+     "id": 31,
+     "winEffectLogit": -0.041,
+     "ci95": [
+      -0.309,
+      0.228
+     ],
+     "pctPtsVs50": -1.02,
+     "gold15Effect": -53,
+     "gold15Ci95": [
+      -352,
+      246
+     ],
+     "lateEffectLogit": -0.026,
+     "n742": 1,
+     "nSince0814": 38,
+     "nDecayedTrain": 161,
+     "pickRate4m": 0.026,
+     "banRate4m": 0.003,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.029,
+     "wr4m": 0.474,
+     "wr4mWilson": [
+      0.325,
+      0.627
+     ],
+     "contestRate742": 0.01,
+     "wr742": 0,
+     "tier": "C"
+    },
+    {
+     "hero": "Muerta",
+     "id": 138,
+     "winEffectLogit": -0.041,
+     "ci95": [
+      -0.307,
+      0.225
+     ],
+     "pctPtsVs50": -1.03,
+     "gold15Effect": -26,
+     "gold15Ci95": [
+      -324,
+      272
+     ],
+     "lateEffectLogit": -0.034,
+     "n742": 2,
+     "nSince0814": 15,
+     "nDecayedTrain": 180,
+     "pickRate4m": 0.01,
+     "banRate4m": 0.007,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.017,
+     "wr4m": 0.4,
+     "wr4mWilson": [
+      0.198,
+      0.643
+     ],
+     "contestRate742": 0.019,
+     "wr742": 0,
+     "tier": "C"
+    },
+    {
+     "hero": "Queen of Pain",
+     "id": 39,
+     "winEffectLogit": -0.043,
+     "ci95": [
+      -0.294,
+      0.208
+     ],
+     "pctPtsVs50": -1.08,
+     "gold15Effect": 1,
+     "gold15Ci95": [
+      -290,
+      293
+     ],
+     "lateEffectLogit": -0.044,
+     "n742": 7,
+     "nSince0814": 27,
+     "nDecayedTrain": 288,
+     "pickRate4m": 0.019,
+     "banRate4m": 0.019,
+     "firstPhaseBanRate4m": 0.002,
+     "contestRate4m": 0.037,
+     "wr4m": 0.481,
+     "wr4mWilson": [
+      0.307,
+      0.66
+     ],
+     "contestRate742": 0.229,
+     "wr742": 0.429,
+     "tier": "C"
+    },
+    {
+     "hero": "Lifestealer",
+     "id": 54,
+     "winEffectLogit": -0.044,
+     "ci95": [
+      -0.3,
+      0.211
+     ],
+     "pctPtsVs50": -1.11,
+     "gold15Effect": -180,
+     "gold15Ci95": [
+      -474,
+      114
+     ],
+     "lateEffectLogit": 0.004,
+     "n742": 2,
+     "nSince0814": 160,
+     "nDecayedTrain": 251,
+     "pickRate4m": 0.11,
+     "banRate4m": 0.254,
+     "firstPhaseBanRate4m": 0.014,
+     "contestRate4m": 0.364,
+     "wr4m": 0.456,
+     "wr4mWilson": [
+      0.381,
+      0.534
+     ],
+     "contestRate742": 0.105,
+     "wr742": 0,
+     "tier": "C"
+    },
+    {
+     "hero": "Spectre",
+     "id": 67,
+     "winEffectLogit": -0.045,
+     "ci95": [
+      -0.338,
+      0.248
+     ],
+     "pctPtsVs50": -1.12,
+     "gold15Effect": -36,
+     "gold15Ci95": [
+      -342,
+      271
+     ],
+     "lateEffectLogit": -0.035,
+     "n742": 0,
+     "nSince0814": 22,
+     "nDecayedTrain": 49,
+     "pickRate4m": 0.015,
+     "banRate4m": 0.021,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.036,
+     "wr4m": 0.364,
+     "wr4mWilson": [
+      0.197,
+      0.57
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Tusk",
+     "id": 100,
+     "winEffectLogit": -0.046,
+     "ci95": [
+      -0.28,
+      0.187
+     ],
+     "pctPtsVs50": -1.16,
+     "gold15Effect": 52,
+     "gold15Ci95": [
+      -230,
+      334
+     ],
+     "lateEffectLogit": -0.06,
+     "n742": 7,
+     "nSince0814": 105,
+     "nDecayedTrain": 487,
+     "pickRate4m": 0.072,
+     "banRate4m": 0.04,
+     "firstPhaseBanRate4m": 0.006,
+     "contestRate4m": 0.112,
+     "wr4m": 0.4,
+     "wr4mWilson": [
+      0.311,
+      0.496
+     ],
+     "contestRate742": 0.067,
+     "wr742": 0.429,
+     "tier": "C"
+    },
+    {
+     "hero": "Crystal Maiden",
+     "id": 5,
+     "winEffectLogit": -0.049,
+     "ci95": [
+      -0.342,
+      0.245
+     ],
+     "pctPtsVs50": -1.21,
+     "gold15Effect": 6,
+     "gold15Ci95": [
+      -301,
+      312
+     ],
+     "lateEffectLogit": -0.05,
+     "n742": 0,
+     "nSince0814": 17,
+     "nDecayedTrain": 49,
+     "pickRate4m": 0.012,
+     "banRate4m": 0.003,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.014,
+     "wr4m": 0.412,
+     "wr4mWilson": [
+      0.216,
+      0.64
+     ],
+     "contestRate742": 0.01,
+     "wr742": null,
+     "tier": "C"
+    },
+    {
+     "hero": "Disruptor",
+     "id": 87,
+     "winEffectLogit": -0.05,
+     "ci95": [
+      -0.301,
+      0.2
+     ],
+     "pctPtsVs50": -1.26,
+     "gold15Effect": -26,
+     "gold15Ci95": [
+      -318,
+      265
+     ],
+     "lateEffectLogit": -0.043,
+     "n742": 1,
+     "nSince0814": 67,
+     "nDecayedTrain": 302,
+     "pickRate4m": 0.046,
+     "banRate4m": 0.014,
+     "firstPhaseBanRate4m": 0.003,
+     "contestRate4m": 0.06,
+     "wr4m": 0.313,
+     "wr4mWilson": [
+      0.215,
+      0.432
+     ],
+     "contestRate742": 0.029,
+     "wr742": 0,
+     "tier": "C-"
+    },
+    {
+     "hero": "Weaver",
+     "id": 63,
+     "winEffectLogit": -0.054,
+     "ci95": [
+      -0.331,
+      0.222
+     ],
+     "pctPtsVs50": -1.36,
+     "gold15Effect": 26,
+     "gold15Ci95": [
+      -276,
+      328
+     ],
+     "lateEffectLogit": -0.061,
+     "n742": 10,
+     "nSince0814": 19,
+     "nDecayedTrain": 115,
+     "pickRate4m": 0.013,
+     "banRate4m": 0.01,
+     "firstPhaseBanRate4m": 0.002,
+     "contestRate4m": 0.023,
+     "wr4m": 0.421,
+     "wr4mWilson": [
+      0.231,
+      0.637
+     ],
+     "contestRate742": 0.171,
+     "wr742": 0.4,
+     "tier": "C-"
+    },
+    {
+     "hero": "Snapfire",
+     "id": 128,
+     "winEffectLogit": -0.054,
+     "ci95": [
+      -0.295,
+      0.187
+     ],
+     "pctPtsVs50": -1.35,
+     "gold15Effect": -25,
+     "gold15Ci95": [
+      -312,
+      261
+     ],
+     "lateEffectLogit": -0.047,
+     "n742": 0,
+     "nSince0814": 61,
+     "nDecayedTrain": 396,
+     "pickRate4m": 0.042,
+     "banRate4m": 0.027,
+     "firstPhaseBanRate4m": 0.003,
+     "contestRate4m": 0.069,
+     "wr4m": 0.426,
+     "wr4mWilson": [
+      0.31,
+      0.551
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C-"
+    },
+    {
+     "hero": "Bristleback",
+     "id": 99,
+     "winEffectLogit": -0.056,
+     "ci95": [
+      -0.321,
+      0.209
+     ],
+     "pctPtsVs50": -1.41,
+     "gold15Effect": -12,
+     "gold15Ci95": [
+      -310,
+      286
+     ],
+     "lateEffectLogit": -0.053,
+     "n742": 8,
+     "nSince0814": 26,
+     "nDecayedTrain": 179,
+     "pickRate4m": 0.018,
+     "banRate4m": 0.01,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.028,
+     "wr4m": 0.423,
+     "wr4mWilson": [
+      0.255,
+      0.611
+     ],
+     "contestRate742": 0.114,
+     "wr742": 0.5,
+     "tier": "C-"
+    },
+    {
+     "hero": "Necrophos",
+     "id": 36,
+     "winEffectLogit": -0.064,
+     "ci95": [
+      -0.318,
+      0.191
+     ],
+     "pctPtsVs50": -1.59,
+     "gold15Effect": 79,
+     "gold15Ci95": [
+      -214,
+      372
+     ],
+     "lateEffectLogit": -0.085,
+     "n742": 3,
+     "nSince0814": 201,
+     "nDecayedTrain": 264,
+     "pickRate4m": 0.138,
+     "banRate4m": 0.351,
+     "firstPhaseBanRate4m": 0.159,
+     "contestRate4m": 0.489,
+     "wr4m": 0.453,
+     "wr4mWilson": [
+      0.385,
+      0.522
+     ],
+     "contestRate742": 0.124,
+     "wr742": 0.333,
+     "tier": "C-"
+    },
+    {
+     "hero": "Warlock",
+     "id": 37,
+     "winEffectLogit": -0.065,
+     "ci95": [
+      -0.316,
+      0.186
+     ],
+     "pctPtsVs50": -1.63,
+     "gold15Effect": -45,
+     "gold15Ci95": [
+      -337,
+      247
+     ],
+     "lateEffectLogit": -0.053,
+     "n742": 18,
+     "nSince0814": 53,
+     "nDecayedTrain": 276,
+     "pickRate4m": 0.036,
+     "banRate4m": 0.016,
+     "firstPhaseBanRate4m": 0.005,
+     "contestRate4m": 0.052,
+     "wr4m": 0.491,
+     "wr4mWilson": [
+      0.361,
+      0.621
+     ],
+     "contestRate742": 0.286,
+     "wr742": 0.556,
+     "tier": "C-"
+    },
+    {
+     "hero": "Pangolier",
+     "id": 120,
+     "winEffectLogit": -0.065,
+     "ci95": [
+      -0.291,
+      0.162
+     ],
+     "pctPtsVs50": -1.62,
+     "gold15Effect": -32,
+     "gold15Ci95": [
+      -309,
+      245
+     ],
+     "lateEffectLogit": -0.056,
+     "n742": 22,
+     "nSince0814": 368,
+     "nDecayedTrain": 590,
+     "pickRate4m": 0.252,
+     "banRate4m": 0.21,
+     "firstPhaseBanRate4m": 0.043,
+     "contestRate4m": 0.463,
+     "wr4m": 0.492,
+     "wr4mWilson": [
+      0.441,
+      0.543
+     ],
+     "contestRate742": 0.362,
+     "wr742": 0.455,
+     "tier": "C-"
+    },
+    {
+     "hero": "Undying",
+     "id": 85,
+     "winEffectLogit": -0.072,
+     "ci95": [
+      -0.323,
+      0.18
+     ],
+     "pctPtsVs50": -1.79,
+     "gold15Effect": 17,
+     "gold15Ci95": [
+      -275,
+      308
+     ],
+     "lateEffectLogit": -0.076,
+     "n742": 1,
+     "nSince0814": 134,
+     "nDecayedTrain": 288,
+     "pickRate4m": 0.092,
+     "banRate4m": 0.099,
+     "firstPhaseBanRate4m": 0.046,
+     "contestRate4m": 0.191,
+     "wr4m": 0.403,
+     "wr4mWilson": [
+      0.324,
+      0.488
+     ],
+     "contestRate742": 0.01,
+     "wr742": 0,
+     "tier": "C-"
+    },
+    {
+     "hero": "Skywrath Mage",
+     "id": 101,
+     "winEffectLogit": -0.074,
+     "ci95": [
+      -0.346,
+      0.199
+     ],
+     "pctPtsVs50": -1.84,
+     "gold15Effect": -6,
+     "gold15Ci95": [
+      -307,
+      294
+     ],
+     "lateEffectLogit": -0.072,
+     "n742": 0,
+     "nSince0814": 18,
+     "nDecayedTrain": 142,
+     "pickRate4m": 0.012,
+     "banRate4m": 0.001,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.013,
+     "wr4m": 0.444,
+     "wr4mWilson": [
+      0.246,
+      0.663
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C-"
+    },
+    {
+     "hero": "Lina",
+     "id": 25,
+     "winEffectLogit": -0.075,
+     "ci95": [
+      -0.341,
+      0.191
+     ],
+     "pctPtsVs50": -1.87,
+     "gold15Effect": -18,
+     "gold15Ci95": [
+      -316,
+      280
+     ],
+     "lateEffectLogit": -0.07,
+     "n742": 0,
+     "nSince0814": 152,
+     "nDecayedTrain": 179,
+     "pickRate4m": 0.104,
+     "banRate4m": 0.162,
+     "firstPhaseBanRate4m": 0.118,
+     "contestRate4m": 0.266,
+     "wr4m": 0.428,
+     "wr4mWilson": [
+      0.352,
+      0.507
+     ],
+     "contestRate742": 0,
+     "wr742": null,
+     "tier": "C-"
+    },
+    {
+     "hero": "Beastmaster",
+     "id": 38,
+     "winEffectLogit": -0.077,
+     "ci95": [
+      -0.316,
+      0.162
+     ],
+     "pctPtsVs50": -1.93,
+     "gold15Effect": 132,
+     "gold15Ci95": [
+      -154,
+      418
+     ],
+     "lateEffectLogit": -0.112,
+     "n742": 24,
+     "nSince0814": 138,
+     "nDecayedTrain": 393,
+     "pickRate4m": 0.095,
+     "banRate4m": 0.225,
+     "firstPhaseBanRate4m": 0.101,
+     "contestRate4m": 0.319,
+     "wr4m": 0.464,
+     "wr4mWilson": [
+      0.383,
+      0.547
+     ],
+     "contestRate742": 0.743,
+     "wr742": 0.375,
+     "tier": "C-"
+    },
+    {
+     "hero": "Sand King",
+     "id": 16,
+     "winEffectLogit": -0.078,
+     "ci95": [
+      -0.331,
+      0.176
+     ],
+     "pctPtsVs50": -1.94,
+     "gold15Effect": -53,
+     "gold15Ci95": [
+      -347,
+      240
+     ],
+     "lateEffectLogit": -0.064,
+     "n742": 31,
+     "nSince0814": 138,
+     "nDecayedTrain": 243,
+     "pickRate4m": 0.095,
+     "banRate4m": 0.075,
+     "firstPhaseBanRate4m": 0.016,
+     "contestRate4m": 0.169,
+     "wr4m": 0.442,
+     "wr4mWilson": [
+      0.362,
+      0.525
+     ],
+     "contestRate742": 0.467,
+     "wr742": 0.452,
+     "tier": "C-"
+    },
+    {
+     "hero": "Drow Ranger",
+     "id": 6,
+     "winEffectLogit": -0.086,
+     "ci95": [
+      -0.359,
+      0.187
+     ],
+     "pctPtsVs50": -2.15,
+     "gold15Effect": 3,
+     "gold15Ci95": [
+      -297,
+      304
+     ],
+     "lateEffectLogit": -0.087,
+     "n742": 1,
+     "nSince0814": 32,
+     "nDecayedTrain": 141,
+     "pickRate4m": 0.022,
+     "banRate4m": 0.022,
+     "firstPhaseBanRate4m": 0.006,
+     "contestRate4m": 0.044,
+     "wr4m": 0.406,
+     "wr4mWilson": [
+      0.255,
+      0.577
+     ],
+     "contestRate742": 0.01,
+     "wr742": 0,
+     "tier": "C-"
+    },
+    {
+     "hero": "Mars",
+     "id": 129,
+     "winEffectLogit": -0.087,
+     "ci95": [
+      -0.333,
+      0.159
+     ],
+     "pctPtsVs50": -2.17,
+     "gold15Effect": -80,
+     "gold15Ci95": [
+      -369,
+      210
+     ],
+     "lateEffectLogit": -0.066,
+     "n742": 9,
+     "nSince0814": 37,
+     "nDecayedTrain": 326,
+     "pickRate4m": 0.025,
+     "banRate4m": 0.015,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.04,
+     "wr4m": 0.486,
+     "wr4mWilson": [
+      0.334,
+      0.641
+     ],
+     "contestRate742": 0.152,
+     "wr742": 0.444,
+     "tier": "C-"
+    },
+    {
+     "hero": "Underlord",
+     "id": 108,
+     "winEffectLogit": -0.091,
+     "ci95": [
+      -0.342,
+      0.16
+     ],
+     "pctPtsVs50": -2.27,
+     "gold15Effect": -114,
+     "gold15Ci95": [
+      -406,
+      178
+     ],
+     "lateEffectLogit": -0.06,
+     "n742": 3,
+     "nSince0814": 122,
+     "nDecayedTrain": 292,
+     "pickRate4m": 0.084,
+     "banRate4m": 0.107,
+     "firstPhaseBanRate4m": 0.008,
+     "contestRate4m": 0.191,
+     "wr4m": 0.377,
+     "wr4mWilson": [
+      0.296,
+      0.466
+     ],
+     "contestRate742": 0.067,
+     "wr742": 1,
+     "tier": "C-"
+    },
+    {
+     "hero": "Void Spirit",
+     "id": 126,
+     "winEffectLogit": -0.103,
+     "ci95": [
+      -0.354,
+      0.147
+     ],
+     "pctPtsVs50": -2.58,
+     "gold15Effect": -42,
+     "gold15Ci95": [
+      -335,
+      250
+     ],
+     "lateEffectLogit": -0.092,
+     "n742": 19,
+     "nSince0814": 76,
+     "nDecayedTrain": 278,
+     "pickRate4m": 0.052,
+     "banRate4m": 0.021,
+     "firstPhaseBanRate4m": 0,
+     "contestRate4m": 0.073,
+     "wr4m": 0.434,
+     "wr4mWilson": [
+      0.329,
+      0.546
+     ],
+     "contestRate742": 0.257,
+     "wr742": 0.474,
+     "tier": "C-"
+    },
+    {
+     "hero": "Axe",
+     "id": 2,
+     "winEffectLogit": -0.132,
+     "ci95": [
+      -0.375,
+      0.112
+     ],
+     "pctPtsVs50": -3.29,
+     "gold15Effect": 31,
+     "gold15Ci95": [
+      -257,
+      318
+     ],
+     "lateEffectLogit": -0.14,
+     "n742": 3,
+     "nSince0814": 125,
+     "nDecayedTrain": 370,
+     "pickRate4m": 0.086,
+     "banRate4m": 0.074,
+     "firstPhaseBanRate4m": 0.001,
+     "contestRate4m": 0.16,
+     "wr4m": 0.408,
+     "wr4mWilson": [
+      0.326,
+      0.496
+     ],
+     "contestRate742": 0.038,
+     "wr742": 0,
+     "tier": "C-"
+    }
+   ]
+  },
+  "pickBanPriority": {
+   "tag": "b (descriptive only)",
+   "note": "contest = picks + bans per game since 2026-08-14 (pro, non-excluded). Priority is what teams do, not proven value.",
+   "top20": [
+    {
+     "hero": "Bounty Hunter",
+     "contestRate4m": 0.833,
+     "firstPhaseBanRate4m": 0.715,
+     "pickRate4m": 0.094,
+     "contestRate742": 0.771,
+     "winEffectLogit": 0.051,
+     "tier": "B"
+    },
+    {
+     "hero": "Lone Druid",
+     "contestRate4m": 0.722,
+     "firstPhaseBanRate4m": 0.505,
+     "pickRate4m": 0.121,
+     "contestRate742": 0.4,
+     "winEffectLogit": 0.12,
+     "tier": "A"
+    },
+    {
+     "hero": "Dark Willow",
+     "contestRate4m": 0.707,
+     "firstPhaseBanRate4m": 0.125,
+     "pickRate4m": 0.45,
+     "contestRate742": 0.476,
+     "winEffectLogit": 0.032,
+     "tier": "B"
+    },
+    {
+     "hero": "Hoodwink",
+     "contestRate4m": 0.69,
+     "firstPhaseBanRate4m": 0.125,
+     "pickRate4m": 0.445,
+     "contestRate742": 0.314,
+     "winEffectLogit": -0.031,
+     "tier": "C"
+    },
+    {
+     "hero": "Enigma",
+     "contestRate4m": 0.689,
+     "firstPhaseBanRate4m": 0.482,
+     "pickRate4m": 0.103,
+     "contestRate742": 0.619,
+     "winEffectLogit": 0.12,
+     "tier": "A"
+    },
+    {
+     "hero": "Techies",
+     "contestRate4m": 0.663,
+     "firstPhaseBanRate4m": 0.321,
+     "pickRate4m": 0.273,
+     "contestRate742": 0.4,
+     "winEffectLogit": 0.015,
+     "tier": "C"
+    },
+    {
+     "hero": "Earth Spirit",
+     "contestRate4m": 0.649,
+     "firstPhaseBanRate4m": 0.32,
+     "pickRate4m": 0.225,
+     "contestRate742": 0.105,
+     "winEffectLogit": 0.067,
+     "tier": "B"
+    },
+    {
+     "hero": "Doom",
+     "contestRate4m": 0.6,
+     "firstPhaseBanRate4m": 0.105,
+     "pickRate4m": 0.209,
+     "contestRate742": 0.438,
+     "winEffectLogit": -0.027,
+     "tier": "C"
+    },
+    {
+     "hero": "Largo",
+     "contestRate4m": 0.588,
+     "firstPhaseBanRate4m": 0.289,
+     "pickRate4m": 0.164,
+     "contestRate742": 0.448,
+     "winEffectLogit": 0.138,
+     "tier": "A"
+    },
+    {
+     "hero": "Ember Spirit",
+     "contestRate4m": 0.576,
+     "firstPhaseBanRate4m": 0.109,
+     "pickRate4m": 0.226,
+     "contestRate742": 0.048,
+     "winEffectLogit": 0.041,
+     "tier": "B"
+    },
+    {
+     "hero": "Winter Wyvern",
+     "contestRate4m": 0.563,
+     "firstPhaseBanRate4m": 0.166,
+     "pickRate4m": 0.308,
+     "contestRate742": 0.124,
+     "winEffectLogit": 0.074,
+     "tier": "B"
+    },
+    {
+     "hero": "Brewmaster",
+     "contestRate4m": 0.539,
+     "firstPhaseBanRate4m": 0.278,
+     "pickRate4m": 0.158,
+     "contestRate742": 0.438,
+     "winEffectLogit": 0.03,
+     "tier": "B"
+    },
+    {
+     "hero": "Windranger",
+     "contestRate4m": 0.531,
+     "firstPhaseBanRate4m": 0.038,
+     "pickRate4m": 0.372,
+     "contestRate742": 0.533,
+     "winEffectLogit": 0.073,
+     "tier": "B"
+    },
+    {
+     "hero": "Nature's Prophet",
+     "contestRate4m": 0.517,
+     "firstPhaseBanRate4m": 0.2,
+     "pickRate4m": 0.191,
+     "contestRate742": 0.219,
+     "winEffectLogit": -0.002,
+     "tier": "C"
+    },
+    {
+     "hero": "Dragon Knight",
+     "contestRate4m": 0.508,
+     "firstPhaseBanRate4m": 0.142,
+     "pickRate4m": 0.254,
+     "contestRate742": 0.533,
+     "winEffectLogit": 0.034,
+     "tier": "B"
+    },
+    {
+     "hero": "Necrophos",
+     "contestRate4m": 0.489,
+     "firstPhaseBanRate4m": 0.159,
+     "pickRate4m": 0.138,
+     "contestRate742": 0.124,
+     "winEffectLogit": -0.064,
+     "tier": "C-"
+    },
+    {
+     "hero": "Slark",
+     "contestRate4m": 0.479,
+     "firstPhaseBanRate4m": 0.141,
+     "pickRate4m": 0.126,
+     "contestRate742": 0.524,
+     "winEffectLogit": -0.02,
+     "tier": "C"
+    },
+    {
+     "hero": "Keeper of the Light",
+     "contestRate4m": 0.474,
+     "firstPhaseBanRate4m": 0.297,
+     "pickRate4m": 0.108,
+     "contestRate742": 0.133,
+     "winEffectLogit": 0.075,
+     "tier": "B"
+    },
+    {
+     "hero": "Pangolier",
+     "contestRate4m": 0.463,
+     "firstPhaseBanRate4m": 0.043,
+     "pickRate4m": 0.252,
+     "contestRate742": 0.362,
+     "winEffectLogit": -0.065,
+     "tier": "C-"
+    },
+    {
+     "hero": "Dark Seer",
+     "contestRate4m": 0.411,
+     "firstPhaseBanRate4m": 0.104,
+     "pickRate4m": 0.158,
+     "contestRate742": 0.2,
+     "winEffectLogit": -0.025,
+     "tier": "C"
+    }
+   ],
+   "underratedByContest": []
+  },
+  "earlyVsLate": {
+   "tag": "b (descriptive only)",
+   "predictiveNote": "gold-model draft part tracks the real 15-min lead (corr ~0.17-0.27) but NOT wins after strength (corr with strength residual +0.03 tune, -0.06 eval): early-heavy drafts do not win more. Show as style, not as edge.",
+   "kappaLogitPer1kGold15": 0.268,
+   "note": "gold15Effect = hero's effect on the radiant-perspective gold lead at 15 min (on top of strength). lateEffect = win effect minus kappa x gold effect (what the hero adds after minute 15).",
+   "earlyHeroes": [
+    {
+     "hero": "Shadow Fiend",
+     "gold15Effect": 222,
+     "gold15Ci95": [
+      -64,
+      509
+     ],
+     "lateEffectLogit": -0.073,
+     "nSince0814": 130
+    },
+    {
+     "hero": "Nature's Prophet",
+     "gold15Effect": 158,
+     "gold15Ci95": [
+      -128,
+      444
+     ],
+     "lateEffectLogit": -0.045,
+     "nSince0814": 279
+    },
+    {
+     "hero": "Hoodwink",
+     "gold15Effect": 156,
+     "gold15Ci95": [
+      -108,
+      419
+     ],
+     "lateEffectLogit": -0.073,
+     "nSince0814": 649
+    },
+    {
+     "hero": "Beastmaster",
+     "gold15Effect": 132,
+     "gold15Ci95": [
+      -154,
+      418
+     ],
+     "lateEffectLogit": -0.112,
+     "nSince0814": 138
+    },
+    {
+     "hero": "Bane",
+     "gold15Effect": 98,
+     "gold15Ci95": [
+      -190,
+      386
+     ],
+     "lateEffectLogit": 0.036,
+     "nSince0814": 174
+    },
+    {
+     "hero": "Lone Druid",
+     "gold15Effect": 95,
+     "gold15Ci95": [
+      -201,
+      391
+     ],
+     "lateEffectLogit": 0.095,
+     "nSince0814": 177
+    },
+    {
+     "hero": "Viper",
+     "gold15Effect": 84,
+     "gold15Ci95": [
+      -211,
+      379
+     ],
+     "lateEffectLogit": 0.006,
+     "nSince0814": 110
+    },
+    {
+     "hero": "Kez",
+     "gold15Effect": 79,
+     "gold15Ci95": [
+      -207,
+      366
+     ],
+     "lateEffectLogit": -0.013,
+     "nSince0814": 254
+    },
+    {
+     "hero": "Gyrocopter",
+     "gold15Effect": 79,
+     "gold15Ci95": [
+      -215,
+      373
+     ],
+     "lateEffectLogit": -0.015,
+     "nSince0814": 75
+    },
+    {
+     "hero": "Necrophos",
+     "gold15Effect": 79,
+     "gold15Ci95": [
+      -214,
+      372
+     ],
+     "lateEffectLogit": -0.085,
+     "nSince0814": 201
+    },
+    {
+     "hero": "Treant Protector",
+     "gold15Effect": 74,
+     "gold15Ci95": [
+      -224,
+      372
+     ],
+     "lateEffectLogit": 0.154,
+     "nSince0814": 17
+    },
+    {
+     "hero": "Enigma",
+     "gold15Effect": 72,
+     "gold15Ci95": [
+      -225,
+      369
+     ],
+     "lateEffectLogit": 0.101,
+     "nSince0814": 150
+    }
+   ],
+   "lateHeroes": [
+    {
+     "hero": "Treant Protector",
+     "lateEffectLogit": 0.154,
+     "gold15Effect": 74,
+     "nSince0814": 17
+    },
+    {
+     "hero": "Largo",
+     "lateEffectLogit": 0.154,
+     "gold15Effect": -63,
+     "nSince0814": 239
+    },
+    {
+     "hero": "Invoker",
+     "lateEffectLogit": 0.122,
+     "gold15Effect": -41,
+     "nSince0814": 191
+    },
+    {
+     "hero": "Monkey King",
+     "lateEffectLogit": 0.104,
+     "gold15Effect": 63,
+     "nSince0814": 47
+    },
+    {
+     "hero": "Enigma",
+     "lateEffectLogit": 0.101,
+     "gold15Effect": 72,
+     "nSince0814": 150
+    },
+    {
+     "hero": "Lone Druid",
+     "lateEffectLogit": 0.095,
+     "gold15Effect": 95,
+     "nSince0814": 177
+    },
+    {
+     "hero": "Shadow Demon",
+     "lateEffectLogit": 0.089,
+     "gold15Effect": 18,
+     "nSince0814": 106
+    },
+    {
+     "hero": "Winter Wyvern",
+     "lateEffectLogit": 0.084,
+     "gold15Effect": -36,
+     "nSince0814": 449
+    },
+    {
+     "hero": "Primal Beast",
+     "lateEffectLogit": 0.072,
+     "gold15Effect": -54,
+     "nSince0814": 34
+    },
+    {
+     "hero": "Keeper of the Light",
+     "lateEffectLogit": 0.066,
+     "gold15Effect": 36,
+     "nSince0814": 158
+    },
+    {
+     "hero": "Earth Spirit",
+     "lateEffectLogit": 0.065,
+     "gold15Effect": 6,
+     "nSince0814": 329
+    },
+    {
+     "hero": "Naga Siren",
+     "lateEffectLogit": 0.063,
+     "gold15Effect": 3,
+     "nSince0814": 29
+    }
+   ]
+  },
+  "teamIdentity": {
+   "tag": "b (descriptive only)",
+   "window": "2026-08-14..2026-11-29",
+   "stability": {
+    "teamsChecked": 10,
+    "top5ComfortJaccardHalves": 0.212,
+    "top5BannedVsJaccardHalves": 0.173
+   },
+   "teams": [
+    {
+     "team": "Team Yandex",
+     "id": 9823272,
+     "games": 100,
+     "wins": 67,
+     "strengthLogit": 2.104,
+     "comfortHeroes": [
+      {
+       "hero": "Windranger",
+       "g": 25,
+       "w": 18,
+       "wr": 0.72
+      },
+      {
+       "hero": "Winter Wyvern",
+       "g": 20,
+       "w": 16,
+       "wr": 0.8
+      },
+      {
+       "hero": "Nature's Prophet",
+       "g": 19,
+       "w": 11,
+       "wr": 0.579
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 19,
+       "w": 16,
+       "wr": 0.842
+      },
+      {
+       "hero": "Kez",
+       "g": 17,
+       "w": 12,
+       "wr": 0.706
+      },
+      {
+       "hero": "Techies",
+       "g": 17,
+       "w": 14,
+       "wr": 0.824
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Bounty Hunter",
+       "n": 47,
+       "perGame": 0.47
+      },
+      {
+       "hero": "Necrophos",
+       "n": 41,
+       "perGame": 0.41
+      },
+      {
+       "hero": "Nature's Prophet",
+       "n": 40,
+       "perGame": 0.4
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 35,
+       "perGame": 0.35
+      },
+      {
+       "hero": "Doom",
+       "n": 33,
+       "perGame": 0.33
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Enigma",
+       "n": 38,
+       "perGame": 0.38
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 30,
+       "perGame": 0.3
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 22,
+       "perGame": 0.22
+      }
+     ],
+     "howTheyLose": {
+      "losses": 33,
+      "withGold15": 33,
+      "behind2kAt15": 12,
+      "levelAt15": 13,
+      "ahead2kAt15ButLost": 8,
+      "avgLossMinutes": 45.82
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "TEAM VISION",
+     "id": 9572001,
+     "games": 18,
+     "wins": 12,
+     "strengthLogit": 2.028,
+     "comfortHeroes": [
+      {
+       "hero": "Dark Willow",
+       "g": 7,
+       "w": 5,
+       "wr": 0.714
+      },
+      {
+       "hero": "Earth Spirit",
+       "g": 6,
+       "w": 6,
+       "wr": 1
+      },
+      {
+       "hero": "Enchantress",
+       "g": 5,
+       "w": 4,
+       "wr": 0.8
+      },
+      {
+       "hero": "Nature's Prophet",
+       "g": 5,
+       "w": 3,
+       "wr": 0.6
+      },
+      {
+       "hero": "Slardar",
+       "g": 5,
+       "w": 2,
+       "wr": 0.4
+      },
+      {
+       "hero": "Doom",
+       "g": 4,
+       "w": 4,
+       "wr": 1
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Keeper of the Light",
+       "n": 11,
+       "perGame": 0.611
+      },
+      {
+       "hero": "Nature's Prophet",
+       "n": 10,
+       "perGame": 0.556
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 10,
+       "perGame": 0.556
+      },
+      {
+       "hero": "Treant Protector",
+       "n": 9,
+       "perGame": 0.5
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 9,
+       "perGame": 0.5
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Bane",
+       "n": 10,
+       "perGame": 0.556
+      },
+      {
+       "hero": "Treant Protector",
+       "n": 8,
+       "perGame": 0.444
+      },
+      {
+       "hero": "Winter Wyvern",
+       "n": 5,
+       "perGame": 0.278
+      }
+     ],
+     "howTheyLose": {
+      "losses": 6,
+      "withGold15": 6,
+      "behind2kAt15": 2,
+      "levelAt15": 1,
+      "ahead2kAt15ButLost": 3,
+      "avgLossMinutes": 46.81
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "PARIVISION",
+     "id": 9824702,
+     "games": 69,
+     "wins": 46,
+     "strengthLogit": 2.028,
+     "comfortHeroes": [
+      {
+       "hero": "Rubick",
+       "g": 21,
+       "w": 17,
+       "wr": 0.81
+      },
+      {
+       "hero": "Winter Wyvern",
+       "g": 15,
+       "w": 11,
+       "wr": 0.733
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 13,
+       "w": 9,
+       "wr": 0.692
+      },
+      {
+       "hero": "Witch Doctor",
+       "g": 12,
+       "w": 8,
+       "wr": 0.667
+      },
+      {
+       "hero": "Brewmaster",
+       "g": 11,
+       "w": 8,
+       "wr": 0.727
+      },
+      {
+       "hero": "Dragon Knight",
+       "g": 11,
+       "w": 10,
+       "wr": 0.909
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Lone Druid",
+       "n": 36,
+       "perGame": 0.522
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 30,
+       "perGame": 0.435
+      },
+      {
+       "hero": "Io",
+       "n": 28,
+       "perGame": 0.406
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 27,
+       "perGame": 0.391
+      },
+      {
+       "hero": "Nature's Prophet",
+       "n": 20,
+       "perGame": 0.29
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Bounty Hunter",
+       "n": 28,
+       "perGame": 0.406
+      },
+      {
+       "hero": "Enigma",
+       "n": 24,
+       "perGame": 0.348
+      },
+      {
+       "hero": "Slark",
+       "n": 16,
+       "perGame": 0.232
+      }
+     ],
+     "howTheyLose": {
+      "losses": 23,
+      "withGold15": 23,
+      "behind2kAt15": 8,
+      "levelAt15": 10,
+      "ahead2kAt15ButLost": 5,
+      "avgLossMinutes": 44.98
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Team Spirit",
+     "id": 7119388,
+     "games": 89,
+     "wins": 58,
+     "strengthLogit": 2,
+     "comfortHeroes": [
+      {
+       "hero": "Hoodwink",
+       "g": 34,
+       "w": 24,
+       "wr": 0.706
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 24,
+       "w": 18,
+       "wr": 0.75
+      },
+      {
+       "hero": "Sand King",
+       "g": 18,
+       "w": 14,
+       "wr": 0.778
+      },
+      {
+       "hero": "Techies",
+       "g": 18,
+       "w": 11,
+       "wr": 0.611
+      },
+      {
+       "hero": "Witch Doctor",
+       "g": 16,
+       "w": 11,
+       "wr": 0.688
+      },
+      {
+       "hero": "Pangolier",
+       "g": 15,
+       "w": 9,
+       "wr": 0.6
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Earth Spirit",
+       "n": 38,
+       "perGame": 0.427
+      },
+      {
+       "hero": "Slark",
+       "n": 38,
+       "perGame": 0.427
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 34,
+       "perGame": 0.382
+      },
+      {
+       "hero": "Bane",
+       "n": 26,
+       "perGame": 0.292
+      },
+      {
+       "hero": "Techies",
+       "n": 25,
+       "perGame": 0.281
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Lone Druid",
+       "n": 60,
+       "perGame": 0.674
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 39,
+       "perGame": 0.438
+      },
+      {
+       "hero": "Enigma",
+       "n": 34,
+       "perGame": 0.382
+      }
+     ],
+     "howTheyLose": {
+      "losses": 31,
+      "withGold15": 31,
+      "behind2kAt15": 17,
+      "levelAt15": 8,
+      "ahead2kAt15ButLost": 6,
+      "avgLossMinutes": 47.13
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Team Liquid",
+     "id": 2163,
+     "games": 75,
+     "wins": 40,
+     "strengthLogit": 1.9,
+     "comfortHeroes": [
+      {
+       "hero": "Hoodwink",
+       "g": 27,
+       "w": 14,
+       "wr": 0.519
+      },
+      {
+       "hero": "Windranger",
+       "g": 21,
+       "w": 12,
+       "wr": 0.571
+      },
+      {
+       "hero": "Witch Doctor",
+       "g": 21,
+       "w": 16,
+       "wr": 0.762
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 12,
+       "w": 7,
+       "wr": 0.583
+      },
+      {
+       "hero": "Largo",
+       "g": 12,
+       "w": 8,
+       "wr": 0.667
+      },
+      {
+       "hero": "Earth Spirit",
+       "g": 11,
+       "w": 6,
+       "wr": 0.545
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Earthshaker",
+       "n": 34,
+       "perGame": 0.453
+      },
+      {
+       "hero": "Enigma",
+       "n": 30,
+       "perGame": 0.4
+      },
+      {
+       "hero": "Nature's Prophet",
+       "n": 23,
+       "perGame": 0.307
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 21,
+       "perGame": 0.28
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 21,
+       "perGame": 0.28
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Bounty Hunter",
+       "n": 25,
+       "perGame": 0.333
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 17,
+       "perGame": 0.227
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 16,
+       "perGame": 0.213
+      }
+     ],
+     "howTheyLose": {
+      "losses": 35,
+      "withGold15": 35,
+      "behind2kAt15": 15,
+      "levelAt15": 17,
+      "ahead2kAt15ButLost": 3,
+      "avgLossMinutes": 47.68
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Team Falcons",
+     "id": 9247354,
+     "games": 17,
+     "wins": 9,
+     "strengthLogit": 1.703,
+     "comfortHeroes": [
+      {
+       "hero": "Enchantress",
+       "g": 6,
+       "w": 2,
+       "wr": 0.333
+      },
+      {
+       "hero": "Sven",
+       "g": 6,
+       "w": 3,
+       "wr": 0.5
+      },
+      {
+       "hero": "Clockwerk",
+       "g": 5,
+       "w": 3,
+       "wr": 0.6
+      },
+      {
+       "hero": "Centaur Warrunner",
+       "g": 5,
+       "w": 2,
+       "wr": 0.4
+      },
+      {
+       "hero": "Lina",
+       "g": 4,
+       "w": 2,
+       "wr": 0.5
+      },
+      {
+       "hero": "Pangolier",
+       "g": 4,
+       "w": 3,
+       "wr": 0.75
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Huskar",
+       "n": 16,
+       "perGame": 0.941
+      },
+      {
+       "hero": "Necrophos",
+       "n": 11,
+       "perGame": 0.647
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 10,
+       "perGame": 0.588
+      },
+      {
+       "hero": "Centaur Warrunner",
+       "n": 9,
+       "perGame": 0.529
+      },
+      {
+       "hero": "Lina",
+       "n": 7,
+       "perGame": 0.412
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Keeper of the Light",
+       "n": 12,
+       "perGame": 0.706
+      },
+      {
+       "hero": "Treant Protector",
+       "n": 9,
+       "perGame": 0.529
+      },
+      {
+       "hero": "Largo",
+       "n": 6,
+       "perGame": 0.353
+      }
+     ],
+     "howTheyLose": {
+      "losses": 8,
+      "withGold15": 8,
+      "behind2kAt15": 3,
+      "levelAt15": 3,
+      "ahead2kAt15ButLost": 2,
+      "avgLossMinutes": 47.43
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Natus Vincere",
+     "id": 36,
+     "games": 64,
+     "wins": 43,
+     "strengthLogit": 1.44,
+     "comfortHeroes": [
+      {
+       "hero": "Hoodwink",
+       "g": 17,
+       "w": 9,
+       "wr": 0.529
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 15,
+       "w": 13,
+       "wr": 0.867
+      },
+      {
+       "hero": "Bane",
+       "g": 14,
+       "w": 8,
+       "wr": 0.571
+      },
+      {
+       "hero": "Mirana",
+       "g": 13,
+       "w": 7,
+       "wr": 0.538
+      },
+      {
+       "hero": "Witch Doctor",
+       "g": 12,
+       "w": 11,
+       "wr": 0.917
+      },
+      {
+       "hero": "Ember Spirit",
+       "g": 12,
+       "w": 9,
+       "wr": 0.75
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Kez",
+       "n": 40,
+       "perGame": 0.625
+      },
+      {
+       "hero": "Witch Doctor",
+       "n": 26,
+       "perGame": 0.406
+      },
+      {
+       "hero": "Ember Spirit",
+       "n": 22,
+       "perGame": 0.344
+      },
+      {
+       "hero": "Terrorblade",
+       "n": 19,
+       "perGame": 0.297
+      },
+      {
+       "hero": "Lina",
+       "n": 17,
+       "perGame": 0.266
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Bounty Hunter",
+       "n": 25,
+       "perGame": 0.391
+      },
+      {
+       "hero": "Largo",
+       "n": 21,
+       "perGame": 0.328
+      },
+      {
+       "hero": "Enigma",
+       "n": 16,
+       "perGame": 0.25
+      }
+     ],
+     "howTheyLose": {
+      "losses": 21,
+      "withGold15": 21,
+      "behind2kAt15": 9,
+      "levelAt15": 10,
+      "ahead2kAt15ButLost": 2,
+      "avgLossMinutes": 41.94
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Aurora Gaming",
+     "id": 9467224,
+     "games": 74,
+     "wins": 39,
+     "strengthLogit": 1.431,
+     "comfortHeroes": [
+      {
+       "hero": "Hoodwink",
+       "g": 23,
+       "w": 10,
+       "wr": 0.435
+      },
+      {
+       "hero": "Jakiro",
+       "g": 20,
+       "w": 10,
+       "wr": 0.5
+      },
+      {
+       "hero": "Phoenix",
+       "g": 17,
+       "w": 11,
+       "wr": 0.647
+      },
+      {
+       "hero": "Windranger",
+       "g": 14,
+       "w": 6,
+       "wr": 0.429
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 13,
+       "w": 7,
+       "wr": 0.538
+      },
+      {
+       "hero": "Ember Spirit",
+       "g": 12,
+       "w": 6,
+       "wr": 0.5
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Lone Druid",
+       "n": 40,
+       "perGame": 0.541
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 32,
+       "perGame": 0.432
+      },
+      {
+       "hero": "Necrophos",
+       "n": 28,
+       "perGame": 0.378
+      },
+      {
+       "hero": "Timbersaw",
+       "n": 24,
+       "perGame": 0.324
+      },
+      {
+       "hero": "Largo",
+       "n": 22,
+       "perGame": 0.297
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Earth Spirit",
+       "n": 21,
+       "perGame": 0.284
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 19,
+       "perGame": 0.257
+      },
+      {
+       "hero": "Largo",
+       "n": 15,
+       "perGame": 0.203
+      }
+     ],
+     "howTheyLose": {
+      "losses": 35,
+      "withGold15": 35,
+      "behind2kAt15": 14,
+      "levelAt15": 16,
+      "ahead2kAt15ButLost": 5,
+      "avgLossMinutes": 40.74
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Iron Wing",
+     "id": 10150413,
+     "games": 16,
+     "wins": 8,
+     "strengthLogit": 1.38,
+     "comfortHeroes": [
+      {
+       "hero": "Ring Master",
+       "g": 7,
+       "w": 4,
+       "wr": 0.571
+      },
+      {
+       "hero": "Earth Spirit",
+       "g": 6,
+       "w": 5,
+       "wr": 0.833
+      },
+      {
+       "hero": "Hoodwink",
+       "g": 5,
+       "w": 1,
+       "wr": 0.2
+      },
+      {
+       "hero": "Dark Seer",
+       "g": 4,
+       "w": 2,
+       "wr": 0.5
+      },
+      {
+       "hero": "Kez",
+       "g": 4,
+       "w": 2,
+       "wr": 0.5
+      },
+      {
+       "hero": "Lion",
+       "g": 4,
+       "w": 2,
+       "wr": 0.5
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Largo",
+       "n": 13,
+       "perGame": 0.813
+      },
+      {
+       "hero": "Keeper of the Light",
+       "n": 12,
+       "perGame": 0.75
+      },
+      {
+       "hero": "Invoker",
+       "n": 12,
+       "perGame": 0.75
+      },
+      {
+       "hero": "Treant Protector",
+       "n": 8,
+       "perGame": 0.5
+      },
+      {
+       "hero": "Doom",
+       "n": 6,
+       "perGame": 0.375
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Treant Protector",
+       "n": 8,
+       "perGame": 0.5
+      },
+      {
+       "hero": "Lina",
+       "n": 7,
+       "perGame": 0.438
+      },
+      {
+       "hero": "Shadow Fiend",
+       "n": 7,
+       "perGame": 0.438
+      }
+     ],
+     "howTheyLose": {
+      "losses": 8,
+      "withGold15": 8,
+      "behind2kAt15": 4,
+      "levelAt15": 3,
+      "ahead2kAt15ButLost": 1,
+      "avgLossMinutes": 45.72
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "1win",
+     "id": 10182357,
+     "games": 62,
+     "wins": 28,
+     "strengthLogit": 1.38,
+     "comfortHeroes": [
+      {
+       "hero": "Techies",
+       "g": 17,
+       "w": 7,
+       "wr": 0.412
+      },
+      {
+       "hero": "Windranger",
+       "g": 16,
+       "w": 8,
+       "wr": 0.5
+      },
+      {
+       "hero": "Hoodwink",
+       "g": 14,
+       "w": 6,
+       "wr": 0.429
+      },
+      {
+       "hero": "Ring Master",
+       "g": 10,
+       "w": 6,
+       "wr": 0.6
+      },
+      {
+       "hero": "Brewmaster",
+       "g": 10,
+       "w": 6,
+       "wr": 0.6
+      },
+      {
+       "hero": "Largo",
+       "g": 9,
+       "w": 8,
+       "wr": 0.889
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Largo",
+       "n": 40,
+       "perGame": 0.645
+      },
+      {
+       "hero": "Invoker",
+       "n": 32,
+       "perGame": 0.516
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 27,
+       "perGame": 0.435
+      },
+      {
+       "hero": "Brewmaster",
+       "n": 17,
+       "perGame": 0.274
+      },
+      {
+       "hero": "Keeper of the Light",
+       "n": 16,
+       "perGame": 0.258
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Bounty Hunter",
+       "n": 36,
+       "perGame": 0.581
+      },
+      {
+       "hero": "Enigma",
+       "n": 19,
+       "perGame": 0.306
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 16,
+       "perGame": 0.258
+      }
+     ],
+     "howTheyLose": {
+      "losses": 34,
+      "withGold15": 34,
+      "behind2kAt15": 14,
+      "levelAt15": 15,
+      "ahead2kAt15ButLost": 5,
+      "avgLossMinutes": 44.72
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "GamerLegion",
+     "id": 9964962,
+     "games": 104,
+     "wins": 53,
+     "strengthLogit": 1.205,
+     "comfortHeroes": [
+      {
+       "hero": "Dark Willow",
+       "g": 45,
+       "w": 25,
+       "wr": 0.556
+      },
+      {
+       "hero": "Windranger",
+       "g": 26,
+       "w": 12,
+       "wr": 0.462
+      },
+      {
+       "hero": "Mirana",
+       "g": 23,
+       "w": 14,
+       "wr": 0.609
+      },
+      {
+       "hero": "Winter Wyvern",
+       "g": 23,
+       "w": 12,
+       "wr": 0.522
+      },
+      {
+       "hero": "Dragon Knight",
+       "g": 21,
+       "w": 11,
+       "wr": 0.524
+      },
+      {
+       "hero": "Sven",
+       "g": 18,
+       "w": 12,
+       "wr": 0.667
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Enigma",
+       "n": 74,
+       "perGame": 0.712
+      },
+      {
+       "hero": "Invoker",
+       "n": 59,
+       "perGame": 0.567
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 49,
+       "perGame": 0.471
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 43,
+       "perGame": 0.413
+      },
+      {
+       "hero": "Brewmaster",
+       "n": 38,
+       "perGame": 0.365
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Lone Druid",
+       "n": 24,
+       "perGame": 0.231
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 24,
+       "perGame": 0.231
+      },
+      {
+       "hero": "Timbersaw",
+       "n": 23,
+       "perGame": 0.221
+      }
+     ],
+     "howTheyLose": {
+      "losses": 51,
+      "withGold15": 51,
+      "behind2kAt15": 26,
+      "levelAt15": 15,
+      "ahead2kAt15ButLost": 10,
+      "avgLossMinutes": 44.4
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Astra Invicta",
+     "id": 10292107,
+     "games": 22,
+     "wins": 7,
+     "strengthLogit": 1.144,
+     "comfortHeroes": [
+      {
+       "hero": "Dazzle",
+       "g": 7,
+       "w": 1,
+       "wr": 0.143
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 6,
+       "w": 3,
+       "wr": 0.5
+      },
+      {
+       "hero": "Ember Spirit",
+       "g": 5,
+       "w": 1,
+       "wr": 0.2
+      },
+      {
+       "hero": "Lifestealer",
+       "g": 4,
+       "w": 1,
+       "wr": 0.25
+      },
+      {
+       "hero": "Hoodwink",
+       "g": 4,
+       "w": 1,
+       "wr": 0.25
+      },
+      {
+       "hero": "Dragon Knight",
+       "g": 4,
+       "w": 2,
+       "wr": 0.5
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Enigma",
+       "n": 14,
+       "perGame": 0.636
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 13,
+       "perGame": 0.591
+      },
+      {
+       "hero": "Io",
+       "n": 12,
+       "perGame": 0.545
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 10,
+       "perGame": 0.455
+      },
+      {
+       "hero": "Windranger",
+       "n": 6,
+       "perGame": 0.273
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Slark",
+       "n": 11,
+       "perGame": 0.5
+      },
+      {
+       "hero": "Nature's Prophet",
+       "n": 7,
+       "perGame": 0.318
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 5,
+       "perGame": 0.227
+      }
+     ],
+     "howTheyLose": {
+      "losses": 15,
+      "withGold15": 15,
+      "behind2kAt15": 10,
+      "levelAt15": 3,
+      "ahead2kAt15ButLost": 2,
+      "avgLossMinutes": 44.34
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Nigma Galaxy",
+     "id": 10136357,
+     "games": 15,
+     "wins": 10,
+     "strengthLogit": 1.062,
+     "comfortHeroes": [
+      {
+       "hero": "Mirana",
+       "g": 7,
+       "w": 4,
+       "wr": 0.571
+      },
+      {
+       "hero": "Clockwerk",
+       "g": 6,
+       "w": 4,
+       "wr": 0.667
+      },
+      {
+       "hero": "Ember Spirit",
+       "g": 5,
+       "w": 4,
+       "wr": 0.8
+      },
+      {
+       "hero": "Nature's Prophet",
+       "g": 5,
+       "w": 4,
+       "wr": 0.8
+      },
+      {
+       "hero": "Necrophos",
+       "g": 3,
+       "w": 3,
+       "wr": 1
+      },
+      {
+       "hero": "Dazzle",
+       "g": 3,
+       "w": 2,
+       "wr": 0.667
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Keeper of the Light",
+       "n": 11,
+       "perGame": 0.733
+      },
+      {
+       "hero": "Io",
+       "n": 9,
+       "perGame": 0.6
+      },
+      {
+       "hero": "Ember Spirit",
+       "n": 9,
+       "perGame": 0.6
+      },
+      {
+       "hero": "Nature's Prophet",
+       "n": 7,
+       "perGame": 0.467
+      },
+      {
+       "hero": "Dark Seer",
+       "n": 6,
+       "perGame": 0.4
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Treant Protector",
+       "n": 15,
+       "perGame": 1
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 8,
+       "perGame": 0.533
+      },
+      {
+       "hero": "Io",
+       "n": 4,
+       "perGame": 0.267
+      }
+     ],
+     "howTheyLose": {
+      "losses": 5,
+      "withGold15": 5,
+      "behind2kAt15": 2,
+      "levelAt15": 3,
+      "ahead2kAt15ButLost": 0,
+      "avgLossMinutes": 46.03
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "LGD Gaming",
+     "id": 15,
+     "games": 59,
+     "wins": 28,
+     "strengthLogit": 1.051,
+     "comfortHeroes": [
+      {
+       "hero": "Dark Willow",
+       "g": 18,
+       "w": 8,
+       "wr": 0.444
+      },
+      {
+       "hero": "Windranger",
+       "g": 14,
+       "w": 9,
+       "wr": 0.643
+      },
+      {
+       "hero": "Hoodwink",
+       "g": 12,
+       "w": 2,
+       "wr": 0.167
+      },
+      {
+       "hero": "Pangolier",
+       "g": 12,
+       "w": 7,
+       "wr": 0.583
+      },
+      {
+       "hero": "Winter Wyvern",
+       "g": 11,
+       "w": 5,
+       "wr": 0.455
+      },
+      {
+       "hero": "Nature's Prophet",
+       "g": 10,
+       "w": 3,
+       "wr": 0.3
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Lone Druid",
+       "n": 29,
+       "perGame": 0.492
+      },
+      {
+       "hero": "Slark",
+       "n": 23,
+       "perGame": 0.39
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 22,
+       "perGame": 0.373
+      },
+      {
+       "hero": "Doom",
+       "n": 19,
+       "perGame": 0.322
+      },
+      {
+       "hero": "Earth Spirit",
+       "n": 19,
+       "perGame": 0.322
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Enigma",
+       "n": 33,
+       "perGame": 0.559
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 19,
+       "perGame": 0.322
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 16,
+       "perGame": 0.271
+      }
+     ],
+     "howTheyLose": {
+      "losses": 31,
+      "withGold15": 31,
+      "behind2kAt15": 12,
+      "levelAt15": 16,
+      "ahead2kAt15ButLost": 3,
+      "avgLossMinutes": 41.09
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "Xtreme Gaming",
+     "id": 8261500,
+     "games": 41,
+     "wins": 21,
+     "strengthLogit": 1.019,
+     "comfortHeroes": [
+      {
+       "hero": "Mirana",
+       "g": 11,
+       "w": 6,
+       "wr": 0.545
+      },
+      {
+       "hero": "Rubick",
+       "g": 9,
+       "w": 4,
+       "wr": 0.444
+      },
+      {
+       "hero": "Doom",
+       "g": 9,
+       "w": 6,
+       "wr": 0.667
+      },
+      {
+       "hero": "Ember Spirit",
+       "g": 7,
+       "w": 4,
+       "wr": 0.571
+      },
+      {
+       "hero": "Hoodwink",
+       "g": 7,
+       "w": 3,
+       "wr": 0.429
+      },
+      {
+       "hero": "Earth Spirit",
+       "g": 6,
+       "w": 4,
+       "wr": 0.667
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Enigma",
+       "n": 18,
+       "perGame": 0.439
+      },
+      {
+       "hero": "Largo",
+       "n": 11,
+       "perGame": 0.268
+      },
+      {
+       "hero": "Ember Spirit",
+       "n": 11,
+       "perGame": 0.268
+      },
+      {
+       "hero": "Mirana",
+       "n": 11,
+       "perGame": 0.268
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 10,
+       "perGame": 0.244
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Earth Spirit",
+       "n": 15,
+       "perGame": 0.366
+      },
+      {
+       "hero": "Invoker",
+       "n": 13,
+       "perGame": 0.317
+      },
+      {
+       "hero": "Lone Druid",
+       "n": 12,
+       "perGame": 0.293
+      }
+     ],
+     "howTheyLose": {
+      "losses": 20,
+      "withGold15": 20,
+      "behind2kAt15": 15,
+      "levelAt15": 4,
+      "ahead2kAt15ButLost": 1,
+      "avgLossMinutes": 38.77
+     },
+     "tag": "b (descriptive only)"
+    },
+    {
+     "team": "OG",
+     "id": 2586976,
+     "games": 59,
+     "wins": 29,
+     "strengthLogit": 0.986,
+     "comfortHeroes": [
+      {
+       "hero": "Techies",
+       "g": 14,
+       "w": 7,
+       "wr": 0.5
+      },
+      {
+       "hero": "Sven",
+       "g": 13,
+       "w": 7,
+       "wr": 0.538
+      },
+      {
+       "hero": "Windranger",
+       "g": 11,
+       "w": 6,
+       "wr": 0.545
+      },
+      {
+       "hero": "Brewmaster",
+       "g": 10,
+       "w": 6,
+       "wr": 0.6
+      },
+      {
+       "hero": "Gyrocopter",
+       "g": 10,
+       "w": 6,
+       "wr": 0.6
+      },
+      {
+       "hero": "Dark Willow",
+       "g": 10,
+       "w": 5,
+       "wr": 0.5
+      }
+     ],
+     "bannedAgainstThem": [
+      {
+       "hero": "Brewmaster",
+       "n": 27,
+       "perGame": 0.458
+      },
+      {
+       "hero": "Dragon Knight",
+       "n": 22,
+       "perGame": 0.373
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 22,
+       "perGame": 0.373
+      },
+      {
+       "hero": "Timbersaw",
+       "n": 18,
+       "perGame": 0.305
+      },
+      {
+       "hero": "Outworld Devourer",
+       "n": 16,
+       "perGame": 0.271
+      }
+     ],
+     "theirFirstPhaseBans": [
+      {
+       "hero": "Enigma",
+       "n": 22,
+       "perGame": 0.373
+      },
+      {
+       "hero": "Bounty Hunter",
+       "n": 17,
+       "perGame": 0.288
+      },
+      {
+       "hero": "Slark",
+       "n": 12,
+       "perGame": 0.203
+      }
+     ],
+     "howTheyLose": {
+      "losses": 30,
+      "withGold15": 30,
+      "behind2kAt15": 16,
+      "levelAt15": 11,
+      "ahead2kAt15ButLost": 3,
+      "avgLossMinutes": 44.03
+     },
+     "tag": "b (descriptive only)"
+    }
+   ]
+  },
+  "stability": {
+   "W3_comfortFeats": {
+    "heroes": 117,
+    "oddEvenR": 0.276,
+    "top15Overlap": 5
+   },
+   "G1_gold_hero_patch": {
+    "heroes": 117,
+    "oddEvenR": 0.736,
+    "top15Overlap": 6
+   },
+   "rawWinRate4m": {
+    "heroes": 73,
+    "oddEvenR": 0.262
+   }
+  }
+ }
+}

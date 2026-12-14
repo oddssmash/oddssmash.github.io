@@ -1,4 +1,4 @@
-// Dota 2 sportsbook main lines from OddsPapi (oddspapi.io, v4 REST, key in the ODDSPAPI_KEY repository secret).
+// Dota 2 (default) or MLBB (ODDS_GAME=mlbb) sportsbook main lines from OddsPapi (oddspapi.io, v4 REST, key in the ODDSPAPI_KEY repository secret).
 // FOR DISPLAY AND GRADING ONLY: a book's line chooses which line our pick is tested at; its prices never feed a projection.
 // Quota-aware: the monthly allowance is read from /v4/account (unmetered) and the run spends at most its fair share. Sports,
 // markets and tournaments are cached; one odds-by-tournaments call per run returns every upcoming Dota 2 fixture with odds.
@@ -6,7 +6,9 @@
 import path from "node:path";
 import { DATA, readJSON, writeJSON } from "../lib/util.mjs";
 
-const KEY = process.env.ODDSPAPI_KEY, D = path.join(DATA, "dota2"), API = "https://api.oddspapi.io/v4/";
+const KEY = process.env.ODDSPAPI_KEY, GAME = process.env.ODDS_GAME === "mlbb" ? "mlbb" : "dota2", D = path.join(DATA, GAME), API = "https://api.oddspapi.io/v4/";
+const SPORT_RE = GAME === "mlbb" ? /mobile.?legends|mlbb/i : /dota/i, LABEL = GAME === "mlbb" ? "MLBB" : "Dota 2";
+const UPCOMING_F = GAME === "mlbb" ? path.join(path.dirname(DATA), "public-mlbb", "data", "upcoming.json") : path.join(D, "upcoming.json");
 const STATUS_F = path.join(D, "odds-status.json"), META_F = path.join(D, "oddspapi.json"), BOOKS_F = path.join(D, "books.json");
 const status = { run: new Date().toISOString(), ok: false, calls: 0, note: "" };
 const done = (note) => { status.note = note; writeJSON(STATUS_F, status); console.log(`OddsPapi: ${note}`); process.exit(0); };
@@ -24,7 +26,7 @@ const meta = readJSON(META_F, {}), DAY = 86400000, now = Date.now();
 // Pace: the site refreshes every 20-60 minutes, more often than the odds need, so the book is asked at most once an hour
 // when a Dota 2 match starts within 12 hours, otherwise every 6 hours, and nothing for 12 hours after a "too many requests"
 // reply. That keeps it to about 24 metered calls on a busy day. The previous status file is kept when a run is skipped.
-{ const up = readJSON(path.join(D, "upcoming.json"), { matches: [] }).matches || [], soon = up.some((m) => { const t = Date.parse(m.date); return t > now - 3 * 3600000 && t < now + 12 * 3600000; });
+{ const up = (() => { const u = readJSON(UPCOMING_F, { matches: [] }); return Array.isArray(u) ? u : u.matches || []; })(), soon = up.some((m) => { const t = Date.parse(m.date); return t > now - 3 * 3600000 && t < now + 12 * 3600000; });
   const last = Date.parse(meta.lastOddsAt || 0) || 0, gap = soon ? 3600000 : 6 * 3600000;
   if (meta.pauseUntil && Date.parse(meta.pauseUntil) > now) { console.log(`OddsPapi: paused after a rate-limit reply until ${meta.pauseUntil}`); process.exit(0); }
   if (now - last < gap - 120000) { console.log(`OddsPapi: not due (last call ${Math.round((now - last) / 60000)} min ago, every ${gap / 3600000} h now)`); process.exit(0); } }
@@ -37,19 +39,21 @@ const d = new Date(), daysLeft = Math.max(1, new Date(d.getUTCFullYear(), d.getU
 const runBudget = limit ? Math.max(0, Math.floor((limit - used) / (daysLeft * 24))) : 2; // at most 24 odds calls a day (see the pace above)
 status.runBudget = runBudget;
 // 2) cached sport id, markets and tournaments
-if (!meta.sportId || now - Date.parse(meta.sportsAt || 0) > 14 * DAY) { const sp = await get("sports"); const ds = (sp || []).find((x) => /dota/i.test(`${x.sportName} ${x.slug}`)); if (ds) { meta.sportId = ds.sportId; meta.sportsAt = new Date().toISOString(); } }
-if (!meta.sportId) { writeJSON(META_F, meta); done("Dota 2 not found in /v4/sports"); }
+if (!meta.sportId || now - Date.parse(meta.sportsAt || 0) > 14 * DAY) { const sp = await get("sports"); const ds = (sp || []).find((x) => SPORT_RE.test(`${x.sportName} ${x.slug}`)); if (ds) { meta.sportId = ds.sportId; meta.sportsAt = new Date().toISOString(); } }
+if (!meta.sportId) { writeJSON(META_F, meta); done(`${LABEL} not found in /v4/sports`); }
 if (!meta.markets || now - Date.parse(meta.marketsAt || 0) > 14 * DAY) { const mk = await get("markets"); if (Array.isArray(mk)) { meta.markets = Object.fromEntries(mk.filter((x) => x.sportId === meta.sportId).map((x) => [x.marketId, { name: x.marketName, type: x.marketType, line: x.handicap, period: x.period, outcomes: Object.fromEntries((x.outcomes || []).map((o) => [o.outcomeId, o.outcomeName])) }])); meta.marketsAt = new Date().toISOString(); } }
 if (!meta.tours || now - Date.parse(meta.toursAt || 0) > 0.5 * DAY) { const tt = await get("tournaments", { sportId: meta.sportId }); if (Array.isArray(tt)) { meta.tours = tt.filter((t) => (t.upcomingFixtures || 0) + (t.liveFixtures || 0) > 0).map((t) => ({ id: t.tournamentId, name: t.tournamentName })); meta.toursAt = new Date().toISOString(); } }
 writeJSON(META_F, meta);
 status.sportId = meta.sportId; status.markets = Object.keys(meta.markets || {}).length; status.tournaments = (meta.tours || []).length;
-if (!meta.tours?.length) done("no Dota 2 tournament with upcoming fixtures");
+if (!meta.tours?.length) done(`no ${LABEL} tournament with upcoming fixtures`);
 if (runBudget < 1 && status.calls >= 1) done(`quota share used up for this run (${used}/${limit} this month)`);
 // 3) odds for every upcoming fixture of those tournaments, one bookmaker (Pinnacle first; another is tried on a later run if empty)
 const BOOKS = (process.env.ODDSPAPI_BOOKMAKERS || "pinnacle,ggbet,1xbet,bet365,betway,unibet").split(","), bk = meta.book || BOOKS[meta.bookTry || 0] || BOOKS[0];
-const ids = meta.tours.map((t) => t.id).slice(0, 25);
-const res = await get("odds-by-tournaments", { bookmaker: bk, tournamentIds: ids.join(","), oddsFormat: "decimal" });
-const fixtures = Array.isArray(res) ? res : res?.fixtures || [];
+// the API takes at most 5 tournament ids per call (more returns an error); prices come back decimal by default
+const ids = meta.tours.map((t) => t.id), fixtures = [], calls = Math.max(1, Math.min(Math.ceil(ids.length / 5), runBudget || 1, 3));
+for (let i = 0; i < calls; i++) { const chunk = ids.slice(i * 5, i * 5 + 5); if (!chunk.length) break;
+  const res = await get("odds-by-tournaments", { bookmaker: bk, tournamentIds: chunk.join(",") });
+  fixtures.push(...(Array.isArray(res) ? res : res?.fixtures || [])); }
 // 4) parse each fixture's markets into main lines
 const kindOf = (m) => { const n = `${m.name || ""} ${m.type || ""}`.toLowerCase(), map = /map\s*(\d)/.exec(n)?.[1] || (/(1st|first) map/.test(n) ? "1" : null);
   if (/kill/.test(n)) return { kind: /handicap|spread/.test(n) ? "killHcap" : /team|home|away|player/.test(n) && !/total kills/.test(n) ? "teamKills" : "totalKills", map };
