@@ -76,7 +76,13 @@ writeJSON(OUT, { format: 1, note: "Every Picks-tab pick, frozen at the last run 
   const pAt = (gap, sd) => Math.round(phi(Math.abs(gap) / sd) * 1000) / 1000;
   const PT = readJSON(path.join(DATA, "pretip.json"), { games: {} }).games || {}, ODD = readJSON(path.join(DATA, "odds.json"), { closing: {}, games: {} });
   // freeze the prop picks at the main line for games not started (the last run before tip-off wins)
-  const byGame = {}; for (const p of board.picks || []) { if (Date.parse(p.date) <= now || !p.player || !p.comparison?.bookLine || p.comparison.ourProbAtBookLine == null) continue;
+  // PROPS FORMULA (2026-12-14): the main-line props come from scripts/props-lab.mjs (tested on the graded main lines): every
+  // Pick (calibrated 60%+, all data checks passed) is frozen at the last run before tip-off. The simulation's comparison is
+  // the fallback when that file is missing.
+  const PTOP = readJSON(path.join(ROOT, "public", "data", "props-top.json"), null);
+  const byGame = {}; if (PTOP?.all) for (const p of PTOP.all) { if (p.tier !== "pick" || Date.parse(p.date) <= now) continue; const G = (byGame[p.game] ||= { date: p.date, home: p.home, away: p.away, props: {} }), k = p.player.id + "|" + p.fam;
+    if (!G.props[k] || G.props[k].p < p.p) G.props[k] = { player: p.player, fam: p.fam, line: p.line, side: p.side, p: p.p, src: "props-v2", top: PTOP.top.some((t) => t.player.id === p.player.id && t.fam === p.fam) }; }
+  if (!PTOP?.all) for (const p of board.picks || []) { if (Date.parse(p.date) <= now || !p.player || !p.comparison?.bookLine || p.comparison.ourProbAtBookLine == null) continue;
     const q = p.comparison.ourProbAtBookLine, val = Math.max(q, 1 - q); if (val < 0.6) continue; const k = p.player.id + "|" + p.fam, G = (byGame[p.game] ||= { date: p.date, home: p.home, away: p.away, props: {} });
     if (!G.props[k] || G.props[k].p < val) G.props[k] = { player: { id: p.player.id, n: p.player.n, t: p.player.t }, fam: p.fam, line: p.comparison.bookLine, side: q >= 0.5 ? "over" : "under", p: Math.round(val * 1000) / 1000 }; }
   for (const [gid, G] of Object.entries(byGame)) if (!led.mainGraded[gid]) led.main[gid] = { date: G.date, home: G.home, away: G.away, props: Object.values(G.props).sort((a, b) => b.p - a.p).slice(0, 8) };

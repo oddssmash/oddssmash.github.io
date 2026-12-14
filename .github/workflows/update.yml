@@ -52,6 +52,13 @@ jobs:
       - name: Simulate upcoming games
         run: node scripts/simulate.mjs
 
+      # Player props formula (scripts/props-lab.mjs): re-tested on every past box score and the graded main lines each run,
+      # then applied to today's main lines (Top 10 props tab, props in the track record).
+      - name: Player props formula
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/props-lab.mjs
+
       # Picks track record: freeze each pick at the last run before its game, grade it after the final.
       - name: Picks track record
         continue-on-error: true

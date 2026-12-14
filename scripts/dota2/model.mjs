@@ -218,6 +218,9 @@ function replay(P, record = false) {
   const player = (acc, t) => { let x = PRt.get(acc); if (!x) PRt.set(acc, (x = { r: P.r0, n: 0, last: t })); const f = Math.exp(-(t - x.last) / (P.H * DAY)); x.r = P.r0 + (x.r - P.r0) * f; x.last = t; return x; };
   const strength = (T, accs, t) => { if (!P.w || !accs || accs.length !== 5) return T.r; const pr = accs.reduce((a, acc) => a + player(acc, t).r, 0) / 5; return (1 - P.w) * T.r + P.w * pr; };
   let bS = 0, nS = 0, bG = 0, nG = 0, bGD = 0, nGD = 0, hit = 0; const LG = [], HO = { bS: 0, nS: 0, hit: 0, bG: 0, nG: 0, bGD: 0, nGD: 0, eS: 0, eN: 0, eG: 0, eGN: 0 }, cutT = P.cutT || Infinity;
+  const PH = new Map(), PA = new Map(), phGet = (M, k, t) => { let x = M.get(k); if (!x) M.set(k, (x = { n: 0, w: 0, t })); const f = Math.exp(-(t - x.t) / (365 * DAY)); x.n *= f; x.w *= f; x.t = t; return x; };
+  // PLAYER ON HERO (2026-12-14): each player's own decayed record on the hero he plays, against his overall record
+  const comfortOf = (L, t) => { let cw = 0, ce = 0; for (const l of L) { const a = phGet(PA, l.acc, t), h = phGet(PH, l.acc + ":" + l.hero, t), pw = (a.w + 5) / (a.n + 10); cw += (h.w + 8 * pw) / (h.n + 8) - pw; ce += Math.log1p(h.n); } return [cw, ce]; };
   const STY = new Map(), RM = [0, 1, 2, 3, 4].map(() => ({ a: [0.3, 0.02], k: [0.55, 0.02] })); // per position: [mean, variance] of fight involvement and kill participation
   for (const s of series) {
     const A = team(s.a, s.t), B = team(s.b, s.t), warm = A.n >= WARM && B.n >= WARM;
@@ -234,7 +237,7 @@ function replay(P, record = false) {
         const hR = g.pick[0].length === 5 && g.pick[1].length === 5 ? heroOrb(g.pick[0], DR.tempo) : null, hD = hR ? heroOrb(g.pick[1], DR.tempo) : null;
         LG.push({ base, y, t: g.t, f: [Math.log1p(cR) - Math.log1p(cD), sR - sD], o: oR?.score != null && oD?.score != null ? oR.score - oD.score : null, xd: hR ? base + P.dw * DR.logitOf(g.pick[0], g.pick[1]) : null, ho: hR ? hR.score - hD.score : null }); }
       if (wm) { bG += (p - y) ** 2; nG++; if (g.t >= cutT) { HO.bG += (p - y) ** 2; HO.nG++; } else { HO.eG += (p - y) ** 2; HO.eGN++; } }
-      if (wm && g.pick[0].length === 5 && g.pick[1].length === 5) { const pd = lg(base + P.dw * DR.logitOf(g.pick[0], g.pick[1])); bGD += (pd - y) ** 2; nGD++; if (g.t >= cutT) { HO.bGD += (pd - y) ** 2; HO.nGD++; } if (record) { const fr = draftVec(g.pick[0], DR.tempo), fd = draftVec(g.pick[1], DR.tempo); glog.push({ g, p, pd, base, dl: DR.logitOf(g.pick[0], g.pick[1]), fv: fr.map((x, i) => x - fd[i]), ex: extraVec(g.pick[0], g.pick[1], DR.counterScore(g.pick[0], g.pick[1])), fr, fd }); } }
+      if (wm && g.pick[0].length === 5 && g.pick[1].length === 5) { const pd = lg(base + P.dw * DR.logitOf(g.pick[0], g.pick[1])); bGD += (pd - y) ** 2; nGD++; if (g.t >= cutT) { HO.bGD += (pd - y) ** 2; HO.nGD++; } if (record) { const fr = draftVec(g.pick[0], DR.tempo), fd = draftVec(g.pick[1], DR.tempo); glog.push({ g, p, pd, base, dl: DR.logitOf(g.pick[0], g.pick[1]), fv: fr.map((x, i) => x - fd[i]), ex: extraVec(g.pick[0], g.pick[1], DR.counterScore(g.pick[0], g.pick[1])), fr, fd, cf: g.lines[0].length === 5 && g.lines[1].length === 5 ? (() => { const a = comfortOf(g.lines[0], g.t), b = comfortOf(g.lines[1], g.t); return [a[0] - b[0], a[1] - b[1]]; })() : null }); } }
       else if (record) glog.push({ g, p, pd: null });
       // learn
       const KB = P.kb ?? 2, err = y - p, kR = P.K * (1 + KB / (1 + R.n / 10)), kD = P.K * (1 + KB / (1 + Dd.n / 10));
@@ -250,9 +253,10 @@ function replay(P, record = false) {
       if (record) { R.hist.push([g.t, r3(R.r)]); Dd.hist.push([g.t, r3(Dd.r)]); }
       while (PQ.length && g.t >= PQ[0].t) { const pq = PQ.shift(); DR.patchShift(pq.changed); }
       side.n++; side.w += y; DR.learn(g);
+      for (const [L, won] of [[g.lines[0], y], [g.lines[1], 1 - y]]) for (const l of L) { const a = phGet(PA, l.acc, g.t); a.n++; a.w += won; const h = phGet(PH, l.acc + ":" + l.hero, g.t); h.n++; h.w += won; }
     }
   }
-  return { HO, STY, LG, TR, PRt, DR, log, glog, side: side.w / side.n, brier: bS / Math.max(1, nS), n: nS, hit: hit / Math.max(1, nS), gBrier: bG / Math.max(1, nG), gBrierDraft: bGD / Math.max(1, nGD), nGD, strength };
+  return { PH, PA, HO, STY, LG, TR, PRt, DR, log, glog, side: side.w / side.n, brier: bS / Math.max(1, nS), n: nS, hit: hit / Math.max(1, nS), gBrier: bG / Math.max(1, nG), gBrierDraft: bGD / Math.max(1, nGD), nGD, strength };
 }
 
 // FORMULA SWEEP (DOTA_SWEEP=1, a test run that changes nothing): every variant replays all games walk-forward. A variant is
@@ -329,6 +333,15 @@ const DRAFT_EVAL = { games: DG.length, train: dcut, test: test.length, brier: { 
   winner: dwRec(test, FM), winnerPlain: dwRec(test, PLAIN),
   weights: [...FACTORS, ...EXTRA, ["heroes", "Hero strength, combos and counters (results)"]].map(([k, label], j) => ({ k, label, w: +FM_ALL.w[j].toFixed(4), se: +FM_ALL.se[j].toFixed(4), z: +(FM_ALL.w[j] / FM_ALL.se[j]).toFixed(2) })) };
 console.log(`draft factors: held-out Brier ratings ${fBase.toFixed(4)}, + plain draft ${fPlain.toFixed(4)}, + factors ${fFull.toFixed(4)} (${useFactors ? "adopted" : "not adopted"}); draft winner ${DRAFT_EVAL.winner.hit}/${DRAFT_EVAL.winner.n} (plain ${DRAFT_EVAL.winnerPlain.hit}/${DRAFT_EVAL.winnerPlain.n})`);
+// PLAYER-HERO EXPERIENCE (2026-12-14): log of each player's decayed pro games on the hero he plays, team difference, on top of
+// the plain draft layer. Weight fitted on the older 70% of drafted games, adopted only if held-out Brier improves.
+// DRAFT-ALONE CALIBRATION: the draft's own chance is shown scaled by a, fitted on held-out games (it was shown unscaled).
+const EXP = (() => { const tr = DG.slice(0, dcut).filter((x) => x.cf), te = test.filter((x) => x.cf); let w = 0;
+  for (let it = 0; it < 400; it++) { let g = 0; for (const x of tr) { const e = x.g.rw - lg(x.base + P.dw * x.dl + w * x.cf[1]); g += e * x.cf[1]; } w += 0.5 * (g - 5 * w) / Math.max(1, tr.length); }
+  const br = (ww) => te.reduce((t, x) => t + (lg(x.base + P.dw * x.dl + ww * x.cf[1]) - x.g.rw) ** 2, 0) / Math.max(1, te.length), hr = (ww) => te.filter((x) => (lg(x.base + P.dw * x.dl + ww * x.cf[1]) >= 0.5) === (x.g.rw === 1)).length / Math.max(1, te.length);
+  const b0 = br(0), b1 = br(w); return { w: r3(w), adopted: b1 < b0 - 0.0002, brier: [+b0.toFixed(4), +b1.toFixed(4)], winners: [+(100 * hr(0)).toFixed(1), +(100 * hr(w)).toFixed(1)], n: te.length }; })();
+const DCAL = (() => { let best = { a: 1, b: Infinity }; for (let a = 0; a <= 1.5001; a += 0.05) { const b = test.reduce((t, x) => t + (lg(a * P.dw * x.dl) - x.g.rw) ** 2, 0) / Math.max(1, test.length); if (b < best.b) best = { a: +a.toFixed(2), b }; } return best.a; })();
+console.log(`player-hero experience: w ${EXP.w}, held-out Brier ${EXP.brier[0]} -> ${EXP.brier[1]}, winners ${EXP.winners[0]}% -> ${EXP.winners[1]}% (${EXP.n} games, ${EXP.adopted ? "adopted" : "not adopted"}); draft-alone scale ${DCAL}`);
 console.log(DRAFT_EVAL.weights.map((x) => `${x.k} ${x.w} (z ${x.z})`).join(", "));
 // plain-English read of one draft: strengths, weaknesses and gameplan, from factor values against the average pro draft
 const FAVG = (() => { const a = new Array(NF).fill(0), q = new Array(NF).fill(0); let n = 0; for (const x of DG.slice(-1500)) for (const v of [x.fr, x.fd]) { n++; for (let j = 0; j < NF; j++) { a[j] += v[j]; q[j] += v[j] ** 2; } } return a.map((s0, j) => [s0 / n, Math.sqrt(Math.max(1e-9, q[j] / n - (s0 / n) ** 2))]); })();
@@ -472,6 +485,12 @@ const dl = { heroes: {}, pairs: {}, vs: {}, dw: P.dw, side: r3(logit(R.side)), f
 for (const h of heroList) { const s = DRf.peek(DRf.H, h.id); dl.heroes[h.id] = r3(logit(shr(s.w, s.n, 20))); }
 for (const [k] of DRf.PR) { const s = DRf.peek(DRf.PR, k); if (s.n >= 4) dl.pairs[k] = r3(logit(shr(s.w, s.n, 30))); }
 for (const [k] of DRf.VS) { const s = DRf.peek(DRf.VS, k); if (s.n >= 4) dl.vs[k] = r3(logit(shr(s.w, s.n, 30))); }
+dl.dcal = DCAL; dl.hn = {}; for (const h of heroList) dl.hn[h.id] = +DRf.peek(DRf.H, h.id).n.toFixed(1);
+{ const nowT = Math.max(...G.map((g) => g.t)), dec = (x) => (x ? x.n * Math.exp(-(nowT - x.t) / (365 * DAY)) : 0), teams = {};
+  for (const [tid, T] of R.TR) { if (!T.lineup || T.lineup.length !== 5 || nowT - T.last > 120 * DAY) continue; const hs = {};
+    for (const acc of T.lineup) for (const [k, x] of R.PH) { if (!k.startsWith(acc + ":")) continue; const h = k.slice(acc.toString().length + 1), v = Math.log1p(dec(x)); if (v >= 0.7 && v > (hs[h]?.[0] || 0)) hs[h] = [r3(v), acc, Math.round(dec(x))]; }
+    teams[tid] = hs; }
+  dl.exp = { ...EXP, note: "Players' pro games on the hero (log, best player on the roster), team difference x w. Tested on held-out games.", teams }; }
 writeJSON(path.join(OUT, "draft.json"), dl);
 
 // ---------------------------------------------------------------- players

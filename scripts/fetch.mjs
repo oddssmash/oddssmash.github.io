@@ -313,7 +313,7 @@ async function writeOdds(events) {
       continue;
     }
     props.checked++;
-    const players = {};
+    const players = {}, prices = {};
     try {
       for (let page = 1; page <= 3; page++) {
         const j = await getJSON(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/${id}/competitions/${id}/odds/${g.providerId}/propBets?limit=1000&page=${page}`, 2);
@@ -324,11 +324,13 @@ async function writeOdds(events) {
           if (!stat || !pid || !Number.isFinite(line)) continue;
           players[pid] = players[pid] || {};
           if (players[pid][stat] === undefined) players[pid][stat] = line;
+          // both prices of the main line (ESPN does not label over and under): kept so a side's price can be bounded, display only
+          const dec = Number(it.odds?.decimal?.value); if (players[pid][stat] === line && Number.isFinite(dec)) { const pp = ((prices[pid] ||= {})[stat] ||= []); if (pp.length < 2) pp.push(dec); }
         }
         if (!j || page >= (j.pageCount || 1)) break;
       }
     } catch { /* no props for this game */ }
-    if (Object.keys(players).length) { g.props = players; props.games++; props.players += Object.keys(players).length; }
+    if (Object.keys(players).length) { g.props = players; g.propPrices = prices; props.games++; props.players += Object.keys(players).length; }
   }
   // Closing lines: the last pre-game line of every game that has tipped off, kept for grading closing line value
   // (did our side's price improve between the first line we saw and the close?). Comparison only, like everything here.
