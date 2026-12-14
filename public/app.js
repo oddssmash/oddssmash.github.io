@@ -5047,9 +5047,11 @@ function liveModel(g, L) {
   //    points MAE 3.484 -> 3.472 at half). His shooting % alone carries even less (5%): hot and cold hands are mostly noise.
   const live48 = (L.hs + L.as) / elapsed, w = 0;
   const restTot = rem * ((1 - w) * preTot + w * live48) + (closeLate ? 3 : 0);
-  const restH = restTot * (g.pred.hs / preTot), restA = restTot - restH;
-  const projH = L.hs + restH, projA = L.as + restA;
   const bM = elapsed <= 0.3 ? -0.2 : -0.1, margin = lead + preM * rem + bM * (lead - preM * elapsed), sd = 1.5 + 13.5 * Math.sqrt(rem);
+  // LIVE LAB (2026-12-14, scripts/live-lab.mjs, 1,679 games): the team points still to come are split so they add up to the
+  // live margin (a surprise lead partly comes back), so the 10,000-run simulation and the win chance agree.
+  const restH = (restTot + (margin - lead)) / 2, restA = restTot - restH;
+  const projH = L.hs + restH, projA = L.as + restA;
   const pHome = 1 - pNorm((0 - margin) / sd);
   const whyTeam = [];
   if (blowout) whyTeam.push(`Blowout developing (${Math.abs(lead)}-point lead): starters on both sides are expected to sit, bench minutes rise.`);
@@ -5099,6 +5101,7 @@ function liveModel(g, L) {
             why.push(`${bigLead ? "big lead" : "big deficit"}: in his ${rec.games} games like this he played ${rec.min > 0 ? "+" : ""}${f1(rec.min)} min`);
           } else if (blowout) { if (p.min >= 26) { restMin *= 0.45; why.push(bigLead ? "blowout lead: likely rests" : "blowout deficit: may be pulled"); } else { restMin *= 1.6; why.push("blowout: extra garbage-time minutes"); } }
         } else if (blowout && p.min < 26) { restMin *= 1.6; why.push("blowout: extra garbage-time minutes"); }
+        else if (!lateQ && L.period >= 2 && Math.abs(lead) >= 18) { if (p.min >= 30) { restMin *= 0.7; why.push(`${Math.abs(lead)}-point game by the half: regulars scored 70% of their usual second half in past games like this`); } else { restMin *= 1.25; why.push("lopsided by the half: bench minutes rise"); } }
         if (tight) {
           const tf = fl?.tight4th;
           if (tf && !tf.small && tf.games >= 8 && p.min >= 26) { restMin *= 1.15; why.push(`tight 4th: closes games for his team (${tf.games} close 4th quarters on record)`); }
@@ -5121,7 +5124,7 @@ function liveModel(g, L) {
       const proj = (k) => Math.max(c[k] || 0, (c[k] || 0) + rate(k) * restMin + (k === "pts" ? absAdj + carry : 0));
       const line = Math.round((p.pts || 0) - 0.5) + 0.5;
       const sdP = Math.max(0.6, (((p.hi ?? p.pts + 7) - (p.lo ?? p.pts - 7)) / 2.56) * Math.sqrt(Math.max(0.01, restMin / Math.max(1, p.min))));
-      const pOver = c.pts > line ? 1 : restMin === 0 ? 0 : 1 - pNorm((line - proj("pts")) / sdP);
+      const pOver = c.pts > line ? 1 : restMin === 0 ? 0 : Math.min(0.92, Math.max(0.08, 1 - pNorm((line - proj("pts")) / (sdP * 1.2))));
       if ((c.tpa || 0) >= 5 && p.tpa > 0.5) { const norm = (p.tpm || 0) / p.tpa, now = c.tpm / c.tpa; if (Math.abs(now - norm) >= 0.2) why.push(`${now > norm ? "hot" : "cold"} from three (${c.tpm}/${c.tpa} vs his usual ${pct(norm)}): rest of game assumes normal shooting`); }
       players.push({ id: p.id, n: p.n, t: t.tid, cur: c, restMin, pre: p, scen: p.scen || [], trust: p.trust, live: { pts: proj("pts"), reb: proj("reb"), ast: proj("ast"), tpm: proj("tpm") }, line, pOver, why });
     }
@@ -5137,13 +5140,13 @@ function livePlayerProps(p) {
   for (const [k, base] of [["pts", null], ["reb", 1.15], ["ast", 1.2], ["tpm", 1.1]]) {
     const pre = p.pre[k] || 0; if (k !== "pts" && pre < 1) continue;
     const line = half(pre), proj = p.live[k], cur = p.cur[k] || 0;
-    const sdK = k === "pts" ? Math.max(0.6, (((p.pre.hi ?? pre + 7) - (p.pre.lo ?? pre - 7)) / 2.56) * frac) : Math.max(0.35, base * Math.sqrt(Math.max(0.5, pre)) * frac);
-    const pOver = cur > line ? 1 : p.restMin === 0 ? 0 : 1 - pNorm((line - proj) / sdK);
+    const sdK = 1.2 * (k === "pts" ? Math.max(0.6, (((p.pre.hi ?? pre + 7) - (p.pre.lo ?? pre - 7)) / 2.56) * frac) : Math.max(0.35, base * Math.sqrt(Math.max(0.5, pre)) * frac));
+    const pOver = cur > line ? 1 : p.restMin === 0 ? 0 : Math.min(0.92, Math.max(0.08, 1 - pNorm((line - proj) / sdK)));
     out[k] = { line, proj, cur, pOver, sd: sdK };
   }
   const pra = (p.live.pts || 0) + (p.live.reb || 0) + (p.live.ast || 0), praPre = (p.pre.pts || 0) + (p.pre.reb || 0) + (p.pre.ast || 0), praCur = (p.cur.pts || 0) + (p.cur.reb || 0) + (p.cur.ast || 0);
   const praLine = half(praPre), praSd = Math.max(0.8, 1.25 * Math.sqrt(Math.max(1, praPre)) * frac * 1.1);
-  out.pra = { sd: praSd, line: praLine, proj: pra, cur: praCur, pOver: praCur > praLine ? 1 : p.restMin === 0 ? 0 : 1 - pNorm((praLine - pra) / praSd) };
+  out.pra = { sd: praSd, line: praLine, proj: pra, cur: praCur, pOver: praCur > praLine ? 1 : p.restMin === 0 ? 0 : Math.min(0.92, Math.max(0.08, 1 - pNorm((praLine - pra) / (praSd * 1.2)))) };
   return out;
 }
 // Quarter, half, total, team total, spread and situation reads for a game in progress.
@@ -5161,7 +5164,7 @@ function liveExtras(g, L, c) {
     const aH = lsH[q] ?? 0, aA = lsA[q] ?? 0;
     const pH = status === "final" ? aH : aH + (rawH ? (qH[q] * sh / rawH) * restH : 0);
     const pA = status === "final" ? aA : aA + (rawA ? (qA[q] * sh / rawA) * restA : 0);
-    const m = pH - pA, qsd = status === "live" ? 0.8 + 6.5 * Math.sqrt(sh) : 7, tsd = status === "live" ? 0.8 + 7.5 * Math.sqrt(sh) : 8;
+    const m = pH - pA, qsd = status === "live" ? 0.4 + 8.2 * Math.sqrt(sh) : 8.2, tsd = status === "live" ? 0.6 + 8.6 * Math.sqrt(sh) : 8.6;
     const pH_ = status === "final" ? (aH > aA ? 1 : aH < aA ? 0 : 0.5) : 1 - pNorm(-m / qsd);
     const tLine = half(qH[q] + qA[q]);
     const pOver = status === "final" ? (aH + aA > tLine ? 1 : 0) : 1 - pNorm((tLine - (pH + pA)) / tsd);
@@ -5175,12 +5178,12 @@ function liveExtras(g, L, c) {
   };
   const halves = per <= 4 ? [halfRow(quarters[0], quarters[1]), halfRow(quarters[2], quarters[3])] : null;
   // Game total
-  const projTot = projH + projA, sdTot = 2 + 15 * Math.sqrt(rem), preLine = half(preTot);
+  const projTot = projH + projA, sdTot = Math.sqrt(41 + 305 * rem), preLine = half(preTot);
   const overAt = (line) => (L.hs + L.as > line ? 1 : 1 - pNorm((line - projTot) / sdTot));
   const liveLine = half(projTot);
   const totAlts = [-10, -5, 0, 5, 10].map((d) => ({ line: liveLine + d, pOver: overAt(liveLine + d) }));
   // Team totals
-  const sdT = 1.5 + 10.5 * Math.sqrt(rem);
+  const sdT = Math.sqrt(16 + 170 * rem);
   const team = (proj, cur, pre) => {
     const line = half(pre), at = (x) => (cur > x ? 1 : 1 - pNorm((x - proj) / sdT));
     const m0 = Math.floor(proj / 10) * 10;
@@ -5248,10 +5251,16 @@ function liveMC(g, L, M) {
   const firstHalf = per <= 2, halfDone = (s, arr) => arr.slice(s === 1 ? 0 : 2, s === 1 ? Math.min(per - 1, 2) : per - 1).reduce((a, x) => a + (x || 0), 0);
   let seed = (Number(g.id) || 7) ^ (L.hs * 131 + L.as * 17 + Math.round(clk * 60) + per * 7919); const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const nrm = () => { let u = 0, v = 0; while (!u) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  // LIVE LAB (2026-12-14): quarters do not score alike (Q1 1.036, Q2 0.997, Q3 1.010, Q4 0.957 of an average quarter), and the
+  // final total swings more late than a minute-by-minute model gives (fouling, overtime): a shared swing of up to 7.4 points with 1.62 points per root-minute per team
+  // makes the simulated total spread match real games at every stage (Q1 16.4, half 13.9, Q3 10.3, 6:00 8.4, 2:00 7.3).
+  const QF = [1.036, 0.997, 1.01, 0.957], qf = (p) => (p <= 4 ? QF[p - 1] : 1), W = clk * qf(per) + [1, 2, 3, 4].filter((p) => p > per).reduce((t, p) => t + 12 * qf(p), 0), wS = remMin / Math.max(0.01, W);
+  const lateSd = per <= 4 ? 7.4 * Math.sqrt(Math.max(0, 1 - remMin / 36)) : 7.4;
   const N = 10000, out = { qH: [], qA: [], hH: [], hA: [], tot: [], mar: [], homeWin: 0, ot: 0 };
   for (let i = 0; i < N; i++) {
     const pace = 1 + nrm() * 0.06 * Math.sqrt(remMin / 48); let h = L.hs, a = L.as, qh = 0, qa = 0, hh = 0, ha = 0;
-    const seg = (mins, p) => { const eh = rH * mins * pace, ea = rA * mins * pace, sdv = 1.75 * Math.sqrt(mins); const dh = Math.max(0, Math.round(eh + nrm() * sdv)), da = Math.max(0, Math.round(ea + nrm() * sdv)); return [dh, da]; };
+    const late = nrm() * lateSd / 2 / Math.max(0.01, remMin);
+    const seg = (mins, p) => { const f = p <= 4 ? qf(p) * wS : 1, eh = (rH * f + late) * mins * pace, ea = (rA * f + late) * mins * pace, sdv = 1.62 * Math.sqrt(mins); const dh = Math.max(0, Math.round(eh + nrm() * sdv)), da = Math.max(0, Math.round(ea + nrm() * sdv)); return [dh, da]; };
     // rest of the current period
     let [dh, da] = seg(clk, per); h += dh; a += da; qh = dh; qa = da; if ((firstHalf && per <= 2) || (!firstHalf && per <= 4)) { hh += dh; ha += da; }
     for (let p = per + 1; p <= 4; p++) { [dh, da] = seg(12, p); h += dh; a += da; if ((firstHalf && p <= 2) || (!firstHalf && p >= 3)) { hh += dh; ha += da; } }

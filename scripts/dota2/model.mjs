@@ -140,12 +140,17 @@ const series = [...SER.values()].map((s) => {
 console.log(`Dota 2: ${G.length} games, ${series.length} series (${series.filter((s) => s.complete).length} complete)`);
 
 // series math: chance to win a best-of-n from a single-game chance (Bo2: 2-0, 1-1, 0-2)
-function seriesP(p, bo) {
-  if (bo === 2) return { win: p * p, draw: 2 * p * (1 - p), scores: { "2-0": p * p, "1-1": 2 * p * (1 - p), "0-2": (1 - p) ** 2 } };
-  const need = Math.ceil(bo / 2), out = {}; let win = 0; const C = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return r; };
-  for (let l = 0; l < need; l++) { const pr = C(need - 1 + l, l) * p ** need * (1 - p) ** l; out[`${need}-${l}`] = pr; win += pr; }
-  for (let w = 0; w < need; w++) out[`${w}-${need}`] = C(need - 1 + w, w) * (1 - p) ** need * p ** w;
-  return { win, draw: 0, scores: out };
+// SERIES CARRY-OVER (2026-12-14): games in a series are not independent: the winner of a game wins the next one more often
+// than its single-game chance says (Bo3 series ended 2-0 61.9% of the time vs 53.5% expected). SWEEP_D is fitted below on
+// older complete series and judged on newer ones; each game after the first uses p + d for the side that won the last game.
+let SWEEP_D = 0;
+function seriesP(p, bo, d = SWEEP_D) {
+  const need = bo === 2 ? 2 : Math.ceil(bo / 2), out = {}; let win = 0, draw = 0;
+  const go = (a, b, last, pr) => { if (bo === 2 && a + b === 2) { out[`${a}-${b}`] = (out[`${a}-${b}`] || 0) + pr; if (a === 2) win += pr; else if (a === 1) draw += pr; return; }
+    if (bo !== 2 && (a === need || b === need)) { out[`${a}-${b}`] = (out[`${a}-${b}`] || 0) + pr; if (a === need) win += pr; return; }
+    const q = Math.min(0.99, Math.max(0.01, p + (last === 1 ? d : last === -1 ? -d : 0))); go(a + 1, b, 1, pr * q); go(a, b + 1, -1, pr * (1 - q)); };
+  go(0, 0, 0, 1);
+  return { win, draw, scores: out };
 }
 // a Bo2 counts as "won" for grading only on 2-0; the headline chance is the 2-0 chance plus half the draw
 const headline = (s) => s.win + s.draw / 2;
@@ -549,6 +554,16 @@ const seriesRow = (x) => { const s = x.s, p = cal(x.pg), sp = seriesP(p, s.bo), 
   return { id: s.key, date: new Date(s.t * 1000).toISOString(), league: leagueName(s.league), bo: s.bo, a: tname(s.a), b: tname(s.b), aId: s.a, bId: s.b, score: s.score, p: r3(pa),
     graded: x.warm && !s.draw, draw: s.draw, close: Math.abs(pa - 0.5) < 0.1, right: (pa >= 0.5) === y }; };
 const graded = R.log.filter((x) => x.warm && !x.s.draw);
+// fit SWEEP_D on the older 60% of complete Bo3 series (log-likelihood of the exact score), judge on the newer 40%
+const SWEEP = (() => { const b3 = graded.filter((x) => x.s.bo === 3 && x.s.score[0] + x.s.score[1] >= 2 && Math.max(...x.s.score) === 2), cut = Math.floor(b3.length * 0.6);
+  const ll = (arr, d) => arr.reduce((a, x) => { const sc = seriesP(cal(x.pg), 3, d).scores[`${x.s.score[0]}-${x.s.score[1]}`] || 1e-6; return a + Math.log(sc); }, 0) / Math.max(1, arr.length);
+  let best = { d: 0, ll: -Infinity }; for (let d = 0; d <= 0.2001; d += 0.01) { const v = ll(b3.slice(0, cut), d); if (v > best.ll) best = { d: +d.toFixed(2), ll: v }; }
+  const te = b3.slice(cut), sweepReal = te.filter((x) => Math.abs(x.s.score[0] - x.s.score[1]) === 2).length / Math.max(1, te.length);
+  const sweepSaid = (d) => te.reduce((a, x) => { const sc = seriesP(cal(x.pg), 3, d).scores; return a + (sc["2-0"] || 0) + (sc["0-2"] || 0); }, 0) / Math.max(1, te.length);
+  const out = { d: best.d, n: b3.length, test: te.length, llOld: r3(ll(te, 0)), llNew: r3(ll(te, best.d)), sweepReal: r3(sweepReal), sweepSaidOld: r3(sweepSaid(0)), sweepSaidNew: r3(sweepSaid(best.d)) };
+  out.adopted = out.llNew > out.llOld; return out; })();
+if (SWEEP.adopted) SWEEP_D = SWEEP.d;
+console.log(`series carry-over: d ${SWEEP.d} on ${SWEEP.n} Bo3 series; newer ${SWEEP.test}: 2-0 rate real ${SWEEP.sweepReal}, said ${SWEEP.sweepSaidOld} -> ${SWEEP.sweepSaidNew}, log-lik ${SWEEP.llOld} -> ${SWEEP.llNew}${SWEEP.adopted ? " (adopted)" : " (not adopted)"}`);
 const res = R.log.slice(-400).reverse().map(seriesRow);
 writeJSON(path.join(OUT, "results.json"), res);
 // series pages: every game with both drafts, side, length, our pre-game chance and the draft layer's chance
@@ -567,7 +582,7 @@ const summ = (rows) => { const n = rows.length, hit = rows.filter((x) => (x.p >=
   return { n, hit, rate: n ? r3(hit / n) : null, brier: n ? r3(rows.reduce((a, x) => a + (x.p - (x.y ? 1 : 0)) ** 2, 0) / n) : null, picks: picks.length, pickHit: ph, pickRate: picks.length ? r3(ph / picks.length) : null }; };
 const last90 = gRows.filter((x) => x.t > now - 90 * DAY);
 const gd = R.glog.filter((x) => x.pd != null && x.g.t > now - 365 * DAY);
-const accuracy = { draft: DRAFT_EVAL, overall: summ(gRows), last90: summ(last90), byBo: Object.fromEntries([1, 2, 3, 5].map((b) => [b, summ(gRows.filter((x) => x.bo === b))])), byTier: { premium: summ(gRows.filter((x) => x.tier === "premium")), professional: summ(gRows.filter((x) => x.tier === "professional")) },
+const accuracy = { sweep: SWEEP, draft: DRAFT_EVAL, overall: summ(gRows), last90: summ(last90), byBo: Object.fromEntries([1, 2, 3, 5].map((b) => [b, summ(gRows.filter((x) => x.bo === b))])), byTier: { premium: summ(gRows.filter((x) => x.tier === "premium")), professional: summ(gRows.filter((x) => x.tier === "professional")) },
   buckets: bucketTable(gRows), last90Buckets: bucketTable(last90),
   games: { n: gd.length, brier: r3(gd.reduce((a, x) => a + (x.p - x.g.rw) ** 2, 0) / Math.max(1, gd.length)), brierDraft: r3(gd.reduce((a, x) => a + (x.pd - x.g.rw) ** 2, 0) / Math.max(1, gd.length)), hit: r3(gd.filter((x) => (x.p >= 0.5) === (x.g.rw === 1)).length / Math.max(1, gd.length)), hitDraft: r3(gd.filter((x) => (x.pd >= 0.5) === (x.g.rw === 1)).length / Math.max(1, gd.length)) },
   calibration: { fittedT: bestT, used: T, heldBase: r3(heldBase), heldT: r3(heldT), held: GR.length - cut }, params: P, side: r3(R.side) };
@@ -614,23 +629,35 @@ const sdOf = (f) => Math.sqrt(PR_.slice(0, cutK).reduce((a, x) => a + f(x) ** 2,
 const SD = { tot: sdOf((x) => x.eA + x.eB - x.ka - x.kb), team: sdOf((x) => x.eA - x.ka), mar: sdOf((x) => x.eA - x.eB + KB * plog(x.g) - (x.ka - x.kb)), dur: sdOf((x) => (x.eD - x.d) / 60) };
 const recentK = KG.filter((g) => g.t > now - 60 * DAY), med = (arr) => { const a = [...arr].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : 0; };
 const LINE = { tot: Math.floor(med(recentK.map((g) => kOf(g, 0) + kOf(g, 1)))) + 0.5, dur: Math.floor(med(recentK.map((g) => g.dur / 60))) + 0.5 }; LINE.team = Math.floor(LINE.tot / 2) + 0.5;
+// FIX (2026-12-14, review of live results: duration Over 37/86, total kills Over 28/65): the line is a MEDIAN but the
+// projection is an AVERAGE and both are right-skewed, and the slow pro average lags patch shifts, so a bell curve put almost
+// every call on Over. Total kills, team kills and duration now use the REAL errors of the last 60 days (projection vs result):
+// the chance is the share of those recent errors that would put this game over the line. Skew and patch level are built in.
+const resOf = (rows) => ({ tot: rows.map((x) => x.ka + x.kb - x.eA - x.eB), team: rows.flatMap((x) => [x.ka - x.eA, x.kb - x.eB]), dur: rows.map((x) => (x.d - x.eD) / 60) });
+const pEmp = (mu, line, arr) => (arr.filter((r) => mu + r > line).length + 0.5) / (arr.length + 1);
+const RES = resOf(PR_.filter((x) => x.g.t > now - 60 * DAY));
 // one game's markets, Team A's view: expected kills each, total, margin and minutes, and our chance at each typical line
-function gameMarkets(eA, eB, eD, lA, nameA, nameB) {
+function gameMarkets(eA, eB, eD, lA, nameA, nameB, ctx) {
+  const Ln = ctx?.LINE || LINE, Rs = ctx?.RES || RES, emp = Rs.tot.length >= 100;
   const mar = eA - eB + KB * lA, hcLine = Math.floor(Math.abs(KB * lA)) + 0.5, favA = lA >= 0, P = (mu, line, sd) => 1 - Phi((line - mu) / sd);
-  const pTot = P(eA + eB, LINE.tot, SD.tot), pA = P(eA, LINE.team, SD.team), pB = P(eB, LINE.team, SD.team), pD = P(eD / 60, LINE.dur, SD.dur), pH = favA ? P(mar, hcLine, SD.mar) : 1 - P(mar, -hcLine, SD.mar);
+  const pTot = emp ? pEmp(eA + eB, Ln.tot, Rs.tot) : P(eA + eB, Ln.tot, SD.tot), pA = emp ? pEmp(eA, Ln.team, Rs.team) : P(eA, Ln.team, SD.team), pB = emp ? pEmp(eB, Ln.team, Rs.team) : P(eB, Ln.team, SD.team), pD = emp ? pEmp(eD / 60, Ln.dur, Rs.dur) : P(eD / 60, Ln.dur, SD.dur), pH = favA ? P(mar, hcLine, SD.mar) : 1 - P(mar, -hcLine, SD.mar);
+  const LINE_ = Ln;
   const ou = (p, line, what) => ({ pick: `${p >= 0.5 ? "Over" : "Under"} ${line} ${what}`, over: p >= 0.5, line, p: r3(Math.max(p, 1 - p)) });
   return { exp: { killsA: r1(eA), killsB: r1(eB), total: r1(eA + eB), margin: r1(mar), minutes: r1(eD / 60) },
-    totalKills: ou(pTot, LINE.tot, "total kills"), killsA: { ...ou(pA, LINE.team, `${nameA} kills`), team: "a" }, killsB: { ...ou(pB, LINE.team, `${nameB} kills`), team: "b" },
+    totalKills: ou(pTot, LINE_.tot, "total kills"), killsA: { ...ou(pA, LINE_.team, `${nameA} kills`), team: "a" }, killsB: { ...ou(pB, LINE_.team, `${nameB} kills`), team: "b" },
     killHcap: { pick: pH >= 0.5 ? `${favA ? nameA : nameB} -${hcLine} kills` : `${favA ? nameB : nameA} +${hcLine} kills`, fav: favA ? "a" : "b", line: hcLine, takeFav: pH >= 0.5, p: r3(Math.max(pH, 1 - pH)) },
-    duration: ou(pD, LINE.dur, "minutes") };
+    duration: ou(pD, LINE_.dur, "minutes") };
 }
 // held-out test per market at the typical lines
 const KTEST = (() => { const out = {}; const add = (k, p, won) => { const o = (out[k] ||= { n: 0, hit: 0, b: 0, picks: 0, pickHit: 0 }); o.n++; if (won) o.hit++; o.b += (p - (won ? 1 : 0)) ** 2; if (p >= 0.55) { o.picks++; if (won) o.pickHit++; } };
-  for (const x of PR_.slice(cutK)) { const l = plog(x.g), M = gameMarkets(x.eA, x.eB, x.eD, l, "A", "B"), tot = x.ka + x.kb, mar = x.ka - x.kb, mins = x.d / 60;
-    add("totalKills", M.totalKills.p, M.totalKills.over === tot > LINE.tot); add("teamKills", M.killsA.p, M.killsA.over === x.ka > LINE.team); add("teamKills", M.killsB.p, M.killsB.over === x.kb > LINE.team);
-    const favMar = M.killHcap.fav === "a" ? mar : -mar; add("killHcap", M.killHcap.p, M.killHcap.takeFav === favMar > M.killHcap.line); add("duration", M.duration.p, M.duration.over === mins > LINE.dur); }
-  for (const o of Object.values(out)) { o.rate = r3(o.hit / o.n); o.brier = r3(o.b / o.n); o.pickRate = o.picks ? r3(o.pickHit / o.picks) : null; delete o.b; } return out; })();
-console.log(`kills/duration: pace ${PB.alpha}/${PB.k0}, lines total ${LINE.tot} team ${LINE.team} dur ${LINE.dur}, margin b ${KB.toFixed(2)}; held-out ${Object.entries(KTEST).map(([k, o]) => `${k} ${o.pickHit}/${o.picks} picks (${o.pickRate})`).join(", ")}`);
+  let lo = 0; for (let i = cutK; i < PR_.length; i++) { const x = PR_[i]; while (PR_[lo].g.t < x.g.t - 60 * DAY) lo++; const win = PR_.slice(lo, i); if (win.length < 100) continue;
+    const L0 = { tot: Math.floor(med(win.map((w) => w.ka + w.kb))) + 0.5, dur: Math.floor(med(win.map((w) => w.d / 60))) + 0.5 }; L0.team = Math.floor(L0.tot / 2) + 0.5;
+    const l = plog(x.g), M = gameMarkets(x.eA, x.eB, x.eD, l, "A", "B", { LINE: L0, RES: resOf(win) }), tot = x.ka + x.kb, mar = x.ka - x.kb, mins = x.d / 60;
+    if (tot !== L0.tot) add("totalKills", M.totalKills.p, M.totalKills.over === tot > L0.tot); add("teamKills", M.killsA.p, M.killsA.over === x.ka > L0.team); add("teamKills", M.killsB.p, M.killsB.over === x.kb > L0.team);
+    const favMar = M.killHcap.fav === "a" ? mar : -mar; add("killHcap", M.killHcap.p, M.killHcap.takeFav === favMar > M.killHcap.line); add("duration", M.duration.p, M.duration.over === mins > L0.dur);
+    const o = (out.sides ||= { totOver: 0, totN: 0, durOver: 0, durN: 0 }); if (M.totalKills.p >= 0.55) { o.totN++; if (M.totalKills.over) o.totOver++; } if (M.duration.p >= 0.55) { o.durN++; if (M.duration.over) o.durOver++; } }
+  const sides = out.sides; delete out.sides; for (const o of Object.values(out)) { o.rate = r3(o.hit / o.n); o.brier = r3(o.b / o.n); o.pickRate = o.picks ? r3(o.pickHit / o.picks) : null; delete o.b; } if (sides) out.sidesOfPicks = sides; return out; })();
+console.log(`kills/duration: pace ${PB.alpha}/${PB.k0}, lines total ${LINE.tot} team ${LINE.team} dur ${LINE.dur}, margin b ${KB.toFixed(2)}; held-out ${Object.entries(KTEST).filter(([k]) => k !== "sidesOfPicks").map(([k, o]) => `${k} ${o.pickHit}/${o.picks} picks (${o.pickRate})`).join(", ")}`);
 const nextMarkets = (Aid, Bid, pg, nameA, nameB) => { const A = PACE.T.get(Aid), B = PACE.T.get(Bid); if (!A || !B) return null; const glob = PACE.glob, half = glob.k / 2, wA = A.n / (A.n + PB.k0), wB = B.n / (B.n + PB.k0);
   const eA = half + wA * (A.kf - half) / 2 + wB * (B.ka - half) / 2, eB = half + wB * (B.kf - half) / 2 + wA * (A.ka - half) / 2, eD = glob.d + (wA * (A.d - glob.d) + wB * (B.d - glob.d)) / 2; return gameMarkets(eA, eB, eD, logit(Math.min(0.99, Math.max(0.01, pg))), nameA, nameB); };
 // PICK EXPLANATIONS: for every pick on a match page, the reasons with their numbers and where each number comes from.
