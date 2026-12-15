@@ -169,6 +169,9 @@ picks.sort((a, b) => a.date.localeCompare(b.date) || b.calP - a.calP);
 // ---------------------------------------------------------------- ledger: freeze before tip, void Out players, grade after
 const LEDF = path.join(DATA, "t70-ledger.json"), led = read(LEDF, { format: 1, picks: {} });
 const officialVoid = (p) => p.status === "void" && /^official/.test(p.voidReason || "");
+// DNP void: the player was missing from the box score or played 0 minutes (graded after the final). Counted and listed apart from
+// the official-report voids so the published record shows them (hitrate.json published.voidedDnp / voidedDnpList).
+const dnpVoid = (p) => p.status === "void" && p.voidReason === "did not play";
 for (const p of picks) { const prev = led.picks[p.key]; if (prev && prev.status !== "pending" && !(officialVoid(prev) && Date.parse(prev.date) > now)) continue; led.picks[p.key] = { ...p, status: "pending", frozen: new Date(now).toISOString(), src: "published" }; }
 const onList = new Set(picks.map((p) => p.key));
 let voided = 0;
@@ -182,7 +185,8 @@ for (const [k, p] of Object.entries(led.picks)) {
 const box = (id) => read(path.join(DATA, "games", `${id}.json`), null);
 for (const p of Object.values(led.picks)) {
   if (p.status !== "pending") continue; const g = box(p.game); if (!g?.completed) continue;
-  if (p.player) { const pl = (g.players || []).find((x) => String(x.id) === String(p.player.id)); if (!pl || pl.dnp || !pl.min) { p.status = "void"; p.voidReason = "did not play"; continue; } p.actual = pl[p.fam] ?? 0; p.status = p.actual === p.line ? "push" : (p.actual > p.line) === (p.side === "over") ? "hit" : "miss"; }
+  // DNP void (as most books settle): counted apart as published.voidedDnp; the 85% board counts the same case as a miss
+  if (p.player) { const pl = (g.players || []).find((x) => String(x.id) === String(p.player.id)); if (!pl || pl.dnp || !pl.min) { p.status = "void"; p.voidReason = "did not play"; p.voidedAt ||= new Date(now).toISOString(); continue; } p.actual = pl[p.fam] ?? 0; p.status = p.actual === p.line ? "push" : (p.actual > p.line) === (p.side === "over") ? "hit" : "miss"; }
   else if (p.market === "ml") { const m = g.hs - g.as; p.actual = m; p.status = (m > 0) === (String(p.pick) === String(g.home)) ? "hit" : "miss"; }
   else if (p.market === "spread") { const m = (String(p.pick) === String(g.home) ? 1 : -1) * (g.hs - g.as) + p.line; p.status = m === 0 ? "push" : m > 0 ? "hit" : "miss"; }
   // prices at the close (filter for the 1.55 count only, stored with the pick so the priced count can grow; never a model input)
@@ -249,15 +253,19 @@ const hr = { updated: new Date(now).toISOString(), all: tally(gradedTop),
   backTestAsFitted: asF ? { n: asF.n, hit: asF.hit, rate: asF.rate, ci95: asFCI || asF.ci95Wilson || asF.ci95, ci95Method: asFCI ? CI_METHOD : "Wilson", ci95Wilson: asF.ci95Wilson || null } : null,
   backTest: { ...btT, ci95: byGame(wf), ci95Method: CI_METHOD, ci95Wilson: btT.ci95, games: btGames, from: wfDays[0] || null, to: wfDays.at(-1) || null, optimistic: "Current rules. Totals were dropped after seeing these same days, so this figure flatters the rules; the as-fitted figure is the honest one.",
     label: `Top picks back-test (walk-forward, ${wfDays[0] || "-"} to ${wfDays.at(-1) || "-"}, injuries as known 30 min before tip)`, absences: "official injury report at T-30 (Out / Doubtful); no box-score absences" },
-  published: { ...tally(pub), pending: Object.values(led.picks).filter((p) => p.src === "published" && p.status === "pending").length, voidedOut: Object.values(led.picks).filter((p) => p.src === "published" && officialVoid(p)).length },
+  published: { ...tally(pub), pending: Object.values(led.picks).filter((p) => p.src === "published" && p.status === "pending").length, voidedOut: Object.values(led.picks).filter((p) => p.src === "published" && officialVoid(p)).length,
+    voidedDnp: Object.values(led.picks).filter((p) => p.src === "published" && dnpVoid(p)).length,
+    voidedDnpList: Object.values(led.picks).filter((p) => p.src === "published" && dnpVoid(p)).sort((a, b) => a.date.localeCompare(b.date)).map((p) => ({ game: p.game, date: p.date, player: p.player?.n || null, fam: p.fam, side: p.side, line: p.line, calP: p.calP })) },
   byMarket, bySource: { walkForwardTest: tally(wf), published: tally(pub) }, mainline,
   window: { label: "This season", seasonStart: SEASON_START, picksFrom: wfDays[0] || null, note: "Graded Top picks only (calibrated portfolio A without totals). Picks before the first published day are the walk-forward back-test (newer 40% of graded main lines, injuries as known 30 minutes before tip-off); later picks are frozen before tip-off and graded after the final. A back-test, not a track record." },
   sampleGames: seasonGames,
-  voidRule: "From 60 to 30 minutes before tip-off the site refreshes every 10 minutes. A pending player pick whose player is listed Out on the newest official NBA injury report before tip-off is voided and taken off the page; if a newer report clears the player before tip-off it comes back. Voids are not graded.",
+  voidRule: "From 60 to 30 minutes before tip-off the site refreshes every 10 minutes. A pending player pick whose player is listed Out on the newest official NBA injury report before tip-off is voided and taken off the page; if a newer report clears the player before tip-off it comes back. A player who did not play is also voided (as most books do); the 85% board counts these as misses. Voids are not graded.",
   priceRule: "priced155 counts graded picks priced 1.55 or more. Moneyline and spread prices: data/odds.json closing. Props: closing propPrices, counted only when BOTH prices are 1.55+ (ESPN's feed does not label over and under). Picks with no stored price are left out of priced155. Prices filter the count only; they are never a model input.",
   note: "Statistical analysis only, not betting advice." };
 write(path.join(PUB, "hitrate.json"), hr);
+// live check of the 85% board (tracked source in data/, written by the reopt grader); the page falls back to a plain caveat if missing
+try { const lc = path.join(DATA, "nba-live-check.json"); if (fs.existsSync(lc)) fs.copyFileSync(lc, path.join(PUB, "live-check.json")); } catch (e) { console.log("::warning::live-check copy failed: " + e.message); }
 write(path.join(PUB, "top-picks.json"), { updated: new Date(now).toISOString(), rules: { source: "data/t70-nba-portfolio.json rules.portfolioA (fitted on graded main lines before " + R.cutDay + ")", dropped: ["totals (no total edge; shown as leans only)", "spreads (reference only, never a pick)", "props 30%+ from the line", "overs on cold-form players", "props on players listed Out / Doubtful"], portfolio: PORT, mlShrink: ML_SHRINK,
     newerTest: { from: R.cutDay, ...tally(wf) } },
   modelNote: "Chances use the tested window (walk-forward, all games before tip-off); the stats-window switch does not change them. Moneyline chances are pulled toward 50% (logit x 0.85) because stated chances ran high on newer games.", picks, hitrate: { all: hr.all, priced155: hr.priced155, backTest: hr.backTest }, note: "Statistical analysis only, not betting advice." });
-console.log(`t70 publish: ${picks.length} top picks on ${lgs.size} upcoming games; voided (Out) ${voided}; ledger ${gradedTop.length} graded, back-test ${hr.backTest.hit}/${hr.backTest.n}, priced 1.55+ ${hr.priced155.hit}/${hr.priced155.n}; main lines ${mainline.all.hit}/${mainline.all.n} (priced ${mainline.priced155.hit}/${mainline.priced155.n}, break-even ${mainline.priced155.breakEven}); season games ${seasonGames}`);
+console.log(`t70 publish: ${picks.length} top picks on ${lgs.size} upcoming games; voided (Out) ${voided}; voided (did not play) ${hr.published.voidedDnp}; ledger ${gradedTop.length} graded, back-test ${hr.backTest.hit}/${hr.backTest.n}, priced 1.55+ ${hr.priced155.hit}/${hr.priced155.n}; main lines ${mainline.all.hit}/${mainline.all.n} (priced ${mainline.priced155.hit}/${mainline.priced155.n}, break-even ${mainline.priced155.breakEven}); season games ${seasonGames}`);

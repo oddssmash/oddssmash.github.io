@@ -32,6 +32,12 @@ import { summarize, DIST_COLS } from "./lib/simsum.mjs";
 import { markets, boardPicks, settle, folded, FAMILIES, BANDS, BOARD_BANDS, bandOf, bandLabel, BOARD_MIN, BOARD_PLAYER_MIN, PLAYER_MIN_FOR_MARKETS, GRID } from "./lib/simmarkets.mjs";
 import { loadOdds, publishOddsCopy, comparison, boardComparison, COMPARISON_LABEL } from "./lib/simodds.mjs";
 import { seasonSim } from "./lib/simseason.mjs";
+import { calibrateBoardP, boardFeatures, BOARD_CAL_VERSION, HELD_OUT, DNP_BASIS } from "./lib/boardcal.mjs";
+// BOARD MILESTONE CALIBRATION (2026-12-15, scripts/lib/boardcal.mjs): player overs on the board use a recalibrated chance
+// (per market, version 2: DNP = miss, only inside the fitted raw range 0.75-0.995), fitted walk-forward and confirmed on newer
+// games; the raw simulated chance is kept as `raw`. The reliability tables (simcal markets) stay on the raw simulation.
+// coef: production (all nights, in-sample) by default; HELD_OUT.coef (older games only) for the held-out board table.
+const boardCal = (list, G, coef) => list.map((m) => (m.subj >= 0 && ["pts", "reb", "ast", "tpm"].includes(m.fam) && m.side === "over" ? { ...m, raw: m.p, p: calibrateBoardP(m.fam, m.p, boardFeatures({ projMin: G.projMin[m.subj] }), coef) } : m));
 
 // The calibration cache is keyed on the engine code: any change to the simulator's source files
 // (engine, history, markets, inputs, random numbers) starts a fresh cache automatically.
@@ -101,7 +107,7 @@ let cache = cfg.cal === "fresh" ? null : readJSON(cachePath, null);
 // minutes, our simulated chance over/under a line at his season-to-date average (x.5, 5+ games) and what happened. No sportsbook data.
 const NL_V = 2, NL_AVG = new Map(), NL_ST = ["pts", "reb", "ast", "tpm"];
 const nlLine = (pid, season, st) => { const a = NL_AVG.get(pid + "|" + season); return a && a.n >= 5 ? Math.floor(a[st] / a.n) + 0.5 : null; };
-if (!cache || cache.engine !== ENGINE || cache.calN !== cfg.calN || cache.nlv !== NL_V) cache = { engine: ENGINE, calN: cfg.calN, nlv: NL_V, games: {} };
+if (!cache || cache.engine !== ENGINE || cache.calN !== cfg.calN || cache.nlv !== NL_V || cache.bcv !== BOARD_CAL_VERSION) cache = { engine: ENGINE, calN: cfg.calN, nlv: NL_V, bcv: BOARD_CAL_VERSION, games: {} };
 const doCal = cfg.cal !== "off";
 const calRecs = [];
 let nonPre = 0, simulatedNow = 0, fromCache = 0;
@@ -139,7 +145,9 @@ function calibrateOne(G, out, box, r, fp, lineOf) {
   const byPid = new Map((box.players || []).filter((p) => p.id).map((p) => [String(p.id), p]));
   for (let i = 0; i < G.P; i++) {
     const p = byPid.get(G.ids[i]);
-    act.players.set(i, p ? { pts: Number(p.pts) || 0, reb: Number(p.reb) || 0, ast: Number(p.ast) || 0, tpm: Number(p.tpm) || 0, min: Number(p.min) || 0 } : { pts: 0, reb: 0, ast: 0, tpm: 0, min: 0 });
+    // DNP basis (boardcal.mjs DNP_BASIS = "miss"): a player who did not play (0 minutes or not on the box score) settles as 0
+    const played = p && Number(p.min) > 0;
+    act.players.set(i, played ? { pts: Number(p.pts) || 0, reb: Number(p.reb) || 0, ast: Number(p.ast) || 0, tpm: Number(p.tpm) || 0, min: Number(p.min) || 0 } : { pts: 0, reb: 0, ast: 0, tpm: 0, min: 0 });
   }
   const list = markets(out, G);
   const tab = {}, board = {};
@@ -151,10 +159,14 @@ function calibrateOne(G, out, box, r, fp, lineOf) {
     const k = bandOf(p); if (k < 0) continue;
     const t = tab[m.fam][k]; t[0]++; t[1] += p; t[2] += h;
   }
-  for (const m of boardPicks(list, G)) {
+  for (const m of boardPicks(boardCal(list, G), G)) {
     const k = bandOf(m.p, BOARD_BANDS); if (k < 0) continue;
     const t = board[m.fam][k]; t[0]++; t[1] += m.p; t[2] += settle(m, act);
   }
+  // held-out board: games on/after the cut, graded with the coefficients fitted on older games only
+  let boardHO = null;
+  if (box.date >= HELD_OUT.cut) { boardHO = {}; for (const f of FAMILIES) boardHO[f] = BOARD_BANDS.map(() => [0, 0, 0]);
+    for (const m of boardPicks(boardCal(list, G, HELD_OUT.coef), G)) { const k = bandOf(m.p, BOARD_BANDS); if (k < 0) continue; const t = boardHO[m.fam][k]; t[0]++; t[1] += m.p; t[2] += settle(m, act); } }
   // 80% ranges (10th-90th percentile) of the simulations versus what happened
   const N = out.N, P = G.P;
   // where the result fell in the simulated distribution (ties at whole numbers split in half, so whole-number
@@ -184,7 +196,7 @@ function calibrateOne(G, out, box, r, fp, lineOf) {
     fp, id: String(box.id), pk: r.pk, date: box.date,
     w: [r3(pH / N), am > 0 ? 1 : 0, r.pred.pHome],
     m: [r1(mSum / N), am, r1(r.pred.hs - r.pred.as)],
-    tab, board, cov, nl,
+    tab, board, boardHO, cov, nl,
     scen: [r3(pc / N), r3(pbh / N), r3(pba / N), r3(pot / N), Math.abs(am) <= 5 ? 1 : 0, am >= 15 ? 1 : 0, am <= -15 ? 1 : 0, Number(box.periods) > 4 ? 1 : 0],
   };
 }
@@ -196,7 +208,14 @@ function buildSimcal(recs) {
   const byFam = {}, boardFam = {};
   for (const f of FAMILIES) { byFam[f] = fin(sumTab(BANDS, (r) => r.tab[f]), BANDS); boardFam[f] = fin(sumTab(BOARD_BANDS, (r) => r.board[f]), BOARD_BANDS); }
   const all = fin(sumTab(BANDS, (r) => { const t = BANDS.map(() => [0, 0, 0]); for (const f of FAMILIES) for (let k = 0; k < BANDS.length; k++) for (let z = 0; z < 3; z++) t[k][z] += r.tab[f][k][z]; return t; }), BANDS);
-  const boardAll = fin(sumTab(BOARD_BANDS, (r) => { const t = BOARD_BANDS.map(() => [0, 0, 0]); for (const f of FAMILIES) for (let k = 0; k < BOARD_BANDS.length; k++) for (let z = 0; z < 3; z++) t[k][z] += r.board[f][k][z]; return t; }), BOARD_BANDS);
+  const allOf = (key) => (r) => { if (!r[key]) return null; const t = BOARD_BANDS.map(() => [0, 0, 0]); for (const f of FAMILIES) for (let k = 0; k < BOARD_BANDS.length; k++) for (let z = 0; z < 3; z++) t[k][z] += r[key][f][k][z]; return t; };
+  const boardAll = fin(sumTab(BOARD_BANDS, allOf("board")), BOARD_BANDS);
+  // held-out: the board rule with coefficients fitted before HELD_OUT.cut, on games from the cut on (out of sample)
+  const hoRecs = recs.filter((r) => r.boardHO), hoFam = {};
+  for (const f of FAMILIES) hoFam[f] = fin(sumTab(BOARD_BANDS, (r) => r.boardHO && r.boardHO[f]), BOARD_BANDS);
+  const boardHeldOut = { cut: HELD_OUT.cut, games: hoRecs.length, span: hoRecs.length ? [hoRecs[0].date, hoRecs[hoRecs.length - 1].date] : null,
+    note: "Held-out: the same board rule, with the player-over recalibration fitted only on games before the cut, graded on games from the cut on (out of sample). Team markets are not recalibrated, so for them it equals the in-sample table on those games.",
+    all: fin(sumTab(BOARD_BANDS, allOf("boardHO")), BOARD_BANDS), byFamily: hoFam };
   // winner: simulated chance of the favourite
   const wt = BANDS.map(() => [0, 0, 0]);
   let brierSim = 0, brierModel = 0, maeSim = 0, maeModel = 0;
@@ -234,7 +253,8 @@ function buildSimcal(recs) {
     },
     winner: { table: fin(wt, BANDS), brierSim: r3(brierSim / n), brierModel: r3(brierModel / n), marginMaeSimMean: r1(maeSim / n), marginMaeModel: r1(maeModel / n), byPhase: phases },
     markets: { all, byFamily: byFam },
-    board: { min: BOARD_MIN, rule: "per game, family, team or player and side: the strictest grid line with a simulated chance of 85%+ (the same rule as board.json)", all: boardAll, byFamily: boardFam },
+    board: { min: BOARD_MIN, rule: "per game, family, team or player and side: the strictest grid line with a simulated chance of 85%+ (the same rule as board.json)", dnp: `a player who did not play counts as a miss (DNP basis: ${DNP_BASIS})`,
+      sample: "in-sample after recalibration: player overs use coefficients fitted on all of these games (through the latest calibration game); see heldOut for the out-of-sample check", all: boardAll, byFamily: boardFam, heldOut: boardHeldOut },
     ranges: { note: "share of results inside the simulations' 10th-90th percentile (target 80%), above it and below it; a result equal to a whole-number value counts half below and half above that value; players projected 15+ minutes who played", margin: covSum("margin"), total: covSum("total"), pts: covSum("pts"), reb: covSum("reb"), ast: covSum("ast") },
     scenarios: { note: "average simulated chance versus how often it happened, same games", rows: scen },
   };
@@ -250,10 +270,12 @@ if (doCal && calRecs.length) {
 function bandHit(fam, p) {
   if (!simcal) return null;
   const k = bandOf(p, BOARD_BANDS); if (k < 0) return null;
+  const HO = simcal.board.heldOut, hf = HO && HO.byFamily[fam] && HO.byFamily[fam][k], ha = HO && HO.all[k];
+  const ho = (x) => (x && x.n ? { rate: x.happened, said: x.said, n: x.n } : null);
   const f = simcal.board.byFamily[fam] && simcal.board.byFamily[fam][k];
-  if (f && f.n >= 30) return { rate: f.happened, n: f.n, band: f.band, scope: "this market type" };
+  if (f && f.n >= 30) return { rate: f.happened, n: f.n, band: f.band, scope: "this market type", sample: "in-sample after recalibration", heldOut: hf && hf.n >= 30 ? ho(hf) : null };
   const a = simcal.board.all[k];
-  return a && a.n ? { rate: a.happened, n: a.n, band: a.band, scope: "all market types (fewer than 30 of this type)", typeN: f ? f.n : 0 } : null;
+  return a && a.n ? { rate: a.happened, n: a.n, band: a.band, scope: "all market types (fewer than 30 of this type)", typeN: f ? f.n : 0, sample: "in-sample after recalibration", heldOut: ho(ha) } : null;
 }
 
 // ---------- 3. upcoming games ----------
@@ -320,9 +342,9 @@ for (const u of upcoming) {
     spread: sum.lines.spread.homeLine, totalLine: sum.lines.total ? sum.lines.total.line : null, comparison: !!cmp });
   // board
   const ms = markets(out, G, abbr);
-  for (const m of boardPicks(ms, G)) {
+  for (const m of boardPicks(boardCal(ms, G), G)) {
     const pk = {
-      game: String(u.id), date: d.date, home: G.home, away: G.away, fam: m.fam, label: m.label, side: m.side, line: m.line, p: r3(m.p),
+      game: String(u.id), date: d.date, home: G.home, away: G.away, fam: m.fam, label: m.label, side: m.side, line: m.line, p: r3(m.p), raw: m.raw != null ? r3(m.raw) : undefined,
       team: m.subj === 0 ? G.home : m.subj === 1 && ["winner", "spread", "teamTotal"].includes(m.fam) ? G.away : undefined,
       player: ["pts", "reb", "ast", "tpm"].includes(m.fam) ? { id: G.ids[m.subj], n: G.names[m.subj], t: G.side[m.subj] === 0 ? G.home : G.away, projMin: r1(G.projMin[m.subj]) } : undefined,
       hit: bandHit(m.fam, m.p),
@@ -343,10 +365,10 @@ lap(`${simCount} upcoming games simulated`);
 picks.sort((a, b) => a.date.localeCompare(b.date) || a.game.localeCompare(b.game) || b.p - a.p);
 writeJSON(path.join(PUBLIC_DATA, "board.json"), {
   format: 1, generated, dataUpdated, min: BOARD_MIN,
-  note: "Every market where the simulation gives 85% or more, for upcoming games. For each game, team or player and side only the strictest line that still reaches 85% is listed. 'hit' is how often picks chosen by exactly this rule came true in the walk-forward calibration (simcal.json), for the same market type and confidence band. Statistical simulation only.",
-  rules: { grid: GRID, players: `overs only, players projected ${BOARD_PLAYER_MIN}+ minutes (an 85% under is almost always a small line for a low-minute player, so unders are left off the board; they are still in the calibration table)`, dnp: "a player who does not play counts as 0" },
+  note: "Every market where our chance is 85% or more, for upcoming games. Player overs use the simulated chance recalibrated per market (walk-forward fit with a player who did not play counted as a miss, checked on newer games, applied only to raw chances of 75-99.5%; 'raw' is the simulation's own figure). For each game, team or player and side only the strictest line that still reaches 85% is listed. 'hit' is how often picks chosen by exactly this rule came true in the walk-forward calibration (simcal.json), for the same market type and confidence band. Statistical simulation only.",
+  rules: { grid: GRID, players: `overs only, players projected ${BOARD_PLAYER_MIN}+ minutes (an 85% under is almost always a small line for a low-minute player, so unders are left off the board; they are still in the calibration table)`, dnp: "a player who does not play counts as 0, a miss for an over" },
   comparisonLabel: odds ? COMPARISON_LABEL : null,
-  calibration: simcal ? { games: simcal.method.games, all: simcal.board.all, byFamily: simcal.board.byFamily } : null,
+  calibration: simcal ? { games: simcal.method.games, sample: simcal.board.sample, all: simcal.board.all, byFamily: simcal.board.byFamily, heldOut: simcal.board.heldOut || null } : null,
   picks,
 });
 lap(`board.json written (${picks.length} picks)`);

@@ -1,0 +1,26 @@
+{
+ "format": 1,
+ "made": "2026-12-15T06:14:11.838Z",
+ "boardDay": "2026-12-14",
+ "boardTaken": "2026-12-14T15:54:10.586Z",
+ "hoursBeforeFirstTip": 8,
+ "games": 11,
+ "basis": "did not play = miss (as the 85% board grades)",
+ "playerOvers": {
+  "n": 215,
+  "hit": 180,
+  "said": 90.6,
+  "cameTrue": 83.7,
+  "dnpMisses": 18
+ },
+ "teamLines": {
+  "n": 75,
+  "hit": 68,
+  "said": 88.5,
+  "cameTrue": 90.7
+ },
+ "backTestDnpSharePct": 0.7,
+ "backTestDnpNote": "share of board player-over picks (held-out, newer games) where the player did not play; the back-test knew the inactive list",
+ "source": "Dec 14 board snapshot graded against the final box scores (DNP = miss); back-test share from the held-out board replay",
+ "note": "Statistical analysis only, not betting advice."
+}
