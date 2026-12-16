@@ -89,6 +89,12 @@ jobs:
         continue-on-error: true
         run: node scripts/picks-ledger.mjs
 
+      # Frozen steals/blocks formula (research 2026-12-15): freeze qualifying DraftKings lines before tip-off, grade after the final.
+      - name: Steals/blocks formula
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/formula-picks.mjs
+
       # NBA Top picks (t70 rules): publish, void props for players Out on the latest report before tip, grade, hit rates.
       - name: NBA top picks
         continue-on-error: true
