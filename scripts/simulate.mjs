@@ -37,6 +37,34 @@ import { calibrateBoardP, boardFeatures, BOARD_CAL_VERSION, HELD_OUT, DNP_BASIS 
 // (per market, version 2: DNP = miss, only inside the fitted raw range 0.75-0.995), fitted walk-forward and confirmed on newer
 // games; the raw simulated chance is kept as `raw`. The reliability tables (simcal markets) stay on the raw simulation.
 // coef: production (all nights, in-sample) by default; HELD_OUT.coef (older games only) for the held-out board table.
+// SAME-GAME BUILDER (owner request 2026-12-16): legs are player overs (calibrated chance 80%+, projected minutes as the board) at most SGB_MAX below the DraftKings main line
+// (the line only filters). Legs are added from the highest chance down (a player may have two stats), until the chance that every leg hits,
+// counted in the same simulated games (so legs that move together are handled), reaches fair odds of 1.50 or longer.
+// The counted chance is scaled by each leg's calibration (calibrated / raw), because the raw simulation runs a little high.
+const SGB_MAX = { pts: 4, reb: 2, ast: 2, tpm: 1 }, SGB_TARGET = 1.5, SGB_LEGS = 6, SGB_MIN = 0.8;
+function sameGameBuilder(gp, G, out, entry) {
+  if (!entry?.props) return null;
+  const N = out.N, P = G.P, legs = [];
+  const best = new Map(); // per player and stat: the lowest allowed line (highest chance), calibrated chance 80%+
+  for (const m of gp) {
+    if (!(m.subj >= 0) || !SGB_MAX[m.fam] || m.side !== "over" || G.projMin[m.subj] < BOARD_PLAYER_MIN || m.raw == null || !(m.p >= SGB_MIN)) continue;
+    const main = entry.props[G.ids[m.subj]]?.[m.fam]; if (!Number.isFinite(main)) continue;
+    const alt = m.line - 0.5; if (alt >= main || main - alt > SGB_MAX[m.fam]) continue;
+    const k = m.subj + "|" + m.fam, cur = best.get(k); if (!cur || m.p > cur.p) best.set(k, m);
+  }
+  legs.push(...[...best.values()].sort((a, b) => b.p - a.p));
+  if (legs.length < 2) return null;
+  const all = new Uint8Array(N).fill(1); let scale = 1, prod = 1; const chosen = [];
+  for (const m of legs.slice(0, SGB_LEGS)) {
+    const k = ST[m.fam]; let c = 0;
+    for (let s = 0; s < N; s++) { if (all[s] && !(out.pl[(s * P + m.subj) * S + k] >= m.line)) all[s] = 0; c += all[s]; }
+    scale *= m.raw ? m.p / m.raw : 1; prod *= m.p;
+    chosen.push({ label: m.label, n: G.names[m.subj], id: G.ids[m.subj], fam: m.fam, line: m.line, alt: m.line - 0.5, main: entry.props[G.ids[m.subj]][m.fam], p: Math.round(m.p * 1000) / 1000 });
+    const raw = c / N, p = raw * scale;
+    if (chosen.length >= 2 && p <= 1 / SGB_TARGET) return { legs: chosen, p: Math.round(p * 1000) / 1000, raw: Math.round(raw * 1000) / 1000, ifUnrelated: Math.round(prod * 1000) / 1000, fair: Math.round(100 / p) / 100 };
+  }
+  return null; // not enough qualifying legs to reach fair odds of 1.50
+}
 const boardCal = (list, G, coef) => list.map((m) => (m.subj >= 0 && ["pts", "reb", "ast", "tpm"].includes(m.fam) && m.side === "over" ? { ...m, raw: m.p, p: calibrateBoardP(m.fam, m.p, boardFeatures({ projMin: G.projMin[m.subj] }), coef) } : m));
 
 // The calibration cache is keyed on the engine code: any change to the simulator's source files
@@ -284,7 +312,7 @@ const odds = loadOdds(); // display-only comparison; read after nothing else dep
 const simDir = path.join(PUBLIC_DATA, "sim");
 fs.mkdirSync(simDir, { recursive: true });
 const keep = new Set();
-const index = [], picks = [];
+const index = [], picks = [], builders = [];
 const pub = (p) => ({
   regShift: r1(p.regShift), regulationErrorSd: [r1(Math.sqrt(p.cov.hh)), r1(Math.sqrt(p.cov.aa))], regulationErrorCorr: r3(p.cov.ha / Math.sqrt(p.cov.hh * p.cov.aa)),
   paceSd: r3(p.paceSd), scoreEffects: p.revert.map(r3), dnpRate: p.dnp.map(r3), minutesSd: p.minSd.map(r3),
@@ -342,7 +370,9 @@ for (const u of upcoming) {
     spread: sum.lines.spread.homeLine, totalLine: sum.lines.total ? sum.lines.total.line : null, comparison: !!cmp });
   // board
   const ms = markets(out, G, abbr);
-  for (const m of boardPicks(boardCal(ms, G), G)) {
+  const calMs = boardCal(ms, G), gamePicks = boardPicks(calMs, G);
+  { const b = sameGameBuilder(calMs, G, out, entry); if (b) builders.push({ game: String(u.id), date: d.date, home: G.home, away: G.away, ...b }); }
+  for (const m of gamePicks) {
     const pk = {
       game: String(u.id), date: d.date, home: G.home, away: G.away, fam: m.fam, label: m.label, side: m.side, line: m.line, p: r3(m.p), raw: m.raw != null ? r3(m.raw) : undefined,
       team: m.subj === 0 ? G.home : m.subj === 1 && ["winner", "spread", "teamTotal"].includes(m.fam) ? G.away : undefined,
@@ -360,6 +390,13 @@ for (const f of fs.readdirSync(simDir)) if (f.endsWith(".json") && f !== "index.
 index.sort((a, b) => a.date.localeCompare(b.date));
 writeJSON(path.join(simDir, "index.json"), { format: 1, generated, dataUpdated, sims: cfg.N, games: index });
 lap(`${simCount} upcoming games simulated`);
+
+// ---------- 3b. builders.json: same-game builders (owner request 2026-12-16) ----------
+builders.sort((a, b) => a.date.localeCompare(b.date));
+writeJSON(path.join(PUBLIC_DATA, "builders.json"), { format: 1, generated, dataUpdated, target: SGB_TARGET, limits: SGB_MAX,
+  note: "Per game: our player overs with a chance of 80% or more that sit at most 4 points, 2 rebounds, 2 assists or 1 three below the sportsbook main line, added from the highest chance down until the chance that ALL legs hit, counted in the same simulated games, gives fair odds of 1.50 or longer. The sportsbook line only chooses which lines qualify; every chance is the model's own. Never tested on finished games.",
+  builders });
+lap(`builders.json written (${builders.length} games)`);
 
 // ---------- 4. board.json ----------
 picks.sort((a, b) => a.date.localeCompare(b.date) || a.game.localeCompare(b.game) || b.p - a.p);

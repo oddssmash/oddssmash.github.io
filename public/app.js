@@ -3849,7 +3849,7 @@ async function vPicksLog() {
     ${pend.length ? `<details class="more"><summary class="small">${pend.length} published picks waiting for tip-off</summary><ul class="plain pl-list">${pend.map((p) => `<li class="pl-r"><span class="pl-t"></span><span class="pl-m"><span class="t1">${p.player ? `${esc(p.player.n)} ${esc(p.side)} ${esc(p.line)} ${FAMW2[p.fam] || esc(p.fam)}` : `${esc(T(p.pick).abbr)} to win`}</span><span class="t2">${esc(T(p.away).abbr)} @ ${esc(T(p.home).abbr)} · ${esc(fmtD(p.date, { weekday: "short", hour: "numeric", minute: "2-digit" }))} · we said ${pct(p.calP)}</span></span></li>`).join("")}</ul></details>` : ""}
     <p class="small muted">Each Top pick is frozen at the last update before its tip-off and graded after the final. The Top picks tab shows the back-test separately (a back-test, not a track record).</p></section>` : "";
   const disc = `<p class="small muted disc">Statistical analysis only, not betting advice.</p>`;
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const bind = () => app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; clearInterval(S.pkLogTimer); vPicks(); }));
   if (!log?.picks?.length) { app.innerHTML = `<h1>Picks</h1>${tabs}${topCard}${mainlineCard(ML, HRt, RES) || ""}<div class="card"><h2>Our picks (85%+ lines)</h2><p class="small">None saved yet for these lines: each one is saved at the last run before its game starts, then graded after the final.</p></div>${disc}`; bind(); return; }
   const ab = (id) => (S.teams || []).find((t) => String(t.id) === String(id))?.abbr || id, now = Date.now();
@@ -3896,7 +3896,7 @@ async function vPicksLog() {
 // record since the site log started. The back-test is shown as a back-test, with its break-even and the honest expectation.
 async function vFormula() {
   const F = await load("formula.json").catch(() => null), pc1 = (x) => (x == null ? "-" : (x * 100).toFixed(1) + "%");
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const disc = `<p class="small muted disc">Statistical analysis only, not betting advice.</p>`;
   const bind = () => app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; vPicks(); }));
   if (!F) { app.innerHTML = `<h1>Picks</h1>${tabs}<div class="card"><h2>Steals/blocks formula</h2><p class="small">Not published yet: it appears after the next data update.</p></div>${disc}`; bind(); return; }
@@ -3929,7 +3929,7 @@ async function vFormula() {
 const ALT_MAX = { pts: 4, reb: 2, ast: 2, tpm: 1 };
 async function vAltLines() {
   const [board, ODD] = await Promise.all([load("board.json").catch(() => null), load("odds.json").catch(() => null)]);
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const disc = `<p class="small muted disc">Statistical analysis only, not betting advice.</p>`;
   const bind = () => app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; vPicks(); }));
   const W = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" }, now = Date.now();
@@ -3956,9 +3956,30 @@ async function vAltLines() {
   bind();
 }
 
+// SAME-GAME BUILDERS (owner request 2026-12-16): one per game from builders.json (scripts/simulate.mjs sameGameBuilder)
+async function vBuilders() {
+  const D = await load("builders.json").catch(() => null);
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const ab = (id) => (S.teams || []).find((t) => String(t.id) === String(id))?.abbr || id;
+  const W = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" }, now = Date.now();
+  const list = (D?.builders || []).filter((b) => Date.parse(b.date) > now);
+  const card = (b) => `<section class="card"><h2>${esc(ab(b.away))} @ ${esc(ab(b.home))} <span class="muted small">${esc(fmtD(b.date, { weekday: "short", hour: "numeric", minute: "2-digit" }))}</span></h2>
+      <ol class="dots">${b.legs.map((l) => `<li>${esc(l.n)} ${esc(l.line)}+ ${W[l.fam]} <span class="muted">(over ${l.alt}; main line ${l.main}, ${l.main - l.alt} below; chance on its own ${pct(l.p)})</span></li>`).join("")}</ol>
+      <p class="small"><b>All ${b.legs.length} hit: ${pct(b.p)}</b> · fair odds ${b.fair.toFixed(2)} · a builder price under ${b.fair.toFixed(2)} loses even if this chance is right.</p>
+      <p class="small muted">Counted in the same 10,000 simulated games, so legs that move together are handled (${pct(b.raw)} before the calibration adjustment; ${pct(b.ifUnrelated)} if the legs were unrelated).</p></section>`;
+  app.innerHTML = `<h1>Picks</h1>${tabs}
+    <p class="small muted disc">Statistical analysis only, not betting advice. These builders were never tested on finished games, and sportsbooks price bet builders with an extra margin, so their price is usually below the fair odds shown here.</p>
+    ${list.length ? list.map(card).join("") : `<section class="card"><p class="small">No builder right now: a game needs posted main lines and enough legs near them to reach fair odds of 1.50.</p></section>`}
+    <section class="card"><h2>How these are built</h2>
+      <p class="small">For each game: our player overs with a chance of 80% or more that sit at most 4 points, 2 rebounds, 2 assists or 1 three below the DraftKings main line. Legs are added from the highest chance down until the chance that all of them hit gives fair odds of 1.50 or longer. Games without posted main lines, or without enough such legs, get none.</p>
+      <p class="small muted">The sportsbook line only decides which lines qualify; every chance is the model's own. The all-hit chance is counted in the simulation and then scaled down by each leg's calibration (the raw simulation runs a little high), which is a rough adjustment. One missed leg loses the whole builder.</p></section>
+    <p class="small muted disc">Statistical analysis only, not betting advice.</p>`;
+  app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; vPicks(); }));
+}
+
 async function vTopProps() {
   const D = await load("props-top.json").catch(() => null), FAM = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const C = D?.calibration?.byBand?.["60+"];
   const card = (x, i) => `<li class="pl-r ok"><span class="pl-t"><b>${i + 1}</b></span><span class="pl-m"><span class="t1">${esc(x.player.n)} ${x.side} ${esc(x.line)} ${FAM[x.fam] || x.fam}</span>
     <span class="t2">Our chance <b>${pct(x.p)}</b> · fair odds ${x.fairOdds.toFixed(2)} · sportsbook prices ${(x.prices || []).map((v) => v.toFixed(2)).join(" / ")} (over/under order not labelled by the feed; break-even ${(x.prices || []).map((v) => pct(1 / v)).join(" / ")})${x.prices?.length === 2 && x.p < 1 / Math.max(...x.prices) ? `<span class="be-tag">below break-even at this price</span>` : ""} · ${esc(T(x.player.t).abbr || "")} · ${esc(T(x.away).abbr || "")} at ${esc(T(x.home).abbr || "")} · ${esc(new Date(x.date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</span>
@@ -3980,6 +4001,7 @@ async function vPicks() {
   if (S.pkKind === "top10") return vTopProps();
   if (S.pkKind === "formula") return vFormula();
   if (S.pkKind === "alt") return vAltLines();
+  if (S.pkKind === "sgb") return vBuilders();
   if (S.pkBlend === undefined) { try { S.pkBlend = localStorage.getItem("pkBlend") === "1"; } catch { S.pkBlend = false; } }
   const band95 = (board.calibration?.all || []).find((b) => b.band === "95-100%"), ho95 = (board.calibration?.heldOut?.all || []).find((b) => b.band === "95-100%" && b.n);
   S.pkLow = !!S.pkLow;
@@ -4286,7 +4308,7 @@ const up = await load("upcoming.json").catch(() => []);
       <div class="note"><b>Nothing here is 100%.</b> Questionable players and near-automatic low lines are left out of the suggested parlays. In the back-test, picks the simulation called 95%+ came true ${band95 ? `${esc(band95.happened)}%` : "about 94%"} of the time${band95 ? ` (${num(band95.n)} picks, in-sample after recalibration), so about 1 in ${Math.max(2, Math.round(100 / Math.max(0.5, 100 - band95.happened)))} still missed` : ""}${ho95 ? `; held out (fitted on older games, graded on ${esc(num(board.calibration.heldOut.games))} newer games): ${esc(ho95.happened)}% of ${num(ho95.n)}` : ""}. Before the per-market recalibration player props came true a little less often than stated; team picks were close to stated. Statistical analysis only, not betting advice.</div>
       <div class="filters" role="group" aria-label="Day">${days.map((d) => `<button class="fbtn" type="button" data-pk-day="${esc(d)}" aria-pressed="${d === S.pkDay}">${esc(dayName(d))}</button>`).join("")}</div>
       <label class="small low-tog blend-tog"><input type="checkbox" data-blend-tog ${S.pkBlend ? "checked" : ""}> Show EV figures (expected value from our chance, and a market-blended version). Off by default: we compare lines and our record, not profit.</label>
-      <div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>
       ${S.pkKind === "main" ? (() => {
         const ml = mainLines(), flaggedML = ml.filter((x) => x.dv?.unexplained && x.p >= 0.55), shown = ml.filter((x) => x.p >= 0.55 && !x.dv?.unexplained).sort((a, b) => (b.gold - a.gold) || (b.qual - a.qual) || (b.p - a.p)).slice(0, 60);
         const gmlAll = gameMain(), gml = gmlAll.filter((x) => x.kind === "Moneyline"); // spreads: reference only; totals: leans only (below)
@@ -4340,7 +4362,7 @@ const up = await load("upcoming.json").catch(() => []);
         ${sameGame.length ? `<div class="card"><h2>Same-game combinations</h2><p class="small muted">These legs are linked (a team win and its star scoring big tend to go together), so their chance is counted directly from the 10,000 simulated games, never multiplied. Shown for information, not as picks: most are well under 50%, and where the two numbers are close the legs barely affect each other.</p><ul class="plain">${sameGame.map((j) => `<li class="spread"><span>${esc(j.label)} <span class="muted">(${esc(T(GAME[j.game]?.away).abbr)} at ${esc(T(GAME[j.game]?.home).abbr)})</span></span><span class="num">${pct(j.p)} <span class="muted">vs ${pct(j.ifUnrelated)} if unrelated</span></span></li>`).join("")}</ul></div>` : ""}`}`;
     app.querySelectorAll("[data-pk-day]").forEach((b) => b.addEventListener("click", () => { S.pkDay = b.dataset.pkDay; route(); }));
     chipIntoView(app.querySelector('.filters[aria-label="Day"]'));
-    app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; if (S.pkKind === "log" || S.pkKind === "top10" || S.pkKind === "formula" || S.pkKind === "alt") vPicks(); else draw(); }));
+    app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; if (S.pkKind === "log" || S.pkKind === "top10" || S.pkKind === "formula" || S.pkKind === "alt" || S.pkKind === "sgb") vPicks(); else draw(); }));
     app.querySelectorAll("[data-gs-go]").forEach((b) => b.addEventListener("click", () => { const c = app.querySelector(`[data-gs="${b.dataset.gsGo}"]`); if (!c) return; c.querySelector(".gw-more")?.setAttribute("open", ""); window.scrollTo({ top: c.getBoundingClientRect().top + window.scrollY - 80, behavior: "auto" }); }));
     app.querySelector("[data-blend-tog]")?.addEventListener("change", (e) => { S.pkBlend = e.target.checked; try { localStorage.setItem("pkBlend", S.pkBlend ? "1" : ""); } catch { /* */ } draw(); });
     app.querySelectorAll("[data-pk-band]").forEach((b) => b.addEventListener("click", () => { S.pkBand = b.dataset.pkBand; draw(); }));
@@ -5879,7 +5901,7 @@ async function winAugment(view, arg) {
 // ---------------------------------------------------------------- Top picks (calibrated T70 portfolio A, totals dropped)
 async function vTopPicks() {
   const [D, HR, PP, TP] = await Promise.all([load("top-picks.json").catch(() => null), load("hitrate.json").catch(() => null), loadProf("players"), loadProf("teams")]);
-  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Same-game builders"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const FAMW = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
   const rate = (c) => (c && c.n ? `${pct(c.hit / c.n)} <span class="small muted">(${c.hit}/${c.n})</span>` : `<span class="small muted">none yet</span>`);
   // honest hit-rate wording (2026-12-14): the Top picks figure is a walk-forward BACK-TEST (injuries as known 30 min before tip), never
