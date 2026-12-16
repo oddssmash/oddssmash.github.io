@@ -7,7 +7,7 @@
   "scripts": {
     "fetch": "node scripts/fetch.mjs",
     "model": "node scripts/model.mjs",
-    "refresh": "node scripts/fetch.mjs && node scripts/model.mjs && node scripts/simulate.mjs && node scripts/lib/simoptional.mjs scripts/insights.mjs && node scripts/live.mjs",
+    "refresh": "node scripts/fetch.mjs && node scripts/model.mjs && node scripts/simulate.mjs && node scripts/lib/simoptional.mjs scripts/insights.mjs && node scripts/studies.mjs && node scripts/live.mjs",
     "check": "node scripts/diag.mjs",
     "serve": "node scripts/serve.mjs",
     "simulate": "node scripts/simulate.mjs",

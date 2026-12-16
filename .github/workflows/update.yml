@@ -101,6 +101,12 @@ jobs:
         timeout-minutes: 5
         run: node scripts/t70-nba-publish.mjs
 
+      # Studies: league studies and a shot chart + splits file per player from our own play-by-play (display only).
+      - name: Studies
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/studies.mjs
+
       - name: Insights and live snapshot
         run: |
           node scripts/insights.mjs

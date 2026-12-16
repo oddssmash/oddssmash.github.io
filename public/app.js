@@ -181,7 +181,7 @@ function drawNav(active) {
   }
   for (const a of nav.children) { if (a.dataset.tab === active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
 }
-const ROUTE_TAB = { games: "games", game: "games", sim: "games", insights: "games", picks: "picks", board: "picks", results: "more", result: "more", why: "more", accuracy: "more", teams: "teams", team: "teams", scout: "scout", players: "scout", player: "scout", more: "more", lab: "more", season: "more", breakout: "more", today: "more", compare: "more" };
+const ROUTE_TAB = { games: "games", game: "games", sim: "games", insights: "games", picks: "picks", board: "picks", results: "more", result: "more", why: "more", accuracy: "more", teams: "teams", team: "teams", scout: "scout", players: "scout", player: "scout", more: "more", lab: "more", season: "more", breakout: "more", today: "more", compare: "more", studies: "more" };
 
 // OVERALL RECORD CARD (top of the main page): picks saved before the game and graded after, from data/winrate.json
 // (scripts/winrate.mjs). Counts sit next to every percentage so small samples are obvious.
@@ -235,7 +235,7 @@ async function route() {
   const before = app.firstElementChild;
   const slow = setTimeout(() => { if (seq === S.seq && app.firstElementChild === before) app.innerHTML = `<p class="loading" role="status"><span class="spin" aria-hidden="true"></span>Loading...</p>`; }, 180);
   try {
-    const fn = { accuracy: vAccuracy, games: vGames, game: vGame, results: vResults, result: vResult, why: vWhy, teams: vTeams, team: vTeam, scout: vScout, players: vPlayers, player: vPlayer, more: vMore, lab: vMoreMenu, sim: vSim, board: vBoard, picks: vPicks, cheats: vCheats, season: vSeason, insights: vInsights, breakout: vBreakout, today: vToday, compare: vCompare }[view] || vGames;
+    const fn = { accuracy: vAccuracy, games: vGames, game: vGame, results: vResults, result: vResult, why: vWhy, teams: vTeams, team: vTeam, scout: vScout, players: vPlayers, player: vPlayer, more: vMore, lab: vMoreMenu, sim: vSim, board: vBoard, picks: vPicks, cheats: vCheats, season: vSeason, insights: vInsights, breakout: vBreakout, today: vToday, compare: vCompare, studies: vStudies }[view] || vGames;
     await fn(arg, arg2, location.hash.split("/").slice(2));
     if (view === "game" && seq === S.seq) { gameTabs(); const g0 = S.curGame; const t0 = Date.parse(g0?.date || ""); if (g0 && Date.now() > t0 - 10 * 60000 && Date.now() < t0 + 6 * 3600000) startLive(g0); else clearInterval(S.liveTimer); }
     if (view !== "game") clearInterval(S.liveTimer);
@@ -2693,6 +2693,7 @@ async function vPlayer(id) {
       <p class="ehead-m">${[p.pos ? esc(p.pos) : "", ht ? esc(ht) : "", p.archetype ? esc(p.archetype) : ""].filter(Boolean).join(" · ")}</p>${favBtn("p", p.id, p.n)}</div></header>
     ${next ? `<a class="card next-cta" href="#/game/${esc(next.g.id)}"><span><b>Next game: ${next.g.home === p.team ? "vs" : "at"} ${esc(T(next.g.home === p.team ? next.g.away : next.g.home).name)}</b><span class="small muted">${esc(dayLong(next.g.date))} · ${esc(timePH(next.g.date))}${next.row ? "" : " · not in the projected rotation"}</span>${next.row ? `<span class="small">${rowWhy(next.row)}</span>` : ""}</span>${next.row ? `<span class="num"><b>${f1(next.row.pts)}</b><span class="small muted">pts (${esc(next.row.lo)}–${esc(next.row.hi)})</span></span>` : ""}</a>` : ""}
     <a class="card scout-cta" href="#/scout/${esc(p.id)}"><span><b>Scouting report</b><span class="small muted">${p.zones?.five ? `${[S.P[p.id]?.hot?.length ? `Hot: ${esc(spots(S.P[p.id].hot))}` : "", S.P[p.id]?.cold?.length ? `Cold: ${esc(spots(S.P[p.id].cold))}` : ""].filter(Boolean).join(" · ") || "Shot map, strengths and weaknesses"}` : "Strengths, weaknesses and matchups"}</span></span><span class="go">Shot map and matchup lab ›</span></a>
+    <a class="card scout-cta" href="#/studies/${esc(p.id)}"><span><b>Shot chart and studies</b><span class="small muted">Every shot this season, points by quarter with league ranks, game-by-game reliability and clutch scoring.</span></span><span class="go">Open studies ›</span></a>
     <div class="card"><h2>${p.cur ? `This season (${p.cur.gp} games)` : "Last season"}</h2>${line(p.cur || p.prev)}
       ${p.last5 ? `<h3>Last 5 games</h3>${line(p.last5)}` : ""}
       ${p.cur && p.prev ? `<details class="more"><summary>Last season (${p.prev.gp} games)</summary>${line(p.prev)}</details>` : ""}
@@ -2785,6 +2786,7 @@ const MORE_MENU = [
   ["breakout", "Breakout watch", "Players whose minutes or role should jump tonight."],
   ["today", "What changed today", "New injuries, role changes and the biggest projection moves."],
   ["compare", "Compare", "Two players or two teams side by side."],
+  ["studies", "Studies", "Every player's shot chart, points by quarter and game-by-game reliability, plus league studies: who fades late, clutch scorers, deepest shooters."],
   ["more/takes", "Analyst and fan takes", "News, blogs, YouTube and Reddit, checked against the numbers."],
   ["more/sources", "Data sources", "Where every number comes from and how it is cross-checked."],
   ["more/method", "How it works", "How projections are made and how the model learns."],
@@ -3977,6 +3979,108 @@ async function vBuilders() {
   app.querySelectorAll("[data-pk-kind]").forEach((b) => b.addEventListener("click", () => { S.pkKind = b.dataset.pkKind; vPicks(); }));
 }
 
+// STUDIES (owner request 2026-12-16): reel-style league studies and a shot chart + splits page for every player,
+// from scripts/studies.mjs (our own play-by-play only). Display only: nothing here feeds a projection or a pick.
+// Late-scorer caution from studies.json (scripts/studies.mjs): points markets only, display only.
+async function stCautions() { if (S.stC === undefined) { try { S.stC = (await load("studies.json")).cautions || {}; } catch { S.stC = {}; } } return S.stC; }
+function stTag(C, gid, pid, fam) {
+  const c = C?.[String(gid)]?.[String(pid)]; if (!c || fam !== "pts") return "";
+  return `<span class="small" style="display:block;color:var(--serious);margin-top:2px">Study caution: he scores ${f1(c.late)}% of his points in the 4th quarter and overtime, and the teams' recent margins point to a lopsided game (about ${Math.round(c.margin)} points). In our test, points picks on players like this hit 59% against 67% overall (75 picks), which could still be chance. <a href="#/studies/${esc(pid)}">Studies ›</a></span>`;
+}
+function studyCss() {
+  if (document.getElementById("st-css")) return;
+  document.head.insertAdjacentHTML("beforeend", `<style id="st-css">
+.st-svg{width:100%;height:auto;display:block}.st-svg text{font-family:inherit}
+.st-pick{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.st-pick input{flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:16px}
+.st-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.st-chips a{font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink-2)}
+.st-q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.st-q div{padding:8px 4px;border:1px solid var(--line);border-radius:10px;text-align:center}
+.st-q b{display:block;font-size:20px}.st-q span{font-size:12px;color:var(--ink-2)}
+.st-bar{display:grid;grid-template-columns:minmax(0,12.5em) 1fr;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.st-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-bar i{display:block;flex:none;height:20px;border-radius:5px;background:var(--accent)}
+@media(max-width:520px){.st-bar{grid-template-columns:minmax(0,7.5em) 1fr;font-size:13px}}.st-bar em{font-style:normal;font-size:13px;color:var(--ink-2);white-space:nowrap}.st-bw{display:flex;align-items:center;gap:6px;min-width:0}
+.st-key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin:4px 0}.st-key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}</style>`);
+}
+// Half court, hoop at the bottom. x 0-50 ft, y -5 (baseline) to 31 ft. Whole-foot data gets a small fixed jitter.
+function studyCourt(shots) {
+  const X = (x) => x * 10, Y = (y) => (31 - y) * 10, L = `stroke="var(--ink-2)" stroke-width="2" fill="none"`;
+  const jit = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1) * 0.4;
+  const dots = shots.map((s, i) => `<circle cx="${X(s[0] + jit(i, 1)).toFixed(1)}" cy="${Y(s[1] + jit(i, 2)).toFixed(1)}" r="${s[2] ? 5 : 4}" style="fill:${s[2] ? "var(--good-ink)" : "var(--crit-ink)"};opacity:${s[2] ? 0.85 : 0.55}"/>`).join("");
+  const arc = (r, a0, a1) => { const p = (a) => [X(25 + r * Math.cos(a * Math.PI / 180)), Y(0.25 + r * Math.sin(a * Math.PI / 180))]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path ${L} d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r * 10} ${r * 10} 0 0 0 ${x1.toFixed(1)} ${y1.toFixed(1)}"/>`; };
+  return `<svg class="st-svg" viewBox="0 0 500 360" role="img" aria-label="Shot chart: ${shots.length} shots, green made, red missed"><rect width="500" height="360" style="fill:var(--surface)"/>
+    <rect ${L} x="${X(17)}" y="${Y(14)}" width="160" height="${Y(-5) - Y(14)}"/><line ${L} x1="${X(3)}" y1="${Y(-5)}" x2="${X(3)}" y2="${Y(9.1)}"/><line ${L} x1="${X(47)}" y1="${Y(-5)}" x2="${X(47)}" y2="${Y(9.1)}"/>
+    ${arc(23.75, 22, 158)}<path ${L} d="M${X(19)} ${Y(14)} A60 60 0 0 1 ${X(31)} ${Y(14)}"/>
+    <line ${L} x1="${X(22)}" y1="${Y(-0.75)}" x2="${X(28)}" y2="${Y(-0.75)}"/><circle ${L} cx="${X(25)}" cy="${Y(0.25)}" r="7.5"/>${dots}</svg>`;
+}
+// One row of dots per game: green at or above 80% of his average, red below; tick = 80% line.
+function studyStrip(games, ppg, w = 340) {
+  const mx = Math.max(50, ...games) + 2, X = (v) => 8 + (v / mx) * (w - 16), t = 0.8 * ppg;
+  return `<svg class="st-svg" viewBox="0 0 ${w} 50" role="img" aria-label="Points in each game"><line x1="8" y1="24" x2="${w - 8}" y2="24" style="stroke:var(--line);stroke-width:1"/>
+    <line x1="${X(t)}" y1="8" x2="${X(t)}" y2="40" style="stroke:var(--ink-2);stroke-width:2"/>
+    ${games.map((v) => `<circle cx="${X(v).toFixed(1)}" cy="24" r="5" style="fill:${v >= t ? "var(--good-ink)" : "var(--crit-ink)"};opacity:.85"/>`).join("")}
+    ${[0, 10, 20, 30, 40, 50].filter((v) => v < mx).map((v) => `<text x="${X(v)}" y="49" font-size="11" text-anchor="middle" style="fill:var(--muted)">${v}</text>`).join("")}</svg>`;
+}
+function studySlope(Q) {
+  const P = Q.players, maxR = Math.max(...P.flatMap((p) => [p.rk[0], p.rk[3]])) + 3, H = 520, top = 30, Y = (r) => top + (r / maxR) * (H - top - 30);
+  const by = [...P].sort((a, b) => (b.rk[3] - b.rk[0]) - (a.rk[3] - a.rk[0])), fade = new Set(by.slice(0, 5).map((p) => p.id)), close = new Set(by.slice(-5).map((p) => p.id));
+  const short = (n) => ({ "Shai Gilgeous-Alexander": "SGA", "Michael Porter Jr.": "Porter Jr." }[n] || n.split(" ").slice(-1)[0]);
+  const spread = (arr) => { const o = {}; let last = -99; for (const [v, id] of arr.sort((a, b) => a[0] - b[0])) { const y = Math.max(Y(v), last + 16); o[id] = y; last = y; } return o; };
+  const hl = P.filter((p) => fade.has(p.id) || close.has(p.id)), LY = spread(hl.map((p) => [p.rk[0], p.id])), RY = spread(hl.map((p) => [p.rk[3], p.id]));
+  const x0 = 120, x1 = 240;
+  const line = (p) => { const c = fade.has(p.id) ? "var(--serious)" : close.has(p.id) ? "var(--accent-ink)" : null;
+    return `<line x1="${x0}" y1="${Y(p.rk[0]).toFixed(1)}" x2="${x1}" y2="${Y(p.rk[3]).toFixed(1)}" style="stroke:${c || "var(--axis)"};stroke-width:${c ? 2.6 : 1.2}"/>` +
+      (c ? `<text x="${x0 - 6}" y="${(LY[p.id] + 4).toFixed(1)}" font-size="13.5" font-weight="700" text-anchor="end" style="fill:${c}">${esc(short(p.n))} #${p.rk[0]}</text><text x="${x1 + 6}" y="${(RY[p.id] + 4).toFixed(1)}" font-size="13.5" font-weight="700" style="fill:${c}">#${p.rk[3]} ${esc(short(p.n))}</text>` : ""); };
+  return `<svg class="st-svg" viewBox="0 0 360 ${H}" role="img" aria-label="First-quarter rank against fourth-quarter rank">
+    <text x="${x0}" y="16" font-size="13" text-anchor="middle" style="fill:var(--ink-2)">1st qtr rank</text><text x="${x1}" y="16" font-size="13" text-anchor="middle" style="fill:var(--ink-2)">4th qtr rank</text>
+    ${P.filter((p) => !fade.has(p.id) && !close.has(p.id)).map(line).join("")}${hl.map(line).join("")}</svg>`;
+}
+async function vStudies(id) {
+  studyCss();
+  const D = await load("studies.json");
+  const P = id ? await load(`studies/${id}.json`).catch(() => null) : null;
+  const thru = fmtD(D.last, { month: "short", day: "numeric" });
+  const ab = (t) => T(t).abbr || "";
+  const bars = (rows, val, lab) => { const m = Math.max(...rows.map(val)); return rows.map((r) => `<div class="st-bar"><span><a href="#/studies/${esc(r.id)}">${esc(r.n)}</a></span><span class="st-bw"><i style="width:${(val(r) / m) * 50}%"></i><em>${lab(r)}</em></span></div>`).join(""); };
+  const rk = (r, n) => (r ? `#${r} of ${n}` : "not ranked");
+  const player = P ? `<section class="card"><h2>${esc(P.n)} <span class="small muted">${esc(ab(P.team))} · ${P.gp} games · ${f1(P.ppg)} points a game</span></h2>
+      <h3>Every shot this season</h3>${studyCourt(P.shots)}
+      <div class="st-key"><span><i style="background:var(--good-ink)"></i>made</span><span><i style="background:var(--crit-ink)"></i>missed</span><span>${P.shots.length} field-goal tries, ${P.shots.filter((s) => s[2]).length} made (${pct(P.shots.filter((s) => s[2]).length / P.shots.length)}); heaves left out</span></div>
+      <h3>Points by quarter</h3><div class="st-q">${P.q.map((v, i) => `<div><span>Q${i + 1}</span><b>${f1(v)}</b><span>${P.qRank ? `#${P.qRank[i]} of ${P.poolSize}` : "&nbsp;"}</span></div>`).join("")}</div>
+      <p class="small muted">${P.qRank ? `League rank among the ${P.poolSize} players averaging ${D.rules.poolMin}+ points in ${D.rules.gpMin}+ games.` : `Ranks are given only to players averaging ${D.rules.poolMin}+ points in ${D.rules.gpMin}+ games.`}${P.ot ? ` Plus ${P.ot} overtime points.` : ""}</p>
+      ${P.ppg >= 5 ? `<h3>Game by game</h3>${studyStrip(P.games, P.ppg)}
+      <p class="small">At least 80% of his average (${f1(0.8 * P.ppg)}+) in <b>${f1(P.share)}%</b> of his games${P.relRank ? ` · ${rk(P.relRank, P.relPool)} among 20-point scorers` : ""}.</p>` : ""}
+      <h3>Clutch and threes</h3>
+      <p class="small">Clutch (last 5 minutes of the 4th or overtime, within 5): <b>${P.clutch.pts} points</b>, ${P.clutch.fgm}/${P.clutch.fga} shots${P.clutch.rank ? ` · ${rk(P.clutch.rank, "the league")}` : ""}.</p>
+      <p class="small">Threes: ${P.three.made}/${P.three.att}${P.three.att ? ` (${pct(P.three.made / P.three.att)})` : ""}${P.three.avg ? `, average distance ${f1(P.three.avg)} ft, ${P.three.farMade}/${P.three.far} from 28+ ft` : ""}${P.three.rank ? ` · deepest ${rk(P.three.rank, P.three.pool)} (100+ tries)` : ""}.</p>
+      <p class="small"><a href="#/player/${esc(P.id)}">Open his player page ›</a></p></section>`
+    : id ? `<section class="card"><p class="small">No study for this player yet: he needs at least 10 shots this regular season.</p></section>` : "";
+  const top = D.index.slice(0, 12);
+  app.innerHTML = `<h1>Studies</h1>
+    <p class="lead">League studies and a shot chart for every player, from our own play-by-play: ${num(D.games)} regular-season games through ${esc(thru)}.</p>
+    <p class="small muted disc">Statistical analysis only, not betting advice. These studies describe the season so far; none of them is used by the projections or the picks.</p>
+    ${player}
+    <section class="card"><h2>${P ? "Another player" : "Any player"}</h2><form class="st-pick" id="st-f"><input id="st-in" list="st-dl" placeholder="Type a player's name" aria-label="Player name" autocomplete="off"><button class="btn" type="submit">Show</button></form>
+      <p class="small muted" id="st-msg" role="status"></p><datalist id="st-dl">${D.index.map((r) => `<option value="${esc(r[1])}">${esc(ab(r[2]))} · ${r[4]} ppg</option>`).join("")}</datalist>
+      <div class="st-chips">${top.map((r) => `<a href="#/studies/${esc(r[0])}">${esc(r[1])}</a>`).join("")}</div></section>
+    ${(() => { const cs = Object.entries(D.cautions || {}).flatMap(([g, m]) => Object.entries(m).map(([pid, c]) => ({ g, pid, ...c }))), F = D.forward, gl = (x) => (x?.n ? `${x.n} graded, ${x.avgDiff > 0 ? "+" : ""}${f1(x.avgDiff)} points against projection, ${f1(x.under)}% fell short` : "none graded yet");
+      return `<section class="card"><h2>Late-scorer caution <span class="small muted">· used on the picks</span></h2>
+      <p class="small">Starters who score a big share of their points in the 4th quarter, in a game their teams' recent margins say could be lopsided, hit worse on points picks in our walk-forward test: 57% and 60% on older games and 59% on newer games, against 71%, 65% and 64% for all points picks. That is only 75 flagged picks (59% against 67% overall), and it was 1 of 28 study filters tried, so it could be chance. Top picks show a caution on points picks for these players; no pick is removed.</p>
+      ${cs.length ? `<ul class="plain">${cs.map((c) => `<li class="small"><a href="#/studies/${esc(c.pid)}"><b>${esc(c.n)}</b></a> · ${f1(c.late)}% of his points come late · margin from recent form ${f1(c.margin)}${c.proj != null ? ` · projected ${f1(c.proj)} points` : ""}</li>`).join("")}</ul>` : `<p class="small muted">No upcoming starter is flagged right now.</p>`}
+      <p class="small muted">${F?.available === false ? "Forward test record could not be read this refresh." : `Forward test since ${esc(F?.since || "")} (players who started; points against our last projection before tip-off): flagged ${gl(F?.flagged)}; all other starters ${gl(F?.others)}. Once at least 60 flagged starters are graded, if they still fall short of projection by more than the others, the caution can become a rule that drops those picks. Note this measures points against projection, not pick results.`}</p></section>`; })()}
+    <section class="card"><h2>Who disappears late?</h2><p class="small muted">Raw points per quarter, so stars who rest in blowouts also drop in the 4th. Every player averaging 20+: his scoring rank in the 1st quarter against the 4th, among the ${D.quarters.poolSize} players averaging ${D.rules.poolMin}+. <b style="color:var(--serious)">Orange</b> fade most, <b style="color:var(--accent-ink)">blue</b> close strongest.</p>
+      ${studySlope(D.quarters)}</section>
+    <section class="card"><h2>The most reliable scorers</h2><p class="small muted">Each dot is a game; green = at least 80% of his own average. Players averaging 20+ in ${D.rules.gpMin}+ games.</p>
+      ${D.reliable.slice(0, 8).map((r) => `<p class="small" style="margin:10px 0 0"><a href="#/studies/${esc(r.id)}"><b>${esc(r.n)}</b></a> · ${f1(r.share)}% · avg ${f1(r.ppg)} · ${r.gp} games</p>${studyStrip(r.pts, r.ppg)}`).join("")}
+      <p class="small muted">Least reliable: ${D.reliable.slice(-4).reverse().map((r) => `<a href="#/studies/${esc(r.id)}">${esc(r.n)}</a> ${f1(r.share)}%`).join(", ")}.</p></section>
+    <section class="card"><h2>Who scores when it's close?</h2><p class="small muted">Season totals: points in the last 5 minutes of the 4th quarter or overtime with the score within 5 (shots made / tried · games played).</p>
+      ${bars(D.clutch.slice(0, 10), (r) => r.pts, (r) => `${r.pts} (${r.fgm}/${r.fga} · ${r.gp} g)`)}</section>
+    <section class="card"><h2>Who shoots from deepest?</h2><p class="small muted">Average distance of every three-point try, heaves left out, 100+ tries; bars start at 22 feet. Then made / tried from 28+ feet.</p>
+      ${bars(D.deep.slice(0, 10), (r) => r.avg - 22, (r) => `${f1(r.avg)} ft · ${r.farMade}/${r.far}`)}</section>
+    <p class="small muted disc">${esc(D.note)} Statistical analysis only, not betting advice.</p>`;
+  const f = document.getElementById("st-f");
+  f?.addEventListener("submit", (e) => { e.preventDefault(); const v = document.getElementById("st-in").value.trim().toLowerCase(); const hit = D.index.find((r) => r[1].toLowerCase() === v) || D.index.find((r) => r[1].toLowerCase().includes(v)); if (hit) location.hash = `#/studies/${hit[0]}`; else { const m = document.getElementById("st-msg"); if (m) m.textContent = "No player found with that name this season."; } });
+  document.getElementById("st-in")?.addEventListener("change", (e) => { const hit = D.index.find((r) => r[1] === e.target.value); if (hit) location.hash = `#/studies/${hit[0]}`; });
+}
+
 async function vTopProps() {
   const D = await load("props-top.json").catch(() => null), FAM = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
   const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Bet builder"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
@@ -4975,7 +5079,7 @@ function rankingsCard() {
     ${rows.map((t, i) => `<tr class="${isFav("t", t.id) ? "fav" : ""}"><td>${i + 1}</td><td class="tm"><a href="#/team/${esc(t.id)}" style="display:flex;align-items:center;gap:8px;color:inherit">${teamLogo(t.id, { size: "xs" })}${esc(t.abbr)}</a></td><td class="n">${f1(t.style?.off)}</td><td class="n">${f1(t.style?.def)}</td><td class="n ${(t.ratings?.adjNet ?? 0) >= 0 ? "pos" : "neg"}">${sg(t.ratings?.adjNet)}</td></tr>`).join("")}
   </tbody></table></div><p class="small muted">Net is points per 100 possessions after adjusting for who they have played. Tap a team for its full page.</p></div>`;
 }
-const MENU_IC = { accuracy: ["✅", "#1d4a2a"], results: ["📊", "#3b2b80"], why: ["🎯", "#123d7a"], sim: ["🧪", "#164a3a"], board: ["⭐", "#5a3a10"], season: ["🏆", "#4a2b10"], breakout: ["🚀", "#5a1d3a"], today: ["🔔", "#1d3d5a"], compare: ["⚖️", "#3a2a5a"], "more/takes": ["🗞️", "#2a3a4a"], "more/sources": ["🗂️", "#2a3a2a"], "more/method": ["⚙️", "#33334a"] };
+const MENU_IC = { accuracy: ["✅", "#1d4a2a"], results: ["📊", "#3b2b80"], why: ["🎯", "#123d7a"], sim: ["🧪", "#164a3a"], board: ["⭐", "#5a3a10"], season: ["🏆", "#4a2b10"], breakout: ["🚀", "#5a1d3a"], today: ["🔔", "#1d3d5a"], compare: ["⚖️", "#3a2a5a"], studies: ["📈", "#173a5a"], "more/takes": ["🗞️", "#2a3a4a"], "more/sources": ["🗂️", "#2a3a2a"], "more/method": ["⚙️", "#33334a"] };
 
 // Scout: profile numbers and a trust meter right under the player header.
 function scoutTop(p) {
@@ -5901,6 +6005,7 @@ async function winAugment(view, arg) {
 // ---------------------------------------------------------------- Top picks (calibrated T70 portfolio A, totals dropped)
 async function vTopPicks() {
   const [D, HR, PP, TP] = await Promise.all([load("top-picks.json").catch(() => null), load("hitrate.json").catch(() => null), loadProf("players"), loadProf("teams")]);
+  const STC = await stCautions();
   const tabs = `<div class="filters" role="group" aria-label="Prop type">${[["t70", "Top picks"], ["formula", "Steals/blocks formula"], ["alt", "Alternate lines"], ["sgb", "Bet builder"], ["top10", "Top 10 props"], ["main", "Main lines"], ["top", "85%+ picks"], ["player", "Player props"], ["team", "Team props"], ["parlay", "Parlays"], ["log", "Track record"]].map(([k, l]) => `<button class="fbtn" type="button" data-pk-kind="${k}" aria-pressed="${S.pkKind === k}">${l}</button>`).join("")}</div>`;
   const FAMW = { pts: "points", reb: "rebounds", ast: "assists", tpm: "threes" };
   const rate = (c) => (c && c.n ? `${pct(c.hit / c.n)} <span class="small muted">(${c.hit}/${c.n})</span>` : `<span class="small muted">none yet</span>`);
@@ -5931,7 +6036,7 @@ async function vTopPicks() {
     const t = p.tested || {};
     return `<div class="tp-r"><div class="tp-h"><span><b>${who}</b><br><span class="small muted">${esc(p.marketLabel)} · ${esc(T(p.away).abbr)} at ${esc(T(p.home).abbr)} · ${esc(timePH(p.date))}</span></span><span class="tp-p">${pct(p.calP)}</span></div>
       <p class="small" style="margin:4px 0">Calibrated chance <b>${pct(p.calP)}</b> · ${esc(p.windowLabel || "This season")}: based on ${num(p.basedOnGames || 0)} games${p.player && p.gamesWithTeam != null ? ` (${num(p.gamesWithTeam)} with current team)` : p.player ? "" : " per team"} · formulas agree ${esc(p.formulasAgree)} · market tested on ${t.olderPicks ?? "-"} older + ${t.newerPicks ?? "-"} newer graded picks · ${priceHtml(p)}</p>
-      <p style="margin:0">${win}</p></div>`;
+      <p style="margin:0">${win}</p>${p.player ? stTag(STC, p.game, p.player.id, p.fam) : ""}</div>`;
   };
   const gameNote = (gid) => { const n = perGame.get(String(gid)) || 0; return n > 1 ? `<p class="small tp-corr">${n} picks on this game: they tend to win or lose together.</p>` : ""; };
   const dayHtml = (d) => { const ps = D.picks.filter((p) => dayKey(p.date) === d), gs = [...new Set(ps.map((p) => String(p.game)))];
