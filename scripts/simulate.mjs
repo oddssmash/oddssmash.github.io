@@ -37,11 +37,15 @@ import { calibrateBoardP, boardFeatures, BOARD_CAL_VERSION, HELD_OUT, DNP_BASIS 
 // (per market, version 2: DNP = miss, only inside the fitted raw range 0.75-0.995), fitted walk-forward and confirmed on newer
 // games; the raw simulated chance is kept as `raw`. The reliability tables (simcal markets) stay on the raw simulation.
 // coef: production (all nights, in-sample) by default; HELD_OUT.coef (older games only) for the held-out board table.
-// SAME-GAME BUILDER (owner request 2026-12-16): legs are player overs (calibrated chance 80%+, projected minutes as the board) at most SGB_MAX below the DraftKings main line
+// SAME-GAME BUILDER (owner request 2026-12-16): legs are player overs (calibrated model chance 80%+ before the alternate-line cap, projected minutes as the board) at most SGB_MAX below the DraftKings main line
 // (the line only filters). Legs are added from the highest chance down (a player may have two stats), until the chance that every leg hits,
 // counted in the same simulated games (so legs that move together are handled), reaches fair odds of 1.50 or longer.
-// The counted chance is scaled by each leg's calibration (calibrated / raw), because the raw simulation runs a little high.
+// The counted chance is scaled by each leg's capped calibrated chance / raw (calibration plus the alternate-line cap ALT_CAP), because the raw simulation runs a little high.
 const SGB_MAX = { pts: 4, reb: 2, ast: 2, tpm: 1 }, SGB_TARGET = 1.5, SGB_LEGS = 6, SGB_MIN = 0.8;
+// Alternate-line chance limit (study 2026-12-17): a leg's chance is capped at how often players cleared a line that far below the
+// main line (615 graded props); uncapped, our 85%+ overs near the main line hit 74% when we said 88.6%. Same table in public/app.js.
+const ALT_CAP = { pts: [0.625, 0.696, 0.723, 0.848], reb: [0.695, 0.818], ast: [0.705, 0.861], tpm: [0.786] };
+const altCap = (fam, below, p) => { const c = ALT_CAP[fam]; if (!c || !(below > 0)) return p; return Math.min(p, c[Math.min(c.length, Math.ceil(below)) - 1]); };
 function sameGameBuilder(gp, G, out, entry) {
   if (!entry?.props) return null;
   const N = out.N, P = G.P, legs = [];
@@ -52,14 +56,16 @@ function sameGameBuilder(gp, G, out, entry) {
     const alt = m.line - 0.5; if (alt >= main || main - alt > SGB_MAX[m.fam]) continue;
     const k = m.subj + "|" + m.fam, cur = best.get(k); if (!cur || m.p > cur.p) best.set(k, m);
   }
-  legs.push(...[...best.values()].sort((a, b) => b.p - a.p));
+  const capOf = (m) => altCap(m.fam, entry.props[G.ids[m.subj]][m.fam] - (m.line - 0.5), m.p);
+  legs.push(...[...best.values()].sort((a, b) => capOf(b) - capOf(a)));
   if (legs.length < 2) return null;
   const all = new Uint8Array(N).fill(1); let scale = 1, prod = 1; const chosen = [];
   for (const m of legs.slice(0, SGB_LEGS)) {
     const k = ST[m.fam]; let c = 0;
     for (let s = 0; s < N; s++) { if (all[s] && !(out.pl[(s * P + m.subj) * S + k] >= m.line)) all[s] = 0; c += all[s]; }
-    scale *= m.raw ? m.p / m.raw : 1; prod *= m.p;
-    chosen.push({ label: m.label, n: G.names[m.subj], id: G.ids[m.subj], fam: m.fam, line: m.line, alt: m.line - 0.5, main: entry.props[G.ids[m.subj]][m.fam], p: Math.round(m.p * 1000) / 1000 });
+    const mainL = entry.props[G.ids[m.subj]][m.fam], pc = altCap(m.fam, mainL - (m.line - 0.5), m.p);
+    scale *= m.raw ? pc / m.raw : 1; prod *= pc;
+    chosen.push({ label: m.label, n: G.names[m.subj], id: G.ids[m.subj], fam: m.fam, line: m.line, alt: m.line - 0.5, main: mainL, p: Math.round(pc * 1000) / 1000, model: Math.round(m.p * 1000) / 1000 });
     const raw = c / N, p = raw * scale;
     if (chosen.length >= 2 && p <= 1 / SGB_TARGET) return { legs: chosen, p: Math.round(p * 1000) / 1000, raw: Math.round(raw * 1000) / 1000, ifUnrelated: Math.round(prod * 1000) / 1000, fair: Math.round(100 / p) / 100 };
   }
@@ -310,6 +316,7 @@ function bandHit(fam, p) {
 const params = hist.params();
 const odds = loadOdds(); // display-only comparison; read after nothing else depends on it
 const simDir = path.join(PUBLIC_DATA, "sim");
+const sgbDir = path.join(PUBLIC_DATA, "sgb"), sgbKeep = new Set(), SGB_SIMS = 2000; fs.mkdirSync(sgbDir, { recursive: true });
 fs.mkdirSync(simDir, { recursive: true });
 const keep = new Set();
 const index = [], picks = [], builders = [];
@@ -372,6 +379,25 @@ for (const u of upcoming) {
   const ms = markets(out, G, abbr);
   const calMs = boardCal(ms, G), gamePicks = boardPicks(calMs, G);
   { const b = sameGameBuilder(calMs, G, out, entry); if (b) builders.push({ game: String(u.id), date: d.date, home: G.home, away: G.away, ...b }); }
+  // BUILD-YOUR-OWN BET BUILDER (owner request 2026-12-17): the first SGB_SIMS simulated games of this game, so the page can count
+  // any same-game combination in the same simulated games (legs that move together are handled). Base64 typed arrays:
+  // team scores Uint16, player points/rebounds/assists/threes Uint8 (a player who did not play has 0). Lines are only defaults.
+  try {
+    const M = Math.min(SGB_SIMS, out.hs.length), P = G.P, b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString("base64");
+    const col16 = (src) => { const a = new Uint16Array(M); for (let s = 0; s < M; s++) a[s] = Math.max(0, Math.min(65535, Math.round(src[s]))); return b64(a); };
+    const pls = [];
+    for (let i = 0; i < P; i++) {
+      if (!(G.projMin[i] >= 10)) continue;
+      const cols = {};
+      for (const k of ["pts", "reb", "ast", "tpm"]) { const a = new Uint8Array(M); for (let s = 0; s < M; s++) a[s] = Math.min(255, out.pl[(s * P + i) * S + ST[k]] || 0); cols[k] = b64(a); }
+      pls.push({ id: G.ids[i], n: G.names[i], side: G.side[i], min: r1(G.projMin[i]), main: entry?.props?.[G.ids[i]] || null, cols });
+    }
+    pls.sort((a, b) => b.min - a.min);
+    writeJSON(path.join(sgbDir, `${u.id}.json`), { format: 1, game: String(u.id), date: d.date, home: G.home, away: G.away, n: M, generated,
+      lines: { spreadHome: Number.isFinite(entry?.spreadHome) ? entry.spreadHome : null, total: Number.isFinite(entry?.total) ? entry.total : null, provider: entry?.provider || null, fetched: entry?.fetched || null },
+      proj: { hs: r1(d.pred.hs), as: r1(d.pred.as) }, hs: col16(out.hs), as: col16(out.as), players: pls });
+    sgbKeep.add(`${u.id}.json`);
+  } catch (e) { console.warn("sgb export failed", u.id, e.message); }
   for (const m of gamePicks) {
     const pk = {
       game: String(u.id), date: d.date, home: G.home, away: G.away, fam: m.fam, label: m.label, side: m.side, line: m.line, p: r3(m.p), raw: m.raw != null ? r3(m.raw) : undefined,
@@ -387,6 +413,7 @@ for (const u of upcoming) {
   if (simCount % 10 === 0) lap(`${simCount} games simulated`);
 }
 for (const f of fs.readdirSync(simDir)) if (f.endsWith(".json") && f !== "index.json" && !keep.has(f) && !cfg.only) fs.rmSync(path.join(simDir, f));
+for (const f of fs.readdirSync(sgbDir)) if (f.endsWith(".json") && !sgbKeep.has(f) && !cfg.only) fs.rmSync(path.join(sgbDir, f));
 index.sort((a, b) => a.date.localeCompare(b.date));
 writeJSON(path.join(simDir, "index.json"), { format: 1, generated, dataUpdated, sims: cfg.N, games: index });
 lap(`${simCount} upcoming games simulated`);
@@ -394,7 +421,7 @@ lap(`${simCount} upcoming games simulated`);
 // ---------- 3b. builders.json: same-game builders (owner request 2026-12-16) ----------
 builders.sort((a, b) => a.date.localeCompare(b.date));
 writeJSON(path.join(PUBLIC_DATA, "builders.json"), { format: 1, generated, dataUpdated, target: SGB_TARGET, limits: SGB_MAX,
-  note: "Per game: our player overs with a chance of 80% or more that sit at most 4 points, 2 rebounds, 2 assists or 1 three below the sportsbook main line, added from the highest chance down until the chance that ALL legs hit, counted in the same simulated games, gives fair odds of 1.50 or longer. The sportsbook line only chooses which lines qualify; every chance is the model's own. Never tested on finished games.",
+  note: "Per game: our player overs with a model chance of 80% or more that sit at most 4 points, 2 rebounds, 2 assists or 1 three below the sportsbook main line, added from the highest chance down until the chance that ALL legs hit, counted in the same simulated games, gives fair odds of 1.50 or longer. The sportsbook line only chooses which lines qualify. Each leg's chance is the model's, capped at how often our 60%+ main-line over leans cleared a line that far below the main line. Never tested on finished games.",
   builders });
 lap(`builders.json written (${builders.length} games)`);
 
