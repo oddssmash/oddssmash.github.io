@@ -308,6 +308,32 @@ const DSHADOW = (() => { const rows = ALLG.filter((x) => x.warm && x.D != null),
   console.log("hero term D (published)", JSON.stringify(out)); return out; })();
 // published game chance with the draft known: D on every game with both drafts; without a full draft, the chance before it
 const pAfter = (x) => { if (x.D == null) return lg(x.pre); const q = partsOf(x); return lg(q.S + q.d); };
+// GAME TIME (Dec 18 2026): expected game length and how the win chance changes with it. Skill counts 60% and the draft 40%
+// (owner's rule) in both. Walk-forward, from games with a length, a date and both drafts:
+//   length  = league's recent average x exp(m0 + m1 x mix), mix = 0.6 x skill index + 0.4 x heroes' length habit
+//             (skill index: the two teams' length habit, and mismatched teams finishing sooner)
+//   timing  = win logit x (1 + h z) + g x tempo x z, z = how long the game ran against the league average (held to +-1.8);
+//             tempo = 0.6 x team + 0.4 x heroes: do they win more than expected in long games or in short ones
+// The numbers below were fitted once on games before 2026-10-16 and are fixed; newer games only report (GTIME.test).
+const GTC = { ref: 870, m0: -0.01205, m1: 0.04823, c1: 0.009934, c2: -0.031188, sT: 0.043054, sH: 0.109275, sA: 0.571051, mA: 0.676168, ss: 0.034237, s1: 0.080144, s2: 0.102114, sdL: 0.246985, lo: -0.307807, hi: 0.339837, g: 0.15, h: -0.4, zmax: 1.8, skill: 0.6, draft: 0.4 };
+const GTIME = (() => { const C = GTC, sec = (x) => { const [a, b] = String(x || "").split(":").map(Number); return a * 60 + (b || 0); };
+  const table = (hl, k) => { const M = new Map(), w = (v, t) => Math.pow(0.5, Math.max(0, t - v.t) / DAY / hl); return { M, get: (n, t) => { const v = M.get(n); return v ? (v.R * w(v, t)) / (v.N * w(v, t) + k) : 0; }, add: (n, t, r) => { const v = M.get(n) || { R: 0, N: 0, t }, q = w(v, t); M.set(n, { R: v.R * q + r, N: v.N * q + 1, t: Math.max(t, v.t) }); } }; };
+  const LG = table(120, 5), TL = table(180, 15), HL = table(365, 40), TT = table(180, 15), HT = table(365, 40), rows = [];
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length), sd = (v) => { const m = mean(v); return Math.sqrt(mean(v.map((x) => (x - m) ** 2))); };
+  for (const x of ALLG) { const t = Date.parse(x.m.date), L = sec(x.g.len); if (!(t > 0) || !(L > 300 && L < 3000) || x.D == null) continue;
+    const ly = Math.log(L / C.ref), base = LG.get(x.m.league, t), res = ly - base, q = partsOf(x), p = lg(q.S + q.d), A = x.m.a, B = x.m.b, all = [...x.g.h1, ...x.g.h2];
+    const sk = (C.c1 * (TL.get(A, t) + TL.get(B, t))) / C.sT + (C.c2 * (Math.abs(q.S) - C.mA)) / C.sA, hl = all.reduce((a, h) => a + HL.get(h, t), 0);
+    const est = base + C.m0 + C.m1 * ((C.skill * sk) / C.ss + (C.draft * hl) / C.sH), tm = (C.skill * (TT.get(A, t) - TT.get(B, t))) / C.s1 + (C.draft * (x.g.h1.reduce((a, h) => a + HT.get(h, t), 0) - x.g.h2.reduce((a, h) => a + HT.get(h, t), 0))) / C.s2;
+    const z = Math.max(-C.zmax, Math.min(C.zmax, res / C.sdL));
+    if (x.warm && x.m.date >= "2024-01-01") rows.push({ L, y: x.y, est, base, S: q.S, d: q.d, raw: FINAL.D.b * x.D, pt: lg((q.S + q.d) * (1 + C.h * z) + C.g * tm * z), p, newer: x.m.date >= CUT });
+    LG.add(x.m.league, t, ly); TL.add(A, t, res); TL.add(B, t, res); for (const h of all) HL.add(h, t, res);
+    const c = ((x.y - p) * res) / 0.25; TT.add(A, t, c); TT.add(B, t, -c); for (const h of x.g.h1) HT.add(h, t, c); for (const h of x.g.h2) HT.add(h, t, -c); }
+  const hit = (R, v) => r3(mean(R.map((x) => ((v(x) > 0) === (x.y === 1) ? 1 : 0)))), br = (R, v) => Math.round(mean(R.map((x) => (v(x) - x.y) ** 2)) * 1e5) / 1e5, mae = (R, v) => Math.round(mean(R.map((x) => Math.abs(C.ref * Math.exp(v(x)) - x.L))) / 0.6) / 100;
+  const rep = (R) => ({ n: R.length, skill: hit(R, (x) => x.S), draft: hit(R, (x) => x.raw), total: hit(R, (x) => x.S + x.d), lenErr: mae(R, (x) => x.est), lenErrAvg: mae(R, (x) => x.base), in80: r3(mean(R.map((x) => { const e = Math.log(x.L / C.ref) - x.est; return e >= C.lo && e <= C.hi ? 1 : 0; }))), brier: br(R, (x) => x.p), brierTimed: br(R, (x) => x.pt) });
+  const test = { older: rep(rows.filter((x) => !x.newer)), newer: rep(rows.filter((x) => x.newer)) }, under9 = r3(mean(rows.map((x) => (x.L < 540 ? 1 : 0))));
+  const now4 = (T) => Object.fromEntries([...T.M.keys()].map((k) => [k, Math.round(T.get(k, now) * 1e4) / 1e4]));
+  console.log("game time", JSON.stringify(test), "under 9 min", under9);
+  return { c: C, test, under9, sdS: r3(sd(rows.map((x) => x.S))), sdD: r3(sd(rows.map((x) => x.raw))), league: now4(LG), teamLen: now4(TL), heroLen: now4(HL), teamTempo: now4(TT), heroTempo: now4(HT) }; })();
 // MOMENTUM: does the winner of the previous game in a series win the next one more often than the ratings (already
 // updated after that game) expect? Fitted as one logit shift by maximum likelihood over every later game in a series.
 const momFit = (() => { let best = { b: 0, ll: -Infinity }; for (let b = -0.6; b <= 0.6001; b += 0.02) { let ll = 0; for (const [d, y, s] of MOM) { const p = lg(d + b * s); ll += Math.log(y ? p : 1 - p); } if (ll > best.ll) best = { b: Math.round(b * 100) / 100, ll }; }
@@ -682,7 +708,11 @@ function sigEffect(name, prof) {
 
 // official team totals, matched through the players' teams (the sites use abbreviations like TLPH)
 for (const p of playersOut) if (p.official) { const k = `${p.official.league}|${p.official.team}`; (abbr[k] ||= {})[p.team] = (abbr[k][p.team] || 0) + 1; }
-const offTeam = new Map(); for (const o of OFF) for (const t of o.teams) { const cands = abbr[`${o.league}|${t.team}`]; const name = cands ? Object.entries(cands).sort((a, b) => b[1] - a[1])[0][0] : [...new Set(done.map((m) => m.a))].find((n) => nk(n) === nk(t.team)); if (name) offTeam.set(name, { ...t, league: o.league, season: o.season }); }
+const OFFNAME = { "MPL PH|ONIC": "ONIC Philippines", "MPL ID|BTR": "Bigetron by Vitality", "MPL ID|EVOS": "EVOS", "MPL ID|RRQ": "RRQ Hoshi", "MPL ID|ONIC": "ONIC", "MPL ID|AE": "Alter Ego", "MPL ID|GEEK": "Geek Fam ID", "MPL ID|DEWA": "Dewa United Esports", "MPL ID|TLID": "Team Liquid ID", "MPL ID|NAVI": "Natus Vincere" };
+const OFFTEAMS = new Set(done.flatMap((m) => [m.a, m.b]));
+const offTeam = new Map(); for (const o of OFF) for (const t of o.teams) { const fixed = OFFNAME[`${o.league}|${String(t.team).split(" ")[0]}`]; if (fixed && OFFTEAMS.has(fixed)) { offTeam.set(fixed, { ...t, league: o.league, season: o.season, fetched: o.fetched }); continue; } const cands = abbr[`${o.league}|${t.team}`]; const name = cands ? Object.entries(cands).sort((a, b) => b[1] - a[1])[0][0] : [...new Set(done.map((m) => m.a))].find((n) => nk(n) === nk(t.team)); if (name) offTeam.set(name, { ...t, league: o.league, season: o.season, fetched: o.fetched }); }
+// games and minutes behind each official total (season games up to the day it was read, playoffs included)
+for (const [name, o] of offTeam) { let g = 0, sc = 0; for (const m of done) if ((m.a === name || m.b === name) && m.league === o.league && String(m.page).includes(`Season ${o.season}`) && !(Date.parse(m.date) > Date.parse(o.fetched))) for (const x of m.games) { g++; const [a, b] = String(x.len || "").split(":").map(Number); sc += a ? a * 60 + (b || 0) : 0; } o.games = g; o.minutes = Math.round(sc / 60); }
 const crossOf = (a, b) => { const ra = R.T.get(a)?.region, rb = R.T.get(b)?.region; return ra && rb && ra !== rb ? P.cx : 1; };
 // PH/ID/MY region bonus (decide-mlbb finalConfig.crossRegion): +0.3 logit for a PH, ID or MY team against another region
 const bonusPair = (a, b) => { const ra = R.T.get(a)?.region, rb = R.T.get(b)?.region; return ra && rb ? bonusOf(P, ra, rb) : 0; };
@@ -780,7 +810,8 @@ const LAB = (() => {
   for (const x of lab?.meta?.patchFx || []) if (x.before && x.after) patchFx[String(x.hero).toLowerCase()] = { patch: x.patch, release: x.release, type: x.type, before: { picks: x.before.picks, pickRate: x.before.pickRate ?? null, banRate: x.before.banRate ?? null, wr: x.before.wr ?? null, games: x.before.games }, after: { picks: x.after.picks, pickRate: x.after.pickRate ?? null, banRate: x.after.banRate ?? null, wr: x.after.wr ?? null, games: x.after.games } };
   const flagged = Object.values(meta).filter((m) => m.tier).length, rated = Object.values(meta).filter((m) => m.picks >= 20).length;
   const form = {}; for (const t of teamsOut) { const L = lineupOf(t.name, LASTPAGE.get(t.name) || ""); if (L) form[t.name] = Math.round(PFORM.today(L) * 10000) / 10000; }
-  return { eh, form, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
+  const gt = { ...GTIME, official: Object.fromEntries([...offTeam].filter(([, o]) => o.games >= 10).map(([n, o]) => [n, { lg: o.league, g: o.games, min: o.minutes, k: o.kills, d: o.deaths, lord: o.lord, turtle: o.turtle, tower: o.towers }])) };
+  return { eh, form, gt, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
 })();
 writeJSON(path.join(OUT, "draft.json"), { lab: LAB, orb: { ...ORBM, teams: ORBM_TEAMS }, traits: TR, avgLineup, shortLong: Object.fromEntries(HERO.filter((h) => h.shortLong).map((h) => [h.id, h.shortLong])), patch: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release } : null, wd: P.wd, scale: { hero: 0.2, syn: 0.1, cnt: 0.04 }, heroes: Object.fromEntries([...D.H].map(([k, v]) => [k, [r1(v.n), r1(v.w)]])), pairs: Object.fromEntries([...D.PAIR].filter(([, v]) => v.n >= 3).map(([k, v]) => [k, [r1(v.n), r1(v.w)]])), vs: Object.fromEntries([...D.VS].filter(([, v]) => v.n >= 3).map(([k, v]) => [k, [r1(v.n), r1(v.w)]])) });
 writeJSON(path.join(OUT, "heroes.json"), HERO);
