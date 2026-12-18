@@ -172,7 +172,7 @@ function supplementPatches(list) {
 const PATCHD = new Map(); { const LPJ = readJSON(path.join(MD, "heroes-lp.json"), { heroes: {}, patches: [] }), strip = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, ""), HKEY = new Map(Object.keys(LPJ.heroes).map((h) => [strip(h), h]));
   for (const p of supplementPatches(LPJ.patches || [])) for (const c of p.changes || []) { const h = HKEY.get(strip(c.hero)) || c.hero; if (COSMETIC.has(`${p.patch}|${h}`)) continue; (PATCHD.get(h) || PATCHD.set(h, []).get(h)).push(p.release); }
   for (const v of PATCHD.values()) v.sort(); }
-const verOf = (h, date) => { const v = PATCHD.get(h); if (!v) return 0; let n = 0; for (const d of v) if (d <= String(date).slice(0, 10)) n++; else break; return n; };
+const verOf = (h, date) => { const v = PATCHD.get(h); if (!v || !date) return 0; /* no date: oldest version, never the newest */ let n = 0; for (const d of v) if (d <= String(date).slice(0, 10)) n++; else break; return n; };
 // D lookup for one hero at version cv (all-time, earlier versions x0.25, k 40); EH: hero -> Map(version -> {R, N, V, n})
 const ehVal = (EH, h, cv) => { const M0 = EH.get(h); if (!M0) return 0; let R = 0, N = 0; for (const [ver, o] of M0) { const w = ver === cv ? 1 : FINAL.D.prePatch; R += w * o.R; N += w * o.N; } return R / (N + FINAL.D.k); };
 function replay(P, record = false) {
@@ -1185,10 +1185,10 @@ const nextEvents = all.filter((m) => !m.done && m.date && Date.parse(m.date) > n
   // patch tracker: watch list, did the last real patch change anything, risers and fallers by date
   const real = LP.patches.filter((p) => !p.manual && Date.parse(p.release) <= now), prevP = real.at(-1), cutP = prevP ? Date.parse(prevP.release) : now - 60 * DAY;
   const win2 = (h, from, to) => { let w = 0, n = 0; for (const m of done) { const t = Date.parse(m.date); if (!(t >= from && t < to)) continue; /* a match without a date belongs to neither side */ for (const g of m.games) { if (g.h1.includes(h)) { n++; if (g.w === 1) w++; } if (g.h2.includes(h)) { n++; if (g.w === 2) w++; } } } return [w, n]; };
-  const changed = (prevP?.changes || []).map((c) => { const b = win2(c.hero, cutP - 90 * DAY, cutP), a = win2(c.hero, cutP, now + DAY); return { h: c.hero, type: c.type, before: ev(b[0], b[1]), after: ev(a[0], a[1]) }; }).filter((x) => x.before.n + x.after.n > 0);
+  const changed = (prevP?.changes || []).filter((c) => !COSMETIC.has(`${prevP.patch}|${c.hero}`)).map((c) => { const b = win2(c.hero, cutP - 90 * DAY, cutP), a = win2(c.hero, cutP, now + DAY); return { h: c.hero, type: c.type, before: ev(b[0], b[1]), after: ev(a[0], a[1]) }; }).filter((x) => x.before.n + x.after.n > 0);
   const moves = HERO.map((h) => { const b = win2(h.id, cutP - 90 * DAY, cutP), a = win2(h.id, cutP, now + DAY); return { h: h.id, before: ev(b[0], b[1]), after: ev(a[0], a[1]) }; }).filter((x) => x.before.n >= 20 && x.after.n >= 20).map((x) => ({ ...x, d: r3(x.after.rate - x.before.rate) }));
   const sepd = (x) => x.after.lo > x.before.hi || x.after.hi < x.before.lo;
-  writeJSON(path.join(OUT, "patch.json"), { cut: prevP ? { patch: prevP.patch, release: prevP.release } : null, current: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release, manual: !!lastPatch.manual } : null,
+  writeJSON(path.join(OUT, "patch.json"), { heroIds: HERO.map((h) => h.id), cut: prevP ? { patch: prevP.patch, release: prevP.release } : null, current: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release, manual: !!lastPatch.manual } : null,
     patches: LP.patches.slice(-6).reverse().map((p) => ({ patch: p.patch, release: p.release, manual: !!p.manual, system: p.system, changes: p.changes })),
     watch: HERO.filter((h) => h.untested || (lastPatch && h.patches?.some((p) => p.patch === lastPatch.patch))).map((h) => ({ h: h.id, picks: h.thisPatch?.picks || 0, type: h.patches.find((p) => p.patch === lastPatch.patch)?.type || "" })),
     changed, risers: moves.filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5).map((x) => ({ ...x, tag: sepd(x) ? "solid" : "lead" })), fallers: moves.filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 5).map((x) => ({ ...x, tag: sepd(x) ? "solid" : "lead" })),
