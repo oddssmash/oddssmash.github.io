@@ -1,11 +1,235 @@
 {
-  "note": "Patches not yet on Liquipedia. Used only until Liquipedia lists the same patch, then Liquipedia's entry wins. Remove an entry once it is on Liquipedia.",
-  "patches": [
+ "note": "Patches not yet on Liquipedia. Used only until Liquipedia lists the same patch, then Liquipedia's entry wins. Remove an entry once it is on Liquipedia. Exception: an entry with supplement: true is merged into Liquipedia's entry for the same patch: it adds heroes Liquipedia has not listed, plus the change notes. Heroes in its cosmetic list keep their old record in the draft formula (no balance change).",
+ "patches": [
+  {
+   "patch": "2.2.16b",
+   "release": "2026-11-11",
+   "changes": [
     {
-      "patch": "2.2.16b",
-      "release": "2026-11-11",
-      "changes": [{ "hero": "popol and kupa", "type": "Revamp" }],
-      "source": "In-game patch notes for 2.2.16b (Popol and Kupa revamp), reported 2026-11-12; not yet on Liquipedia"
+     "hero": "popol and kupa",
+     "type": "Revamp"
     }
-  ]
+   ],
+   "source": "In-game patch notes for 2.2.16b (Popol and Kupa revamp), reported 2026-11-12; not yet on Liquipedia"
+  },
+  {
+   "patch": "2.2.38",
+   "release": "2026-12-16",
+   "supplement": true,
+   "cosmetic": [
+    "fredrinn",
+    "angela"
+   ],
+   "changes": [
+    {
+     "hero": "ruby",
+     "type": "buff",
+     "note": "Skill 1 scythe 280-480 → 250-550; ultimate cooldown 40-30s → 36-24s"
+    },
+    {
+     "hero": "argus",
+     "type": "buff",
+     "note": "Skill 2 120-180 → 130-280 (attack bonus 100% → 80%); ultimate 300/450/600 → 300/450/700"
+    },
+    {
+     "hero": "uranus",
+     "type": "buff",
+     "note": "Skill 1 155-255 → 140-315; ultimate regen 200/300/400 → 200/350/600"
+    },
+    {
+     "hero": "lukas",
+     "type": "buff",
+     "note": "Skill 1 Pulverize 400-800 → 500-800 (stronger early)"
+    },
+    {
+     "hero": "aldous",
+     "type": "buff",
+     "note": "Skill 1 200-450 → 200-550"
+    },
+    {
+     "hero": "x.borg",
+     "type": "buff",
+     "note": "Skill 1 25-100 → 60-185 (attack bonus 60% → 40%); ultimate blast 300/500/700 → 300/500/800"
+    },
+    {
+     "hero": "silvanna",
+     "type": "buff",
+     "note": "Skill 2 165-255 → 150-300; ultimate 350/500/650 → 350/500/700"
+    },
+    {
+     "hero": "yu zhong",
+     "type": "buff",
+     "note": "Ultimate extra HP 1000/1500/2000 → 1000/1500/2250"
+    },
+    {
+     "hero": "phoveus",
+     "type": "buff",
+     "note": "Passive damage about 4-6% → 4-8% of max HP; passive shield about 8-12% → 8-16% of own max HP"
+    },
+    {
+     "hero": "edith",
+     "type": "buff",
+     "note": "Skill 1 225-450 → 210-515; ultimate shield 350/500/650 → 350/500/750"
+    },
+    {
+     "hero": "arlott",
+     "type": "buff",
+     "note": "Skill 2 135-285 → 135-310; ultimate 400/600/800 → 325/475/725 (attack bonus 80% → 100%)"
+    },
+    {
+     "hero": "sora",
+     "type": "buff",
+     "note": "Skill 1 strike 140-220 → 130-280; skill 1 lunge 240-440 → 220-500"
+    },
+    {
+     "hero": "alice",
+     "type": "buff",
+     "note": "Skill 2 350-550 → 300-650; ultimate 500/600/700 → 475/650/950"
+    },
+    {
+     "hero": "zilong",
+     "type": "buff",
+     "note": "Skill 2 250-450 → 250-550; ultimate attack speed 35/45/55% → 35/50/75%"
+    },
+    {
+     "hero": "chou",
+     "type": "buff",
+     "note": "Skill 1 per hit 180-280 → 165-340; ultimate kick 400/500/600 (+200% extra attack) → 175/240/350 (+160% total attack)"
+    },
+    {
+     "hero": "lapu-lapu",
+     "type": "buff",
+     "note": "Skill 1 140-265 → 130-305; ultimate Leaping Slash 300/400/500 → 300/420/600"
+    },
+    {
+     "hero": "jawhead",
+     "type": "buff",
+     "note": "Skill 1 per hit 135-260 → 115-265 (attack bonus 30% → 50%); ultimate 350/475/600 → 350/480/700"
+    },
+    {
+     "hero": "thamuz",
+     "type": "buff",
+     "note": "Ultimate burst 300/390/480 → 300/425/600; ultimate extra HP 800/1000/1200 → 800/1100/1600"
+    },
+    {
+     "hero": "minsitthar",
+     "type": "buff",
+     "note": "Skill 2 100-200 → 100-250; passive burst 400 → 300 + 20 per hero level"
+    },
+    {
+     "hero": "guinevere",
+     "type": "buff",
+     "note": "Skill 1 300-525 → 280-605; ultimate total 880/1100/1320 → 880/1210/1760"
+    },
+    {
+     "hero": "esmeralda",
+     "type": "buff",
+     "note": "Skill 2 magic 300-550 → 280-605; ultimate 350/500/650 → 350/500/750"
+    },
+    {
+     "hero": "terizla",
+     "type": "buff",
+     "note": "Skill 2 third strike 225-450 → 225-500; ultimate slam 300/450/600 → 300/450/700"
+    },
+    {
+     "hero": "benedetta",
+     "type": "buff",
+     "note": "Skill 1 shadow 200-400 → 200-500; ultimate 1560/1820/2080 → 1560/1885/2405"
+    },
+    {
+     "hero": "lancelot",
+     "type": "buff",
+     "note": "Skill 1 cooldown 14-10s → 10-8s; ultimate cooldown 36-28s → 27-21s"
+    },
+    {
+     "hero": "melissa",
+     "type": "buff",
+     "note": "Skill 1 cooldown 5-3.5s → 4-2.5s; skill 2 cooldown 9-6s → 7.5-6s"
+    },
+    {
+     "hero": "wanwan",
+     "type": "buff",
+     "note": "Passive weakness damage 67 + 3 per hero level → 63 + 7 per hero level"
+    },
+    {
+     "hero": "natan",
+     "type": "buff",
+     "note": "Skills that hit heroes now give 2 passive stacks; attack speed per stack 7.5% → 4.5% + 0.2% per hero level"
+    },
+    {
+     "hero": "masha",
+     "type": "nerf",
+     "note": "Enhanced attacks after breaking a Wound 3 → 2; ultimate stun 1s → 0.5s; skill 2 slow 50% → 30%"
+    },
+    {
+     "hero": "barats",
+     "type": "nerf",
+     "note": "Skill 1 detonation attack bonus 180% → 150%, with lower damage at middle levels"
+    },
+    {
+     "hero": "paquito",
+     "type": "nerf",
+     "note": "Jab attack bonus 165% → 80-185% by level; ultimate cooldown 15-12s → 18-12s"
+    },
+    {
+     "hero": "cici",
+     "type": "nerf",
+     "note": "Skill 1 max HP damage 3.5-5% → 3-5.5%; ultimate second hit 25/35/45% → 25/32.5/45%"
+    },
+    {
+     "hero": "nolan",
+     "type": "nerf",
+     "note": "Passive rift 240 (+140% extra attack) → 210 (+125%); skill 1 230-480 → 230-430"
+    },
+    {
+     "hero": "obsidia",
+     "type": "nerf",
+     "note": "Base physical attack 120 → 112; skill 1 325-500 → 275-450"
+    },
+    {
+     "hero": "kalea",
+     "type": "nerf",
+     "note": "Skill 1 200-450 → 150-400; passive regen 12% → 9% + 0.2% per hero level"
+    },
+    {
+     "hero": "freya",
+     "type": "adjust",
+     "note": "Skill 2 150-300 → 130-305; ultimate enhanced attack 100/150/200 → 100/150/240 (attack bonus 70% → 60%)"
+    },
+    {
+     "hero": "dyrroth",
+     "type": "adjust",
+     "note": "Passive circle strike 152-180% attack → 100 + 25 per hero level (+75% attack); skill 1 240-520 → 200-480 (attack bonus 60% → 70%)"
+    },
+    {
+     "hero": "sun",
+     "type": "adjust",
+     "note": "Skills 1 and 2 280-480 → 280-580; his copies take 150% → 180% damage"
+    },
+    {
+     "hero": "fredrinn",
+     "type": "adjust",
+     "note": "Role label only: Fighter/Tank → Tank/Fighter"
+    },
+    {
+     "hero": "angela",
+     "type": "adjust",
+     "note": "Minimap icon only"
+    },
+    {
+     "hero": "khufra",
+     "type": "adjust",
+     "note": "His enhanced attack is now used up when he swings, not when it lands"
+    }
+   ],
+   "system": [
+    "EXP lane: siege minions give much more EXP from 2 to 5 minutes.",
+    "Retribution damage 750 + 150 per hero level → 1000 + 200 per match minute.",
+    "Jungle blessing: one bonus after 15 kills or assists → +2 attack (or +25 HP) per creep, kill or assist, up to 40 stacks.",
+    "Extra damage taken in the enemy jungle (+20%) lasts 5 minutes, up from 2.",
+    "New hero: Dori (mage)."
+   ],
+   "source": "2.2.38 patch notes (mlbbhub.com copy, read 2026-12-18). Liquipedia listed 20 of the 40 changed heroes on that date."
+  }
+ ]
 }

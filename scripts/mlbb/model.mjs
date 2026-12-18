@@ -159,8 +159,18 @@ const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"],
 const BONUS_SET = new Set(FINAL.bonusRegions);
 const bonusOf = (P, ra, rb) => (P.bonus && ra !== rb ? P.bonus * ((BONUS_SET.has(ra) ? 1 : 0) - (BONUS_SET.has(rb) ? 1 : 0)) : 0);
 // hero versions for D: a hero's version = how many of its balance changes (Liquipedia patch list) came out by that date
+// Hand-checked patch notes (config/mlbb-patches.json): an entry with supplement: true fills in heroes Liquipedia left out of the same
+// patch, with a short note per hero. Cosmetic-only changes (role label, minimap icon) do not start a new hero version.
+const MANUALP = readJSON(path.join(ROOT, "config", "mlbb-patches.json"), { patches: [] }).patches || [];
+const COSMETIC = new Set(MANUALP.flatMap((p) => (p.cosmetic || []).map((h) => `${p.patch}|${h}`)));
+function supplementPatches(list) {
+  for (const m of MANUALP) { if (!m.supplement) continue; let p = list.find((x) => x.patch === m.patch); if (!p) list.push((p = { patch: m.patch, release: m.release, changes: [] }));
+    const key = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, ""); if (m.system) p.system = m.system;
+    for (const c of m.changes) { const o = p.changes.find((x) => key(x.hero) === key(c.hero)); if (o) o.note = c.note; else p.changes.push({ ...c }); } }
+  return list;
+}
 const PATCHD = new Map(); { const LPJ = readJSON(path.join(MD, "heroes-lp.json"), { heroes: {}, patches: [] }), strip = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, ""), HKEY = new Map(Object.keys(LPJ.heroes).map((h) => [strip(h), h]));
-  for (const p of LPJ.patches || []) for (const c of p.changes || []) { const h = HKEY.get(strip(c.hero)) || c.hero; (PATCHD.get(h) || PATCHD.set(h, []).get(h)).push(p.release); }
+  for (const p of supplementPatches(LPJ.patches || [])) for (const c of p.changes || []) { const h = HKEY.get(strip(c.hero)) || c.hero; if (COSMETIC.has(`${p.patch}|${h}`)) continue; (PATCHD.get(h) || PATCHD.set(h, []).get(h)).push(p.release); }
   for (const v of PATCHD.values()) v.sort(); }
 const verOf = (h, date) => { const v = PATCHD.get(h); if (!v) return 0; let n = 0; for (const d of v) if (d <= String(date).slice(0, 10)) n++; else break; return n; };
 // D lookup for one hero at version cv (all-time, earlier versions x0.25, k 40); EH: hero -> Map(version -> {R, N, V, n})
@@ -516,10 +526,11 @@ function traitsOf(id) {
   return { t, lp, sl: v ? { short: v.s, long: v.l } : null };
 }
 // patches not on Liquipedia yet (config/mlbb-patches.json); Liquipedia's own entry wins once it exists
-for (const p of readJSON(path.join(ROOT, "config", "mlbb-patches.json"), { patches: [] }).patches) if (!LP.patches.some((x) => x.patch === p.patch)) LP.patches.push({ patch: p.patch, release: p.release, changes: p.changes, manual: true });
+supplementPatches(LP.patches);
+for (const p of MANUALP) if (!LP.patches.some((x) => x.patch === p.patch)) LP.patches.push({ patch: p.patch, release: p.release, changes: p.changes, manual: true });
 LP.patches.sort((a, b) => (a.release || "").localeCompare(b.release || ""));
 const lastPatch = [...LP.patches].reverse().find((p) => Date.parse(p.release) <= now) || null;
-const patchHist = (id) => LP.patches.flatMap((p) => p.changes.filter((c) => c.hero === id).map((c) => ({ patch: p.patch, release: p.release, type: c.type }))).slice(-4).reverse();
+const patchHist = (id) => LP.patches.flatMap((p) => p.changes.filter((c) => c.hero === id && !COSMETIC.has(`${p.patch}|${c.hero}`)).map((c) => ({ patch: p.patch, release: p.release, type: c.type }))).slice(-4).reverse();
 for (const h of HERO) { const x = traitsOf(h.id); h.traits = x.t; h.lp = x.lp ? { role: x.lp.role, role2: x.lp.role2, lane: x.lp.lane, spec: x.lp.spec, cc: x.lp.cc } : null; h.shortLong = x.sl; h.patches = patchHist(h.id);
   const since = lastPatch ? done.filter((m) => m.date >= lastPatch.release) : []; let pn = 0, pw = 0, pb = 0; for (const m of since) for (const g of m.games) { if (g.h1.includes(h.id)) { pn++; if (g.w === 1) pw++; } if (g.h2.includes(h.id)) { pn++; if (g.w === 2) pw++; } if (g.b1.includes(h.id) || g.b2.includes(h.id)) pb++; }
   h.thisPatch = lastPatch ? { patch: lastPatch.patch, picks: pn, wins: pw, bans: pb } : null; }
@@ -1173,12 +1184,12 @@ const nextEvents = all.filter((m) => !m.done && m.date && Date.parse(m.date) > n
     cannot: "Draft order (which lane to pick first) is not measured: Liquipedia lists each team's picks by role, not in the order they were made." });
   // patch tracker: watch list, did the last real patch change anything, risers and fallers by date
   const real = LP.patches.filter((p) => !p.manual && Date.parse(p.release) <= now), prevP = real.at(-1), cutP = prevP ? Date.parse(prevP.release) : now - 60 * DAY;
-  const win2 = (h, from, to) => { let w = 0, n = 0; for (const m of done) { const t = Date.parse(m.date); if (t < from || t >= to) continue; for (const g of m.games) { if (g.h1.includes(h)) { n++; if (g.w === 1) w++; } if (g.h2.includes(h)) { n++; if (g.w === 2) w++; } } } return [w, n]; };
+  const win2 = (h, from, to) => { let w = 0, n = 0; for (const m of done) { const t = Date.parse(m.date); if (!(t >= from && t < to)) continue; /* a match without a date belongs to neither side */ for (const g of m.games) { if (g.h1.includes(h)) { n++; if (g.w === 1) w++; } if (g.h2.includes(h)) { n++; if (g.w === 2) w++; } } } return [w, n]; };
   const changed = (prevP?.changes || []).map((c) => { const b = win2(c.hero, cutP - 90 * DAY, cutP), a = win2(c.hero, cutP, now + DAY); return { h: c.hero, type: c.type, before: ev(b[0], b[1]), after: ev(a[0], a[1]) }; }).filter((x) => x.before.n + x.after.n > 0);
   const moves = HERO.map((h) => { const b = win2(h.id, cutP - 90 * DAY, cutP), a = win2(h.id, cutP, now + DAY); return { h: h.id, before: ev(b[0], b[1]), after: ev(a[0], a[1]) }; }).filter((x) => x.before.n >= 20 && x.after.n >= 20).map((x) => ({ ...x, d: r3(x.after.rate - x.before.rate) }));
   const sepd = (x) => x.after.lo > x.before.hi || x.after.hi < x.before.lo;
   writeJSON(path.join(OUT, "patch.json"), { cut: prevP ? { patch: prevP.patch, release: prevP.release } : null, current: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release, manual: !!lastPatch.manual } : null,
-    patches: LP.patches.slice(-6).reverse().map((p) => ({ patch: p.patch, release: p.release, manual: !!p.manual, changes: p.changes })),
+    patches: LP.patches.slice(-6).reverse().map((p) => ({ patch: p.patch, release: p.release, manual: !!p.manual, system: p.system, changes: p.changes })),
     watch: HERO.filter((h) => h.untested || (lastPatch && h.patches?.some((p) => p.patch === lastPatch.patch))).map((h) => ({ h: h.id, picks: h.thisPatch?.picks || 0, type: h.patches.find((p) => p.patch === lastPatch.patch)?.type || "" })),
     changed, risers: moves.filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5).map((x) => ({ ...x, tag: sepd(x) ? "solid" : "lead" })), fallers: moves.filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 5).map((x) => ({ ...x, tag: sepd(x) ? "solid" : "lead" })),
     note: "Before = 90 days before the patch date; after = since. Heroes need 20+ pro games on each side." });

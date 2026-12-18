@@ -405,6 +405,9 @@ body.mlbb-sub .top { display: none; }
 .pt-tl { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .pt-tl:first-child { border-top: 0; } .pt-tl > span:first-child { width: 78px; flex: none; display: flex; flex-direction: column; }
 .vs-t .vs-pick { width: 100%; } .vs-t .field { width: 100%; font-size: 13px; padding: 4px 2px; text-overflow: ellipsis; }
 
+.pt-n { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--ink); } .pt-n:hover { text-decoration: none; } .pt-n > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .pt-n img, .pt-n .hph { border-radius: 10px; margin: 0; flex: none; }
+.hr-list > a.hr-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--ink); } .pt-w img, .pt-w .hph { flex: none; width: 48px; height: 48px; } .pt-grp { padding: 0; } .pt-grp > summary, .pt-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; cursor: pointer; } .pt-grp > summary::after, .pt-more > summary::after { content: "+"; margin-left: auto; font-weight: 700; } .pt-grp[open] > summary::after, .pt-more[open] > summary::after { content: "–"; } .pt-more > summary { padding: 0; font-weight: 600; } .pt-more .pt-w { margin-top: 10px; }
+
 /* ---- How it works, Data sources, missing page: own screens in the canvas theme ---- */
 .card.doc-c, body .card.doc-c { background: var(--surface, #11221C); border: 1px solid var(--line, #2C4A3C); border-left: 3px solid #2FC3FF !important; border-radius: 14px; padding: 14px 16px; margin: 0 0 10px; }
 .doc-c h2 { font-family: "Space Grotesk", Inter, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #2FC3FF; margin: 0 0 8px; }
