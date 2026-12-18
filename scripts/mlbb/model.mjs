@@ -149,13 +149,20 @@ const KW = process.env.KW != null ? +process.env.KW : 0, RC = process.env.RC != 
 //  - team rating: Elo alone (k 0.1, carry 0.9, draft weight wd 0.5 kept for the reference layer)
 //  - hero term D: per hero, sum of (won - chance before the draft) over all earlier pro games (no time fade), games on
 //    an earlier hero version weighted x0.25, shrunk with k 40; published game chance after the draft = sigmoid(a s + b D)
-//    with a 1.3549, b 1.858, on every game with both drafts
+//    with a 1.3549, b 1.858, on every game with both drafts (replaced Dec 18 2026, see SKILL FIRST below)
 //  - game 1: +0.15 logit to the blue side when the side is known
 //  - series: winner chance from the plain best-of math, then the band calibrator (5-point bands, k 40, fitted on older
 //    series); exact scores, maps and map handicap from the V9 series-score model; no best-of-7 shrink
 //  - picks: 65% on the widened chance (total maps 65%), handicap reference only, no extra cross-region threshold,
 //    caps SW/G1 90%, TOT/HC 85%, 6+ series per team
-const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"], k: 0.1, carry: 0.9, wd: 0.5, D: { a: 1.3549, b: 1.858, k: 40, prePatch: 0.25 }, g1Blue: 0.15, pickT: 0.65, totT: 0.65, caps: { SW: 0.9, G1: 0.9, TOT: 0.85, HC: 0.85 }, minSeries: 6 };
+const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"], k: 0.1, carry: 0.9, wd: 0.5, D: { a: 1.116, p: 0.528, b: 1.947, cap: 0.75, noForm: { a: 1.3549, b: 1.858 }, pf: { halfLife: 180, k: 20 }, k: 40, prePatch: 0.25 }, g1Blue: 0.15, pickT: 0.65, totT: 0.65, caps: { SW: 0.9, G1: 0.9, TOT: 0.85, HC: 0.85 }, minSeries: 6 };
+// SKILL FIRST (Dec 18 2026, owner's rule: always combine team/player skill with the draft, and skill must weigh more).
+// Published game chance after the draft = sigmoid(S + d):
+//   S (skill) = a x s + p x (recent player form of side 1's five minus side 2's); s = the rating logit before the draft
+//   d (draft) = b x D, held to at most cap x |S|, so the draft is never more than cap / (1 + cap) = 43% of a call
+// Player form = per player, sum of (won - chance before the draft) over earlier games, fading by half every 180 days,
+// shrunk with k 20. a, p, b were fitted on older games (before 2026-10-16); five form settings were compared there and this one had
+// the lowest older Brier. When a lineup is unknown there is no player form, so the earlier team-only fit (noForm) is used. The cap is the owner's rule, not a fit: it costs about 0.0004 Brier against no cap.
 const BONUS_SET = new Set(FINAL.bonusRegions);
 const bonusOf = (P, ra, rb) => (P.bonus && ra !== rb ? P.bonus * ((BONUS_SET.has(ra) ? 1 : 0) - (BONUS_SET.has(rb) ? 1 : 0)) : 0);
 // hero versions for D: a hero's version = how many of its balance changes (Liquipedia patch list) came out by that date
@@ -279,18 +286,28 @@ const BANDW = (() => { const G = R.log.filter((x) => x.warm && x.m.score[0] !== 
   const band = (rows) => { const b = rows.filter((x) => { const f = Math.max(x.pS, 1 - x.pS); return f >= 0.55 && f < 0.6; }); return { n: b.length, favWon: b.length ? r3(b.filter((x) => (x.pS >= 0.5) === (y(x) === 1)).length / b.length) : null, said: b.length ? r3(b.reduce((a, x) => a + Math.max(x.pS, 1 - x.pS), 0) / b.length) : null }; };
   const out = { method: "band5pp_k40 (decide-mlbb.json finalConfig.seriesWidening)", points: BANDF.pts, fittedOn: `warm series 2024-01-01 to ${CUT}`, older: { base: r3(br(old, id)), widened: r3(br(old, widen)), band55to60: band(old) }, newer: { base: Math.round(br(nw, id) * 10000) / 10000, widened: Math.round(br(nw, widen) * 10000) / 10000, band55to60: band(nw) } };
   console.log("series calibration (band5pp_k40)", JSON.stringify(out)); return out; })();
-// HERO TERM D, PUBLISHED (decide-mlbb finalConfig.heroTermD "Dp25_all", adopted on all games): p = sigmoid(a x s + b x D),
-// s = the chance before the draft (logit), D = sum of e_h for side 1's heroes minus side 2's. a 1.3549 and b 1.858 were fitted
-// by the decider on older games; here they are fixed and the newer games are only reported (against the old draft layer).
+// PUBLISHED GAME CHANCE AFTER THE DRAFT = sigmoid(S + d), see SKILL FIRST above. D = sum of e_h for side 1's heroes minus
+// side 2's. The numbers are fixed; the newer games are only reported (against the old draft layer).
+const PFORM = (() => { // recent player form before every game (PF.of), and as of today for the simulator (PF.today)
+  const hl = FINAL.D.pf.halfLife * DAY, k = FINAL.D.pf.k, M = new Map(), of = new Map();
+  const get = (n, t) => { const v = M.get(n); if (!v) return 0; const w = Math.pow(0.5, Math.max(0, t - v.t) / hl); return (v.R * w) / (v.N * w + k); };
+  const add = (n, t, r) => { const v = M.get(n) || { R: 0, N: 0, t }, w = Math.pow(0.5, Math.max(0, t - v.t) / hl); M.set(n, { R: v.R * w + r, N: v.N * w + 1, t: Math.max(t, v.t) }); };
+  for (const x of ALLG) { const t = Date.parse(x.m.date), LA = lineupOf(x.m.a, x.m.page), LB = lineupOf(x.m.b, x.m.page); if (!(t > 0) || !LA || !LB) { of.set(x, null); continue; } // no date or no lineup: ratings only
+    of.set(x, LA.reduce((s, n) => s + get(n, t), 0) - LB.reduce((s, n) => s + get(n, t), 0));
+    const r = x.y - lg(x.pre); for (const n of LA) add(n, t, r); for (const n of LB) add(n, t, -r); }
+  return { of, today: (L) => L.reduce((s, n) => s + get(n, now), 0) }; })();
+// the two parts of one published call: skill S and the capped draft part d
+const partsOf = (x) => { const pf = PFORM.of.get(x), c = pf == null ? { ...FINAL.D.noForm, p: 0 } : FINAL.D, S = c.a * x.pre + c.p * (pf || 0), m = FINAL.D.cap * Math.abs(S), d = x.D == null ? 0 : Math.max(-m, Math.min(m, c.b * x.D)); return { S, d, share: Math.abs(S) + Math.abs(d) > 0 ? Math.abs(S) / (Math.abs(S) + Math.abs(d)) : 1 }; };
 const DSHADOW = (() => { const rows = ALLG.filter((x) => x.warm && x.D != null), old = rows.filter((x) => x.m.date < CUT), nw = rows.filter((x) => x.m.date >= CUT);
   const a = FINAL.D.a, b = FINAL.D.b;
-  const br = (xs, f) => xs.reduce((t, x) => t + (f(x) - x.y) ** 2, 0) / Math.max(1, xs.length), pD = (x) => lg(a * x.pre + b * x.D), pA = (x) => lg(x.base), pre = (x) => lg(x.pre);
+  const br = (xs, f) => xs.reduce((t, x) => t + (f(x) - x.y) ** 2, 0) / Math.max(1, xs.length), pD = (x) => { const q = partsOf(x); return lg(q.S + q.d); }, pA = (x) => lg(x.base), pre = (x) => lg(x.pre);
   const hit = (xs, f) => xs.filter((x) => (f(x) >= 0.5) === (x.y === 1)).length / Math.max(1, xs.length);
-  const t = { n: nw.length, brierPA: Math.round(br(nw, pA) * 100000) / 100000, brierD: Math.round(br(nw, pD) * 100000) / 100000, brierPre: Math.round(br(nw, pre) * 100000) / 100000, hitPA: r3(hit(nw, pA)), hitD: r3(hit(nw, pD)), hitPre: r3(hit(nw, pre)), nOlder: old.length, olderBrierPA: Math.round(br(old, pA) * 100000) / 100000, olderBrierD: Math.round(br(old, pD) * 100000) / 100000 };
-  const out = { a, b, k: FINAL.D.k, halfLifeDays: "all-time", prePatchWeight: FINAL.D.prePatch, variant: "Dp25_all", fittedOn: "decide-mlbb.json (older games, before 2026-10-16)", test: t, adopted: true, published: "D on all games with both drafts" };
+  const t = { n: nw.length, brierPA: Math.round(br(nw, pA) * 100000) / 100000, brierD: Math.round(br(nw, pD) * 100000) / 100000, brierPre: Math.round(br(nw, pre) * 100000) / 100000, hitPA: r3(hit(nw, pA)), hitD: r3(hit(nw, pD)), hitPre: r3(hit(nw, pre)), nOlder: old.length, olderBrierPA: Math.round(br(old, pA) * 100000) / 100000, olderBrierD: Math.round(br(old, pD) * 100000) / 100000,
+    skillShare: r3((() => { const q = nw.map(partsOf), s = q.reduce((t, v) => t + Math.abs(v.S), 0), d = q.reduce((t, v) => t + Math.abs(v.d), 0); return s / Math.max(1e-9, s + d); })()), minSkillShare: r3(nw.reduce((t, x) => Math.min(t, partsOf(x).share), 1)) };
+  const out = { a, b, p: FINAL.D.p, cap: FINAL.D.cap, noForm: FINAL.D.noForm, playerForm: FINAL.D.pf, k: FINAL.D.k, halfLifeDays: "all-time", prePatchWeight: FINAL.D.prePatch, variant: "skill-first", fittedOn: "older games, before 2026-10-16", test: t, adopted: true, published: "team rating + player form + capped draft, on all games with both drafts" };
   console.log("hero term D (published)", JSON.stringify(out)); return out; })();
 // published game chance with the draft known: D on every game with both drafts; without a full draft, the chance before it
-const pAfter = (x) => (x.D != null ? lg(DSHADOW.a * x.pre + DSHADOW.b * x.D) : lg(x.pre));
+const pAfter = (x) => { if (x.D == null) return lg(x.pre); const q = partsOf(x); return lg(q.S + q.d); };
 // MOMENTUM: does the winner of the previous game in a series win the next one more often than the ratings (already
 // updated after that game) expect? Fitted as one logit shift by maximum likelihood over every later game in a series.
 const momFit = (() => { let best = { b: 0, ll: -Infinity }; for (let b = -0.6; b <= 0.6001; b += 0.02) { let ll = 0; for (const [d, y, s] of MOM) { const p = lg(d + b * s); ll += Math.log(y ? p : 1 - p); } if (ll > best.ll) best = { b: Math.round(b * 100) / 100, ll }; }
@@ -535,15 +552,17 @@ for (const h of HERO) { const x = traitsOf(h.id); h.traits = x.t; h.lp = x.lp ? 
   const since = lastPatch ? done.filter((m) => m.date >= lastPatch.release) : []; let pn = 0, pw = 0, pb = 0; for (const m of since) for (const g of m.games) { if (g.h1.includes(h.id)) { pn++; if (g.w === 1) pw++; } if (g.h2.includes(h.id)) { pn++; if (g.w === 2) pw++; } if (g.b1.includes(h.id) || g.b2.includes(h.id)) pb++; }
   h.thisPatch = lastPatch ? { patch: lastPatch.patch, picks: pn, wins: pw, bans: pb } : null; }
 // TIMING CURVE: each hero's pro record in games under 14 minutes vs 18+ minutes (pulled toward 50%); the gap is its
-// tempo (positive = early hero). Best lane for heroes played in more than one lane. Heroes changed in the newest
-// patch with no pro games on it yet are flagged, since their old record may not hold.
-const TC = new Map(); for (const m of done) { if (Date.parse(m.date) <= now - 365 * DAY) continue; for (const g of m.games) { const L = secs(g.len); if (!L) continue; const k = L < 13 * 60 ? "s" : L >= 18 * 60 ? "l" : null; if (!k) continue;
+// tempo (positive = early hero). Best lane for heroes played in more than one lane. Heroes changed in the last 90 days
+// are flagged until they have 20 pro games since their own latest change, since their old record may not hold.
+const TC = new Map(); for (const m of done) { if (!(Date.parse(m.date) > now - 365 * DAY)) continue; /* also skips matches without a date */ for (const g of m.games) { const L = secs(g.len); if (!L) continue; const k = L < 13 * 60 ? "s" : L >= 18 * 60 ? "l" : null; if (!k) continue;
   for (const [hs, w] of [[g.h1, g.w === 1], [g.h2, g.w === 2]]) for (const x of hs) { const v = TC.get(x) || { s: [0, 0], l: [0, 0] }; v[k][1]++; if (w) v[k][0]++; TC.set(x, v); } } }
 for (const h of HERO) {
   const tc = TC.get(h.id); if (tc && tc.s[1] >= 10 && tc.l[1] >= 10) { const s = shr(tc.s[0], tc.s[1], 10), l = shr(tc.l[0], tc.l[1], 10); h.timing = { short: r3(s), long: r3(l), ns: tc.s[1], nl: tc.l[1], tempo: r3(s - l), label: s - l >= 0.08 ? "Early-game hero" : l - s >= 0.08 ? "Late-game hero" : "Even across game length" }; }
   const lanes = h.roles.filter((r) => r.n >= 15).map((r) => ({ r: r.r, n: r.n, w: r.w, wr: r3((r.w + 5) / (r.n + 10)) }));
   h.bestLane = lanes.length > 1 ? lanes.sort((a, b) => b.wr - a.wr) : null;
-  h.untested = !!(lastPatch && h.patches?.some((p) => p.patch === lastPatch.patch) && !(h.thisPatch?.picks));
+  const ch = h.patches?.find((p) => { const t = Date.parse(p.release); return t <= now && t > now - 90 * DAY; });
+  h.sinceChange = ch ? { patch: ch.patch, type: ch.type, picks: done.filter((m) => Date.parse(m.date) >= Date.parse(ch.release)).reduce((s, m) => s + m.games.filter((g) => g.h1.includes(h.id) || g.h2.includes(h.id)).length, 0) } : null;
+  h.untested = !!h.sinceChange && h.sinceChange.picks < 20; /* same 20-game line as the patch tracker */
 }
 const TR = Object.fromEntries(HERO.map((h) => [h.id, h.traits]));
 // flex picks: share of pro games in each lane; ratings 0-10 (rank among heroes) from our traits (Teamfight, Pick-off, Objectives, Early-mid,
@@ -760,7 +779,8 @@ const LAB = (() => {
   const lab = readJSON(path.join(MD, "draft-formula-lab.json"), null), patchFx = {};
   for (const x of lab?.meta?.patchFx || []) if (x.before && x.after) patchFx[String(x.hero).toLowerCase()] = { patch: x.patch, release: x.release, type: x.type, before: { picks: x.before.picks, pickRate: x.before.pickRate ?? null, banRate: x.before.banRate ?? null, wr: x.before.wr ?? null, games: x.before.games }, after: { picks: x.after.picks, pickRate: x.after.pickRate ?? null, banRate: x.after.banRate ?? null, wr: x.after.wr ?? null, games: x.after.games } };
   const flagged = Object.values(meta).filter((m) => m.tier).length, rated = Object.values(meta).filter((m) => m.picks >= 20).length;
-  return { eh, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
+  const form = {}; for (const t of teamsOut) { const L = lineupOf(t.name, LASTPAGE.get(t.name) || ""); if (L) form[t.name] = Math.round(PFORM.today(L) * 10000) / 10000; }
+  return { eh, form, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
 })();
 writeJSON(path.join(OUT, "draft.json"), { lab: LAB, orb: { ...ORBM, teams: ORBM_TEAMS }, traits: TR, avgLineup, shortLong: Object.fromEntries(HERO.filter((h) => h.shortLong).map((h) => [h.id, h.shortLong])), patch: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release } : null, wd: P.wd, scale: { hero: 0.2, syn: 0.1, cnt: 0.04 }, heroes: Object.fromEntries([...D.H].map(([k, v]) => [k, [r1(v.n), r1(v.w)]])), pairs: Object.fromEntries([...D.PAIR].filter(([, v]) => v.n >= 3).map(([k, v]) => [k, [r1(v.n), r1(v.w)]])), vs: Object.fromEntries([...D.VS].filter(([, v]) => v.n >= 3).map(([k, v]) => [k, [r1(v.n), r1(v.w)]])) });
 writeJSON(path.join(OUT, "heroes.json"), HERO);
@@ -902,7 +922,7 @@ writeJSON(path.join(OUT, "picks.json"), { note: "Our own lines from the series m
   // LEAGUE META: each league has its own meta, so hero presence and win rate per league (last 150 days), how often
   // the first-pick (blue) side wins, and the opening bans: blue bans first, so blue's first ban is B1 and red's is B2.
   const LG = {}, cut = now - 150 * DAY, LEN = {};
-  for (const m of done) { if (Date.parse(m.date) <= cut || m.kind === "intl") continue; const L = (LG[m.league] ||= { games: 0, blue: [0, 0], b1: {}, b2: {}, h: {} });
+  for (const m of done) { if (!(Date.parse(m.date) > cut) || m.kind === "intl") continue; /* also skips matches without a date */ const L = (LG[m.league] ||= { games: 0, blue: [0, 0], b1: {}, b2: {}, h: {} });
     for (const g of m.games) { L.games++; { const sec = secs(g.len); if (sec) (LEN[m.league] ||= []).push(sec / 60); } if (g.side1 === "blue" || g.side1 === "red") { L.blue[1]++; if ((g.side1 === "blue") === (g.w === 1)) L.blue[0]++;
         const [bb, rb] = g.side1 === "blue" ? [g.b1, g.b2] : [g.b2, g.b1]; if (bb[0]) L.b1[bb[0]] = (L.b1[bb[0]] || 0) + 1; if (rb[0]) L.b2[rb[0]] = (L.b2[rb[0]] || 0) + 1; }
       for (const [hs, bs, w] of [[g.h1, g.b1, g.w === 1], [g.h2, g.b2, g.w === 2]]) { for (const h of hs) { const v = (L.h[h] ||= { p: 0, w: 0, b: 0 }); v.p++; if (w) v.w++; } for (const h of bs) { const v = (L.h[h] ||= { p: 0, w: 0, b: 0 }); v.b++; } } } }
@@ -914,7 +934,7 @@ writeJSON(path.join(OUT, "picks.json"), { note: "Our own lines from the series m
   writeJSON(path.join(OUT, "leagues.json"), { note: "Last 150 days of league games (international events left out). Blue side picks first.", blueAll: allBlue, leagues });
   for (const h of HERO) h.byLeague = leagues.map((L) => { const v = LG[L.league].h[h.id]; return v ? { league: L.league, pres: r3((v.p + v.b) / L.games), p: v.p, b: v.b, wr: v.p ? r3(v.w / v.p) : null } : null; }).filter((x) => x && x.pres >= 0.05).sort((a, b) => b.pres - a.pres);
   // lane matchups: the heroes in the same role on the two sides, last 365 days
-  const LM = {}; for (const m of done) { if (Date.parse(m.date) <= now - 365 * DAY) continue; for (const g of m.games) for (let i = 0; i < 5; i++) { const a = g.h1[i], b = g.h2[i]; if (!a || !b) continue;
+  const LM = {}; for (const m of done) { if (!(Date.parse(m.date) > now - 365 * DAY)) continue; /* also skips matches without a date */ for (const g of m.games) for (let i = 0; i < 5; i++) { const a = g.h1[i], b = g.h2[i]; if (!a || !b) continue;
     for (const [x, y, w] of [[a, b, g.w === 1], [b, a, g.w === 2]]) { const v = ((LM[x] ||= {})[y] ||= [0, 0, ROLES[i]]); v[1]++; if (w) v[0]++; } } }
   for (const h of HERO) h.laneVs = Object.entries(LM[h.id] || {}).filter(([, v]) => v[1] >= 4).map(([o, v]) => ({ vs: o, role: v[2], w: v[0], n: v[1], wr: r3((v[0] + 2) / (v[1] + 4)) })).sort((a, b) => b.n - a.n).slice(0, 10);
   writeJSON(path.join(OUT, "heroes.json"), HERO);
@@ -982,7 +1002,7 @@ function whyMissed(x) {
   const aFav = x.pS >= 0.5, fav = aFav ? x.A : x.B, dog = aFav ? x.B : x.A, fp = Math.max(capS(x.pS), 1 - capS(x.pS)), out = [];
   out.push(fp <= 0.55 ? `close to a coin flip: we gave ${fav} only ${Math.round(fp * 100)}%` : fp < 0.6 ? `a narrow call: ${fav} were only ${Math.round(fp * 100)}% favourites` : fp >= 0.75 ? `a real upset: ${fav} were ${Math.round(fp * 100)}% favourites` : `${dog} won as the underdog (${Math.round((1 - fp) * 100)}%)`);
   const lost = x.m.games.filter((g) => (g.w === 1) !== aFav); let draftLost = 0, sigBanned = 0; const sig = SIG.get(fav);
-  for (const g of lost) { const gx = GAMEX.get(g); if (gx && g.h1.every(Boolean) && g.h2.every(Boolean)) { const v = pAfter(gx) - lg(gx.pre); if ((aFav ? -v : v) >= 0.01) draftLost++; } /* the draft tables as they stood before that game */ if (sig && [...(aFav ? g.b2 : g.b1)].includes(sig)) sigBanned++; }
+  for (const g of lost) { const gx = GAMEX.get(g); if (gx && g.h1.every(Boolean) && g.h2.every(Boolean)) { const v = pAfter(gx) - lg(partsOf(gx).S); if ((aFav ? -v : v) >= 0.01) draftLost++; } /* the draft tables as they stood before that game */ if (sig && [...(aFav ? g.b2 : g.b1)].includes(sig)) sigBanned++; }
   if (draftLost) out.push(`our draft model favoured ${poss(dog)} picks in ${draftLost} of the ${lost.length} games ${fav} lost`);
   { let k = 0; for (const e of priorOf(fav, x.i).reverse()) { if (e.p >= 0.5 && !e.won) k++; else break; } if (k >= 1) out.push(`${poss(fav)} ${ordw(k + 1)} straight loss as favourite`); }
   { const last = priorOf(dog, x.i).slice(-7), w = last.filter((e) => e.p < 0.5 && e.won).length; if (w >= 1) out.push(`${poss(dog)} ${ordw(w + 1)} win as the underdog in its last ${last.length + 1} series`); }
@@ -999,13 +1019,13 @@ function whyMissed(x) {
 // each game's own pre-game win chance (ratings + draft, walk-forward: made before that game was played)
 const GAMEP = new Map(ALLG.map((x) => [x.g, pAfter(x)])), GAMEX = new Map(ALLG.map((x) => [x.g, x]));
 // one game, in plain words: ratings before the draft, what the drafts changed and why, the side, the length, and our call
-const mmss = (t) => { const [a, b] = String(t || "").split(":").map(Number); return isFinite(a) ? a + (b || 0) / 60 : null; };
-function gameNotes(x, g) { const gx = GAMEX.get(g); if (!gx) return null; const A = x.A, B = x.B, pre = lg(gx.pre), post = pAfter(gx), wA = g.w === 1, notes = [];
+const mmss = (t) => { if (!t) return null; /* length not recorded */ const [a, b] = String(t || "").split(":").map(Number); return isFinite(a) ? a + (b || 0) / 60 : null; };
+function gameNotes(x, g) { const gx = GAMEX.get(g); if (!gx) return null; const A = x.A, B = x.B, pre = lg(gx.pre), post = pAfter(gx), sk = lg(partsOf(gx).S), wA = g.w === 1, notes = [];
   const drafted = g.h1?.every(Boolean) && g.h2?.every(Boolean);
-  if (drafted) { const side = post >= pre ? A : B, parts = gx.D != null ? ["the picked heroes' past pro results (hero term D)"] : [];
-    const mv = Math.round((post - pre) * 1000) / 10;
+  if (drafted) { const side = post >= sk ? A : B, parts = gx.D != null ? ["the picked heroes' past pro results"] : [];
+    const mv = Math.round((post - sk) * 1000) / 10;
     notes.push(Math.abs(mv) < 1 ? "the drafts were about even" : `the drafts favoured ${side} (${mv > 0 ? "+" : ""}${mv} points for ${A})${parts.length ? `, mainly ${parts.join(" and ")}` : ""}`);
-    if ((pre >= 0.5) !== (post >= 0.5)) notes.push(`the draft swung our call: ratings favoured ${pre >= 0.5 ? A : B}, both drafts together favoured ${post >= 0.5 ? A : B}`);
+    if ((pre >= 0.5) !== (post >= 0.5)) notes.push(`recent player form swung our call: ratings alone favoured ${pre >= 0.5 ? A : B}, ratings plus player form favoured ${post >= 0.5 ? A : B}`);
     const sigW = SIG.get(wA ? A : B), sigL = SIG.get(wA ? B : A);
     if (sigW && (wA ? g.h1 : g.h2).includes(sigW)) notes.push(`${wA ? A : B} got their signature ${cap1(sigW)}`);
     if (sigL && (wA ? g.b1 : g.b2).includes(sigL)) notes.push(`${poss(wA ? B : A)} signature ${cap1(sigL)} was banned`);
@@ -1031,7 +1051,7 @@ const results = R.log.map((x) => { const right = (x.pS >= 0.5) === (x.m.score[0]
   for (const x of R.log) { const id = safe(x.m.id), right = (x.pS >= 0.5) === (x.m.score[0] > x.m.score[1]);
     idx.push([id, x.m.date, x.m.league, x.m.stage, x.A, x.B, x.m.score[0], x.m.score[1], r3(capS(x.pS)), x.warm ? 1 : 0, right ? 1 : 0, Math.max(x.pS, 1 - x.pS) < 0.6 ? 1 : 0]);
     writeJSON(path.join(OUT, "series", id + ".json"), { id, date: x.m.date, league: x.m.league, stage: x.m.stage, bo: x.m.bo, a: x.A, b: x.B, score: x.m.score, pSeries: r3(capS(x.pS)), graded: x.warm, close: Math.max(x.pS, 1 - x.pS) < 0.6, right, mvp: x.m.mvp || null, why: right ? whyHit(x) : whyMissed(x),
-      games: x.m.games.map((g) => { const pg = GAMEP.get(g), an = gameNotes(x, g), gx = GAMEX.get(g), pD = gx && gx.D != null ? r3(lg(DSHADOW.a * gx.pre + DSHADOW.b * gx.D)) : null; return { n: g.n, w: g.w, len: g.len || null, map: g.map || null, side1: g.side1 || null, pA: pg == null ? null : r3(pg), pLayer: gx ? r3(lg(gx.base)) : null, pD, pre: an?.pre ?? null, notes: an?.notes || [], h1: g.h1, h2: g.h2, b1: g.b1, b2: g.b2 }; }) }); }
+      games: x.m.games.map((g) => { const pg = GAMEP.get(g), an = gameNotes(x, g), gx = GAMEX.get(g), pD = gx && gx.D != null ? r3(pAfter(gx)) : null; return { n: g.n, skill: gx && gx.D != null ? Math.round(partsOf(gx).share * 100) : null, w: g.w, len: g.len || null, map: g.map || null, side1: g.side1 || null, pA: pg == null ? null : r3(pg), pLayer: gx ? r3(lg(gx.base)) : null, pD, pre: an?.pre ?? null, notes: an?.notes || [], h1: g.h1, h2: g.h2, b1: g.b1, b2: g.b2 }; }) }); }
   writeJSON(path.join(OUT, "history.json"), idx.reverse()); }
 writeJSON(path.join(OUT, "results.json"), results.slice(0, 400));
 // LEARNING LEDGER (after every game and every refresh). Every finished game updates team ratings, the hero/combo/counter
@@ -1190,7 +1210,7 @@ const nextEvents = all.filter((m) => !m.done && m.date && Date.parse(m.date) > n
   const sepd = (x) => x.after.lo > x.before.hi || x.after.hi < x.before.lo;
   writeJSON(path.join(OUT, "patch.json"), { heroIds: HERO.map((h) => h.id), cut: prevP ? { patch: prevP.patch, release: prevP.release } : null, current: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release, manual: !!lastPatch.manual } : null,
     patches: LP.patches.slice(-6).reverse().map((p) => ({ patch: p.patch, release: p.release, manual: !!p.manual, system: p.system, changes: p.changes })),
-    watch: HERO.filter((h) => h.untested || (lastPatch && h.patches?.some((p) => p.patch === lastPatch.patch))).map((h) => ({ h: h.id, picks: h.thisPatch?.picks || 0, type: h.patches.find((p) => p.patch === lastPatch.patch)?.type || "" })),
+    watch: HERO.filter((h) => h.untested || (lastPatch && h.patches?.some((p) => p.patch === lastPatch.patch))).map((h) => ({ h: h.id, picks: h.sinceChange ? h.sinceChange.picks : h.thisPatch?.picks || 0, patch: h.sinceChange?.patch || null, type: h.sinceChange?.type || h.patches.find((p) => p.patch === lastPatch.patch)?.type || "" })).sort((a, b) => (b.patch === lastPatch?.patch) - (a.patch === lastPatch?.patch)),
     changed, risers: moves.filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5).map((x) => ({ ...x, tag: sepd(x) ? "solid" : "lead" })), fallers: moves.filter((x) => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 5).map((x) => ({ ...x, tag: sepd(x) ? "solid" : "lead" })),
     note: "Before = 90 days before the patch date; after = since. Heroes need 20+ pro games on each side." });
 }
