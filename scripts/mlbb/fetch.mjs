@@ -4,6 +4,7 @@
 // Ranked-game hero rates come from mlbb.io (scripts/mlbb/ranked.mjs), not from here.
 // Writes data/mlbb/pages/<page>.json (parsed matches), data/mlbb/teams/<team>.json (roster), data/mlbb/heroes-ranked.json.
 // No betting data.
+import { heroKit } from "./kit.mjs";
 import path from "node:path";
 import fs from "node:fs";
 import { DATA, readJSON, writeJSON } from "../lib/util.mjs";
@@ -138,7 +139,7 @@ console.log(`MLBB: ${tf} team rosters updated (${tl.length} teams)`);
 // Batched: up to 50 pages per request. Refetched weekly.
 {
   const HF = path.join(MD, "heroes-lp.json"), old = readJSON(HF);
-  if (!old || Date.now() - Date.parse(old.fetched) > 7 * 86400000) {
+  if (!old || !Object.values(old.heroes || {}).some((h) => h.kit) || Date.now() - Date.parse(old.fetched) > 7 * 86400000) {
     const cm = []; let cont = null;
     for (let i = 0; i < 6; i++) { const j = await api({ action: "query", list: "categorymembers", cmtitle: "Category:Hero", cmlimit: "500", ...(cont ? { cmcontinue: cont } : {}) }); cm.push(...(j?.query?.categorymembers || []).filter((x) => x.ns === 0).map((x) => x.title)); cont = j?.continue?.cmcontinue; if (!cont) break; }
     const CC = { stun: /\bstun/gi, airborne: /airborne|knock(?:s|ed|ing)? (?:them |enemies |targets )?(?:up|airborne)/gi, knockback: /knock(?:s|ed|ing)? (?:them |enemies |targets )?back|knockback/gi, suppress: /suppress/gi, immobilize: /immobiliz|root(?:s|ed)?\b|bind/gi, taunt: /taunt/gi, freeze: /freez/gi, petrify: /petrif/gi, silence: /silenc/gi, slow: /\bslow/gi, pull: /\bpull(?:s|ed|ing)?\b/gi, charm: /charm/gi };
@@ -149,7 +150,7 @@ console.log(`MLBB: ${tf} team rosters updated (${tl.length} teams)`);
         const t = pg.revisions?.[0]?.slots?.main?.["*"]; if (!t || !/\{\{Infobox hero/i.test(t)) continue;
         const ib = params(blocks(t, "Infobox hero")[0] || ""), ab = blocks(t, "AbilityCard").map((b) => params(b).desc || "").join(" ").replace(/\{\{[^{}]*\|([^{}|]*)\}\}/g, "$1");
         const cc = Object.fromEntries(Object.entries(CC).map(([k, re]) => [k, (ab.match(re) || []).length]));
-        heroes[pg.title.toLowerCase()] = { name: pg.title, lane: ib.lane || null, role: ib.primaryrole || null, role2: ib.secondaryrole || null, spec: [ib.specialty1, ib.specialty2, ib.specialty3].filter(Boolean), hp: +ib.hp || null, def: +ib.phydef || null, mdef: +ib.magdef || null, released: ib.releasedate || null, cc };
+        heroes[pg.title.toLowerCase()] = { name: pg.title, lane: ib.lane || null, role: ib.primaryrole || null, role2: ib.secondaryrole || null, spec: [ib.specialty1, ib.specialty2, ib.specialty3].filter(Boolean), hp: +ib.hp || null, def: +ib.phydef || null, mdef: +ib.magdef || null, released: ib.releasedate || null, cc, kit: heroKit(t) };
       }
     }
     // patches since 2025: release date and hero adjustments
@@ -165,7 +166,8 @@ console.log(`MLBB: ${tf} team rosters updated (${tl.length} teams)`);
       }
     }
     patches.sort((a, b) => a.release.localeCompare(b.release));
-    writeJSON(HF, { fetched: new Date().toISOString(), heroes, patches });
+    if (old && (Object.keys(heroes).length < Object.keys(old.heroes || {}).length * 0.9 || patches.length < (old.patches || []).length * 0.9)) console.log(`heroes: Liquipedia answered only ${Object.keys(heroes).length} heroes, ${patches.length} patches; keeping the last good copy`);
+    else writeJSON(HF, { fetched: new Date().toISOString(), heroes, patches });
     console.log(`heroes ${Object.keys(heroes).length}, patches since 2025: ${patches.length} (latest ${patches.at(-1)?.patch} ${patches.at(-1)?.release}, ${patches.at(-1)?.changes.length} hero changes)`);
   }
 }
