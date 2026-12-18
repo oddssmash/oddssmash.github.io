@@ -149,20 +149,26 @@ const KW = process.env.KW != null ? +process.env.KW : 0, RC = process.env.RC != 
 //  - team rating: Elo alone (k 0.1, carry 0.9, draft weight wd 0.5 kept for the reference layer)
 //  - hero term D: per hero, sum of (won - chance before the draft) over all earlier pro games (no time fade), games on
 //    an earlier hero version weighted x0.25, shrunk with k 40; published game chance after the draft = sigmoid(a s + b D)
-//    with a 1.3549, b 1.858, on every game with both drafts (replaced Dec 18 2026, see SKILL FIRST below)
+//    on every game with both drafts (replaced Dec 18 2026, see SKILL FIRST below)
 //  - game 1: +0.15 logit to the blue side when the side is known
 //  - series: winner chance from the plain best-of math, then the band calibrator (5-point bands, k 40, fitted on older
 //    series); exact scores, maps and map handicap from the V9 series-score model; no best-of-7 shrink
 //  - picks: 65% on the widened chance (total maps 65%), handicap reference only, no extra cross-region threshold,
 //    caps SW/G1 90%, TOT/HC 85%, 6+ series per team
-const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"], k: 0.1, carry: 0.9, wd: 0.5, D: { a: 1.116, p: 0.528, b: 1.947, cap: 0.75, noForm: { a: 1.3549, b: 1.858 }, pf: { halfLife: 180, k: 20 }, k: 40, prePatch: 0.25 }, g1Blue: 0.15, pickT: 0.65, totT: 0.65, caps: { SW: 0.9, G1: 0.9, TOT: 0.85, HC: 0.85 }, minSeries: 6 };
+const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"], k: 0.1, carry: 0.9, wd: 0.5, D: { a: 1.1527, tf: 1.3915, tt: -1.9641, b: 1.2922, vs: 0.2771, cb: 0.2534, cap: 0.75, k: 40, prePatch: 0.25 }, g1Blue: 0.15, pickT: 0.65, totT: 0.65, caps: { SW: 0.9, G1: 0.9, TOT: 0.85, HC: 0.85 }, minSeries: 6 };
 // SKILL FIRST (Dec 18 2026, owner's rule: always combine team/player skill with the draft, and skill must weigh more).
 // Published game chance after the draft = sigmoid(S + d):
-//   S (skill) = a x s + p x (recent player form of side 1's five minus side 2's); s = the rating logit before the draft
-//   d (draft) = b x D, held to at most cap x |S|, so the draft is never more than cap / (1 + cap) = 43% of a call
-// Player form = per player, sum of (won - chance before the draft) over earlier games, fading by half every 180 days,
-// shrunk with k 20. a, p, b were fitted on older games (before 2026-10-16); five form settings were compared there and this one had
-// the lowest older Brier. When a lineup is unknown there is no player form, so the earlier team-only fit (noForm) is used. The cap is the owner's rule, not a fit: it costs about 0.0004 Brier against no cap.
+//   S (skill) = a x s + tf x (team form, side 1 minus side 2) + tt x (team tempo, side 1 minus side 2); s = the rating
+//     logit before the draft. Both are read once, at the start of the series.
+//   d (draft) = b x D + vs x (the 25 hero-against-hero edges) + cb x (the hero-pair edges), held to at most cap x |S|, so
+//     the draft is never more than cap / (1 + cap) = 43% of a call
+// Team form = sum of (won - chance before the draft), half-life 30 days, shrunk with k 4. Tempo = does the team beat its
+// chance in long games (+) or short ones (-), half-life 180 days, k 15; the weight is negative: teams that win short games
+// did better. Counters: half-life 240 days, k 30. Combos: no fade, k 30.
+// Parts chosen in a search of 6,000 formulas (walk-forward, 1,000 resampled seasons, fake-result controls). All weights were
+// fitted together on games before 2026-10-16 (3,207) and are fixed. This mix was also compared with others on the newer games
+// (up to 2026-12-18), so those are not a clean holdout; it is not the search's top formula but a simpler one close to it. Player form was dropped: its weight came out at about
+// zero once team form was in. The cap is the owner's rule, not a fit.
 const BONUS_SET = new Set(FINAL.bonusRegions);
 const bonusOf = (P, ra, rb) => (P.bonus && ra !== rb ? P.bonus * ((BONUS_SET.has(ra) ? 1 : 0) - (BONUS_SET.has(rb) ? 1 : 0)) : 0);
 // hero versions for D: a hero's version = how many of its balance changes (Liquipedia patch list) came out by that date
@@ -288,23 +294,29 @@ const BANDW = (() => { const G = R.log.filter((x) => x.warm && x.m.score[0] !== 
   console.log("series calibration (band5pp_k40)", JSON.stringify(out)); return out; })();
 // PUBLISHED GAME CHANCE AFTER THE DRAFT = sigmoid(S + d), see SKILL FIRST above. D = sum of e_h for side 1's heroes minus
 // side 2's. The numbers are fixed; the newer games are only reported (against the old draft layer).
-const PFORM = (() => { // recent player form before every game (PF.of), and as of today for the simulator (PF.today)
-  const hl = FINAL.D.pf.halfLife * DAY, k = FINAL.D.pf.k, M = new Map(), of = new Map();
-  const get = (n, t) => { const v = M.get(n); if (!v) return 0; const w = Math.pow(0.5, Math.max(0, t - v.t) / hl); return (v.R * w) / (v.N * w + k); };
-  const add = (n, t, r) => { const v = M.get(n) || { R: 0, N: 0, t }, w = Math.pow(0.5, Math.max(0, t - v.t) / hl); M.set(n, { R: v.R * w + r, N: v.N * w + 1, t: Math.max(t, v.t) }); };
-  for (const x of ALLG) { const t = Date.parse(x.m.date), LA = lineupOf(x.m.a, x.m.page), LB = lineupOf(x.m.b, x.m.page); if (!(t > 0) || !LA || !LB) { of.set(x, null); continue; } // no date or no lineup: ratings only
-    of.set(x, LA.reduce((s, n) => s + get(n, t), 0) - LB.reduce((s, n) => s + get(n, t), 0));
-    const r = x.y - lg(x.pre); for (const n of LA) add(n, t, r); for (const n of LB) add(n, t, -r); }
-  return { of, today: (L) => L.reduce((s, n) => s + get(n, now), 0) }; })();
-// the two parts of one published call: skill S and the capped draft part d
-const partsOf = (x) => { const pf = PFORM.of.get(x), c = pf == null ? { ...FINAL.D.noForm, p: 0 } : FINAL.D, S = c.a * x.pre + c.p * (pf || 0), m = FINAL.D.cap * Math.abs(S), d = x.D == null ? 0 : Math.max(-m, Math.min(m, c.b * x.D)); return { S, d, share: Math.abs(S) + Math.abs(d) > 0 ? Math.abs(S) / (Math.abs(S) + Math.abs(d)) : 1 }; };
+const DX = (() => { // team form, team tempo, counters and combos before every game (DX.of), and as of today for the Draft lab (DX.today)
+  const table = (hl, k) => { const M = new Map(), w = (v, t) => (hl ? Math.pow(0.5, Math.max(0, t - v.t) / DAY / hl) : 1); return { M, get: (n, t) => { const v = M.get(n); if (!v) return 0; const q = w(v, t); return (v.R * q) / (v.N * q + k); }, add: (n, t, r) => { const v = M.get(n) || { R: 0, N: 0, t }, q = w(v, t); M.set(n, { R: v.R * q + r, N: v.N * q + 1, t: Math.max(t, v.t) }); } }; };
+  const TF = table(30, 4), TT = table(180, 15), LEN = table(120, 5), VS = table(240, 30), CB = table(0, 30), of = new Map(), start = new Map(), a = FINAL.D;
+  const vsAdd = (f) => (x, y) => (x < y ? f(`${x}>${y}`, 1) : f(`${y}>${x}`, -1)), duo = (x, y) => (x < y ? `${x}|${y}` : `${y}|${x}`), sec = (x) => { const [m, s] = String(x || "").split(":").map(Number); return m * 60 + (s || 0); };
+  let last = Date.parse("2020-01-01");
+  for (const x of ALLG) { const t = Date.parse(x.m.date) || last, A = x.m.a, B = x.m.b, h1 = x.g.h1, h2 = x.g.h2, full = x.D != null; last = Math.max(last, t);
+    if (!start.has(x.m)) start.set(x.m, { tf: TF.get(A, t) - TF.get(B, t), tt: TT.get(A, t) - TT.get(B, t) }); // known before game 1
+    let vs = 0, cb = 0; if (full) { for (const p of h1) for (const q of h2) vsAdd((k, s) => { vs += s * VS.get(k, t); })(p, q); for (const [hs, s] of [[h1, 1], [h2, -1]]) for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) cb += s * CB.get(duo(hs[i], hs[j]), t); }
+    of.set(x, { ...start.get(x.m), vs, cb });
+    const r = x.y - lg(x.pre); TF.add(A, t, r); TF.add(B, t, -r); if (!full) continue;
+    const r2 = x.y - lg(1.1 * x.pre + 1.9 * x.D); for (const p of h1) for (const q of h2) vsAdd((k, s) => VS.add(k, t, s * r2))(p, q); for (const [hs, s] of [[h1, 1], [h2, -1]]) for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) CB.add(duo(hs[i], hs[j]), t, s * r2);
+    const L = sec(x.g.len); if (!(L > 300 && L < 3000)) continue; const ly = Math.log(L / 870), c = (x.y - lg(1.1 * x.pre)) * (ly - LEN.get(x.m.league, t)) * 4; TT.add(A, t, c); TT.add(B, t, -c); LEN.add(x.m.league, t, ly); }
+  const dump = (T, ok) => Object.fromEntries([...T.M.keys()].filter(ok).map((k) => [k, Math.round(T.get(k, now) * 1e4) / 1e4]).filter(([, v]) => v));
+  return { of, today: (ok) => ({ tf: dump(TF, ok.team), tt: dump(TT, ok.team), vs: dump(VS, (k) => k.split(">").every(ok.hero)), cb: dump(CB, (k) => k.split("|").every(ok.hero)) }) }; })();
+// the two parts of one published call: skill S and the capped draft part d (raw = the draft part before the cap)
+const partsOf = (x) => { const q = DX.of.get(x), c = FINAL.D, S = c.a * x.pre + c.tf * q.tf + c.tt * q.tt, m = c.cap * Math.abs(S), raw = x.D == null ? 0 : c.b * x.D + c.vs * q.vs + c.cb * q.cb, d = Math.max(-m, Math.min(m, raw)); return { S, d, raw, share: Math.abs(S) + Math.abs(d) > 0 ? Math.abs(S) / (Math.abs(S) + Math.abs(d)) : 1 }; };
 const DSHADOW = (() => { const rows = ALLG.filter((x) => x.warm && x.D != null), old = rows.filter((x) => x.m.date < CUT), nw = rows.filter((x) => x.m.date >= CUT);
   const a = FINAL.D.a, b = FINAL.D.b;
   const br = (xs, f) => xs.reduce((t, x) => t + (f(x) - x.y) ** 2, 0) / Math.max(1, xs.length), pD = (x) => { const q = partsOf(x); return lg(q.S + q.d); }, pA = (x) => lg(x.base), pre = (x) => lg(x.pre);
   const hit = (xs, f) => xs.filter((x) => (f(x) >= 0.5) === (x.y === 1)).length / Math.max(1, xs.length);
   const t = { n: nw.length, brierPA: Math.round(br(nw, pA) * 100000) / 100000, brierD: Math.round(br(nw, pD) * 100000) / 100000, brierPre: Math.round(br(nw, pre) * 100000) / 100000, hitPA: r3(hit(nw, pA)), hitD: r3(hit(nw, pD)), hitPre: r3(hit(nw, pre)), nOlder: old.length, olderBrierPA: Math.round(br(old, pA) * 100000) / 100000, olderBrierD: Math.round(br(old, pD) * 100000) / 100000,
     skillShare: r3((() => { const q = nw.map(partsOf), s = q.reduce((t, v) => t + Math.abs(v.S), 0), d = q.reduce((t, v) => t + Math.abs(v.d), 0); return s / Math.max(1e-9, s + d); })()), minSkillShare: r3(nw.reduce((t, x) => Math.min(t, partsOf(x).share), 1)) };
-  const out = { a, b, p: FINAL.D.p, cap: FINAL.D.cap, noForm: FINAL.D.noForm, playerForm: FINAL.D.pf, k: FINAL.D.k, halfLifeDays: "all-time", prePatchWeight: FINAL.D.prePatch, variant: "skill-first", fittedOn: "older games, before 2026-10-16", test: t, adopted: true, published: "team rating + player form + capped draft, on all games with both drafts" };
+  const out = { a, b, tf: FINAL.D.tf, tt: FINAL.D.tt, vs: FINAL.D.vs, cb: FINAL.D.cb, cap: FINAL.D.cap, k: FINAL.D.k, halfLifeDays: "all-time", prePatchWeight: FINAL.D.prePatch, variant: "skill-first, team form and tempo, counters and combos", fittedOn: "older games, before 2026-10-16", test: t, adopted: true, published: "team rating + team form + team tempo + capped draft (heroes, counters, combos), on all games with both drafts" };
   console.log("hero term D (published)", JSON.stringify(out)); return out; })();
 // published game chance with the draft known: D on every game with both drafts; without a full draft, the chance before it
 const pAfter = (x) => { if (x.D == null) return lg(x.pre); const q = partsOf(x); return lg(q.S + q.d); };
@@ -325,7 +337,7 @@ const GTIME = (() => { const C = GTC, sec = (x) => { const [a, b] = String(x || 
     const sk = (C.c1 * (TL.get(A, t) + TL.get(B, t))) / C.sT + (C.c2 * (Math.abs(q.S) - C.mA)) / C.sA, hl = all.reduce((a, h) => a + HL.get(h, t), 0);
     const est = base + C.m0 + C.m1 * ((C.skill * sk) / C.ss + (C.draft * hl) / C.sH), tm = (C.skill * (TT.get(A, t) - TT.get(B, t))) / C.s1 + (C.draft * (x.g.h1.reduce((a, h) => a + HT.get(h, t), 0) - x.g.h2.reduce((a, h) => a + HT.get(h, t), 0))) / C.s2;
     const z = Math.max(-C.zmax, Math.min(C.zmax, res / C.sdL));
-    if (x.warm && x.m.date >= "2024-01-01") rows.push({ L, y: x.y, est, base, S: q.S, d: q.d, raw: FINAL.D.b * x.D, pt: lg((q.S + q.d) * (1 + C.h * z) + C.g * tm * z), p, newer: x.m.date >= CUT });
+    if (x.warm && x.m.date >= "2024-01-01") rows.push({ L, y: x.y, est, base, S: q.S, d: q.d, raw: q.raw, pt: lg((q.S + q.d) * (1 + C.h * z) + C.g * tm * z), p, newer: x.m.date >= CUT });
     LG.add(x.m.league, t, ly); TL.add(A, t, res); TL.add(B, t, res); for (const h of all) HL.add(h, t, res);
     const c = ((x.y - p) * res) / 0.25; TT.add(A, t, c); TT.add(B, t, -c); for (const h of x.g.h1) HT.add(h, t, c); for (const h of x.g.h2) HT.add(h, t, -c); }
   const hit = (R, v) => r3(mean(R.map((x) => ((v(x) > 0) === (x.y === 1) ? 1 : 0)))), br = (R, v) => Math.round(mean(R.map((x) => (v(x) - x.y) ** 2)) * 1e5) / 1e5, mae = (R, v) => Math.round(mean(R.map((x) => Math.abs(C.ref * Math.exp(v(x)) - x.L))) / 0.6) / 100;
@@ -809,9 +821,9 @@ const LAB = (() => {
   const lab = readJSON(path.join(MD, "draft-formula-lab.json"), null), patchFx = {};
   for (const x of lab?.meta?.patchFx || []) if (x.before && x.after) patchFx[String(x.hero).toLowerCase()] = { patch: x.patch, release: x.release, type: x.type, before: { picks: x.before.picks, pickRate: x.before.pickRate ?? null, banRate: x.before.banRate ?? null, wr: x.before.wr ?? null, games: x.before.games }, after: { picks: x.after.picks, pickRate: x.after.pickRate ?? null, banRate: x.after.banRate ?? null, wr: x.after.wr ?? null, games: x.after.games } };
   const flagged = Object.values(meta).filter((m) => m.tier).length, rated = Object.values(meta).filter((m) => m.picks >= 20).length;
-  const form = {}; for (const t of teamsOut) { const L = lineupOf(t.name, LASTPAGE.get(t.name) || ""); if (L) form[t.name] = Math.round(PFORM.today(L) * 10000) / 10000; }
+  const tn = new Set(teamsOut.map((t) => t.name)), dx = DX.today({ team: (k) => tn.has(k), hero: (k) => LPSET.has(k) });
   const gt = { ...GTIME, official: Object.fromEntries([...offTeam].filter(([, o]) => o.games >= 10).map(([n, o]) => [n, { lg: o.league, g: o.games, min: o.minutes, k: o.kills, d: o.deaths, lord: o.lord, turtle: o.turtle, tower: o.towers }])) };
-  return { eh, form, gt, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
+  return { eh, ...dx, gt, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
 })();
 // hero skill kits for the Draft lab (descriptive: control skills, ultimate cooldowns); slot, name, tags, cooldown, control, area
 const KITS = Object.fromEntries(HERO.map((h) => [h.id, (LP.heroes[h.id] || LP.heroes[h.id.replace(/ & /g, " and ")])?.kit]).filter(([, k]) => k?.length));
@@ -1055,10 +1067,10 @@ const GAMEP = new Map(ALLG.map((x) => [x.g, pAfter(x)])), GAMEX = new Map(ALLG.m
 const mmss = (t) => { if (!t) return null; /* length not recorded */ const [a, b] = String(t || "").split(":").map(Number); return isFinite(a) ? a + (b || 0) / 60 : null; };
 function gameNotes(x, g) { const gx = GAMEX.get(g); if (!gx) return null; const A = x.A, B = x.B, pre = lg(gx.pre), post = pAfter(gx), sk = lg(partsOf(gx).S), wA = g.w === 1, notes = [];
   const drafted = g.h1?.every(Boolean) && g.h2?.every(Boolean);
-  if (drafted) { const side = post >= sk ? A : B, parts = gx.D != null ? ["the picked heroes' past pro results"] : [];
+  if (drafted) { const side = post >= sk ? A : B, parts = gx.D != null ? ["the picked heroes' past pro results, counters and combos"] : [];
     const mv = Math.round((post - sk) * 1000) / 10;
-    notes.push(Math.abs(mv) < 1 ? "the drafts were about even" : `the drafts favoured ${side} (${mv > 0 ? "+" : ""}${mv} points for ${A})${parts.length ? `, mainly ${parts.join(" and ")}` : ""}`);
-    if ((pre >= 0.5) !== (post >= 0.5)) notes.push(`recent player form swung our call: ratings alone favoured ${pre >= 0.5 ? A : B}, ratings plus player form favoured ${post >= 0.5 ? A : B}`);
+    notes.push(Math.abs(mv) < 1 ? "the drafts were about even" : `the drafts favoured ${side} (${mv > 0 ? "+" : ""}${mv} points for ${A})${parts.length ? `, from ${parts.join(" and ")}` : ""}`);
+    if ((pre >= 0.5) !== (post >= 0.5)) notes.push(`recent form and finishing speed swung our call: ratings alone favoured ${pre >= 0.5 ? A : B}, with both added we favoured ${post >= 0.5 ? A : B}`);
     const sigW = SIG.get(wA ? A : B), sigL = SIG.get(wA ? B : A);
     if (sigW && (wA ? g.h1 : g.h2).includes(sigW)) notes.push(`${wA ? A : B} got their signature ${cap1(sigW)}`);
     if (sigL && (wA ? g.b1 : g.b2).includes(sigL)) notes.push(`${poss(wA ? B : A)} signature ${cap1(sigL)} was banned`);
