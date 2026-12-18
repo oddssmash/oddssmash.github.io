@@ -139,7 +139,7 @@ console.log(`MLBB: ${tf} team rosters updated (${tl.length} teams)`);
 // Batched: up to 50 pages per request. Refetched weekly.
 {
   const HF = path.join(MD, "heroes-lp.json"), old = readJSON(HF);
-  if (!old || !Object.values(old.heroes || {}).some((h) => h.kit) || Date.now() - Date.parse(old.fetched) > 7 * 86400000) {
+  if (!old || !Object.values(old.heroes || {}).some((h) => h.kit?.length) || Date.now() - Date.parse(old.fetched) > 7 * 86400000) {
     const cm = []; let cont = null;
     for (let i = 0; i < 6; i++) { const j = await api({ action: "query", list: "categorymembers", cmtitle: "Category:Hero", cmlimit: "500", ...(cont ? { cmcontinue: cont } : {}) }); cm.push(...(j?.query?.categorymembers || []).filter((x) => x.ns === 0).map((x) => x.title)); cont = j?.continue?.cmcontinue; if (!cont) break; }
     const CC = { stun: /\bstun/gi, airborne: /airborne|knock(?:s|ed|ing)? (?:them |enemies |targets )?(?:up|airborne)/gi, knockback: /knock(?:s|ed|ing)? (?:them |enemies |targets )?back|knockback/gi, suppress: /suppress/gi, immobilize: /immobiliz|root(?:s|ed)?\b|bind/gi, taunt: /taunt/gi, freeze: /freez/gi, petrify: /petrif/gi, silence: /silenc/gi, slow: /\bslow/gi, pull: /\bpull(?:s|ed|ing)?\b/gi, charm: /charm/gi };
@@ -166,7 +166,7 @@ console.log(`MLBB: ${tf} team rosters updated (${tl.length} teams)`);
       }
     }
     patches.sort((a, b) => a.release.localeCompare(b.release));
-    if (old && (Object.keys(heroes).length < Object.keys(old.heroes || {}).length * 0.9 || patches.length < (old.patches || []).length * 0.9)) console.log(`heroes: Liquipedia answered only ${Object.keys(heroes).length} heroes, ${patches.length} patches; keeping the last good copy`);
+    if (old && (Object.keys(heroes).length < Object.keys(old.heroes || {}).length * 0.9 || patches.length < (old.patches || []).length * 0.9 || Object.values(heroes).filter((h) => h.kit.length).length < Object.values(old.heroes || {}).filter((h) => h.kit?.length).length * 0.9)) console.log(`heroes: Liquipedia answered only ${Object.keys(heroes).length} heroes, ${patches.length} patches; keeping the last good copy`);
     else writeJSON(HF, { fetched: new Date().toISOString(), heroes, patches });
     console.log(`heroes ${Object.keys(heroes).length}, patches since 2025: ${patches.length} (latest ${patches.at(-1)?.patch} ${patches.at(-1)?.release}, ${patches.at(-1)?.changes.length} hero changes)`);
   }
