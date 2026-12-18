@@ -225,6 +225,18 @@ jobs:
         run: node scripts/next-run.mjs
 
       # The assembled site is cached so the quick deploy workflow can publish code changes on top of it in minutes.
+      # A refresh takes 20-60 minutes. If page code was pushed meanwhile (the quick deploy already published it), copy the
+      # newest page code over this build, so a finished refresh never puts an older page back.
+      - name: Use the newest page code
+        continue-on-error: true
+        run: |
+          git fetch --depth=1 origin main
+          new=$(git rev-parse FETCH_HEAD)
+          if [ "$new" = "$GITHUB_SHA" ]; then echo "already the newest code"; exit 0; fi
+          git ls-tree --name-only FETCH_HEAD public/ public-fiba/ public-mlbb/ public-dota2/ web/home/ | grep -E '\.[a-z0-9]+$' > /tmp/code-files
+          git checkout FETCH_HEAD -- scripts/site-code.mjs $(cat /tmp/code-files)
+          node scripts/site-code.mjs "${new::7}-n${GITHUB_RUN_NUMBER}"
+
       - name: Cache the assembled site
         uses: actions/cache/save@v4
         with:

@@ -1,6 +1,6 @@
 // Code-only refresh of an already assembled site (./site restored from the last full build): copies the current app code,
 // styles and pages over it and stamps a new version tag, leaving every data file as the last full build published it.
-// Used by the quick deploy workflow so a code change goes live in a couple of minutes instead of waiting for the data run.
+// Used by the quick deploy workflow, and at the end of a full refresh when newer code was pushed meanwhile, so a code change goes live in a couple of minutes instead of waiting for the data run.
 // Usage: node scripts/site-code.mjs <version-tag>
 import fs from "node:fs";
 import path from "node:path";
