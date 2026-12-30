@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DATA, ROOT, readJSON, writeJSON } from "../lib/util.mjs";
 import { EVENTS, ROLES } from "./events.mjs";
+import { KF, homesOf, rate } from "./rating.mjs";
 
 const MD = path.join(DATA, "mlbb"), OUT = process.env.MLBB_OUT ? path.resolve(process.env.MLBB_OUT) : path.join(ROOT, "public-mlbb", "data");
 for (const d of ["", "matches", "teams", "players"]) fs.mkdirSync(path.join(OUT, d), { recursive: true });
@@ -146,6 +147,8 @@ const cwEdge = (PLR, SGc, A, B, LA, LB, season) => { if (!CW || !LA || !LB) retu
 const KW = process.env.KW != null ? +process.env.KW : 0, RC = process.env.RC != null ? +process.env.RC : 0.5; // RC 0.5 ADOPTED: series Brier 0.1935 -> 0.1924, log-loss 0.5700 -> 0.5675, winners 70.0% -> 70.4%; KW made every check worse, so it stays 0
 // FINAL CONFIG (decide-mlbb.json finalConfig, the "Doctor Strange" decider, Dec 14 2026; chosen on older series, confirmed
 // on newer). Copied from scripts/mlbb/decide-mlbb.mjs, not re-derived:
+// (The Elo, cross-region and band calibrator lines describe the model before Dec 30 2026, kept only for the before/after check;
+//  the live team rating is rating.mjs, and the band calibrator is off.)
 //  - cross-region: cx 0.1 pull, region step kr 0.15, plus 0.3 logit for a PH/ID/MY team in a cross-region match
 //  - team rating: Elo alone (k 0.1, carry 0.9, draft weight wd 0.5 kept for the reference layer)
 //  - hero term D: per hero, sum of (won - chance before the draft) over all earlier pro games (no time fade), games on
@@ -156,7 +159,7 @@ const KW = process.env.KW != null ? +process.env.KW : 0, RC = process.env.RC != 
 //    series); exact scores, maps and map handicap from the V9 series-score model; no best-of-7 shrink
 //  - picks: 65% on the widened chance (total maps 65%), handicap reference only, no extra cross-region threshold,
 //    caps SW/G1 90%, TOT/HC 85%, 6+ series per team
-const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"], k: 0.1, carry: 0.9, wd: 0.5, D: { a: 1.1527, tf: 1.3915, tt: -1.9641, b: 1.2922, vs: 0.2771, cb: 0.2534, cap: 0.75, k: 40, prePatch: 0.25 }, g1Blue: 0.15, pickT: 0.65, totT: 0.65, caps: { SW: 0.9, G1: 0.9, TOT: 0.85, HC: 0.85 }, minSeries: 6 };
+const FINAL = { cx: 0.1, kr: 0.15, bonus: 0.3, bonusRegions: ["PH", "ID", "MY"], k: 0.1, carry: 0.9, wd: 0.5, D: { a: 1.0532, tf: 0.1391, tt: -1.6342, b: 1.2303, vs: 0.2805, cb: 0.3421, cap: 0.75, k: 40, prePatch: 0.25 }, g1Blue: 0.15, pickT: 0.65, totT: 0.65, caps: { SW: 0.9, G1: 0.9, TOT: 0.85, HC: 0.85 }, minSeries: 6 };
 // SKILL FIRST (Dec 18 2026, owner's rule: always combine team/player skill with the draft, and skill must weigh more).
 // Published game chance after the draft = sigmoid(S + d):
 //   S (skill) = a x s + tf x (team form, side 1 minus side 2) + tt x (team tempo, side 1 minus side 2); s = the rating
@@ -189,6 +192,14 @@ const PATCHD = new Map(); { const LPJ = readJSON(path.join(MD, "heroes-lp.json")
 const verOf = (h, date) => { const v = PATCHD.get(h); if (!v || !date) return 0; /* no date: oldest version, never the newest */ let n = 0; for (const d of v) if (d <= String(date).slice(0, 10)) n++; else break; return n; };
 // D lookup for one hero at version cv (all-time, earlier versions x0.25, k 40); EH: hero -> Map(version -> {R, N, V, n})
 const ehVal = (EH, h, cv) => { const M0 = EH.get(h); if (!M0) return 0; let R = 0, N = 0; for (const [ver, o] of M0) { const w = ver === cv ? 1 : FINAL.D.prePatch; R += w * o.R; N += w * o.N; } return R / (N + FINAL.D.k); };
+// TEAM RATING (rating.mjs, Dec 30 2026): every finished series plus the older seasons in data/mlbb/old-results.json (used only to
+// rate teams, never shown as matches), in date order. RT.pre holds each series' chance as it stood before that series.
+const RT = (() => { const O = readJSON(path.join(MD, "old-results.json"), { rows: [], lineups: [] }); if (!O.rows.length) console.warn("WARNING: data/mlbb/old-results.json is missing: ratings are weaker"); const have = new Set(done.map((m) => m.page)), low = new Map(); for (const m of all) for (const t of [m.a, m.b]) low.set(t.toLowerCase(), t); const nm = (t) => low.get(t.toLowerCase()) || t, five = (t, p) => { const L = rosterFor(t, p).map((x) => String(x.player).toLowerCase()); return L.length ? L : null; };
+  const old = O.rows.filter((r) => !have.has(r[2])).map((r) => ({ date: r[0], league: r[1], page: r[2], kind: r[3], region: r[4], a: nm(r[5]), b: nm(r[6]), ga: r[10], gb: r[11], LA: O.lineups[r[12]] || null, LB: O.lineups[r[13]] || null }));
+  const cur = done.filter((m) => m.date).map((m) => ({ key: m, date: m.date, league: m.league, page: m.page, kind: m.kind, region: m.region, a: m.a, b: m.b, ga: m.games.filter((g) => g.w === 1).length, gb: m.games.filter((g) => g.w === 2).length, LA: five(m.a, m.page), LB: five(m.b, m.page) }));
+  const rows = [...old, ...cur].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), countries = readJSON(path.join(MD, "team-countries.json"), { teams: {} }).teams;
+  const home = homesOf(rows, countries, upcoming), r = rate(rows, home, KF); console.log(`team rating: ${rows.length} series (${old.length} from older seasons), ${home.size} teams, regions ${JSON.stringify(Object.fromEntries(Object.entries(r.regions).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v * 100) / 100])))}`); return Object.assign(r, { home, series: rows.length, older: old.length, five }); })();
+{ const seen = new Set(); for (const m of upcoming) for (const t of [m.a, m.b]) { if (seen.has(t)) continue; seen.add(t); RT.age(t, m.date, m.kind === "intl" ? null : seasonOf(m.page), RT.five(t, m.page)); } }
 function replay(P, record = false) {
   const PLR = new Map(), SGc = new Map();
   const T = new Map(), REG = {}, D = makeDraft(); // region offsets, created as regions appear
@@ -209,7 +220,7 @@ function replay(P, record = false) {
     if (RC !== 1) for (const t of [A, B]) { const L = lineupOf(t.name, m.page); if (L) t.lastL = L; }
     const reg = (t) => (REG[t.region] || 0) * P.regW;
     const LA = lineupOf(m.a, m.page), LB = lineupOf(m.b, m.page);
-    const cross = A.region !== B.region, bon = bonusOf(P, A.region, B.region), d = (A.r + reg(A) + formOf(A) - (B.r + reg(B) + formOf(B))) * (cross ? P.cx : 1) + bon + cwEdge(PLR, SGc, A, B, LA, LB, season), pg = lg(d), s = series(pg, m.bo), won = m.score[0] > m.score[1] ? 1 : 0;
+    const kf = P.kf ? RT.pre.get(m) : null, cross = P.kf ? RT.home.get(m.a) !== RT.home.get(m.b) : A.region !== B.region, bon = bonusOf(P, A.region, B.region), d = P.kf ? (kf?.d ?? 0) + cwEdge(PLR, SGc, A, B, LA, LB, season) : (A.r + reg(A) + formOf(A) - (B.r + reg(B) + formOf(B))) * (cross ? P.cx : 1) + bon + cwEdge(PLR, SGc, A, B, LA, LB, season), pg = lg(d), s = series(pg, m.bo), won = m.score[0] > m.score[1] ? 1 : 0;
     const warm = A.n >= 4 && B.n >= 4;
     if (warm && m.kind === "intl" && A.region !== B.region) { ib += (s.win - won) ** 2; inn++; SP.ib += (s.win - won) ** 2; SP.inn++; }
     if (warm) { sb += (s.win - won) ** 2; sll += -Math.log(Math.max(1e-6, won ? s.win : 1 - s.win)); sn++; if ((s.win >= 0.5) === !!won) sright++; SP.sb += (s.win - won) ** 2; SP.sn++; }
@@ -217,7 +228,7 @@ function replay(P, record = false) {
     // games: grade single games (team-only and with the draft layer), then learn
     let prevW = 0;
     for (const g of m.games) {
-      const y = g.w === 1 ? 1 : 0, raw = (A.r + reg(A) - (B.r + reg(B))) * (cross ? P.cx : 1), dd = (A.r + reg(A) + formOf(A) - (B.r + reg(B) + formOf(B))) * (cross ? P.cx : 1) + bon + cwEdge(PLR, SGc, A, B, LA, LB, season), p0 = lg(dd), e = D.edge(g.h1, g.h2), p1 = lg(dd + P.wd * (e.hero * 0.2 + e.syn * 0.1 + e.cnt * 0.04));
+      const y = g.w === 1 ? 1 : 0, raw = P.kf ? d : (A.r + reg(A) - (B.r + reg(B))) * (cross ? P.cx : 1), dd = P.kf ? d : (A.r + reg(A) + formOf(A) - (B.r + reg(B) + formOf(B))) * (cross ? P.cx : 1) + bon + cwEdge(PLR, SGc, A, B, LA, LB, season), p0 = lg(dd), e = D.edge(g.h1, g.h2), p1 = lg(dd + P.wd * (e.hero * 0.2 + e.syn * 0.1 + e.cnt * 0.04));
       if (warm && D.games > 200) { gb += (p0 - y) ** 2; gbD += (p1 - y) ** 2; gn++; SP.gbD += (p1 - y) ** 2; SP.gn++; }
       const full = g.h1.length === 5 && g.h2.length === 5 && g.h1.every(Boolean) && g.h2.every(Boolean);
       let Dv = null; if (record && full) { ehDate = m.date; Dv = g.h1.reduce((a, h) => a + ehOf(h, m.date), 0) - g.h2.reduce((a, h) => a + ehOf(h, m.date), 0); }
@@ -235,8 +246,7 @@ function replay(P, record = false) {
       D.learn(g, m.date);
     }
     A.n++; B.n++; if (won) { A.w++; B.l++; } else { B.w++; A.l++; }
-    if (record) for (const t of [A, B]) (t.hist ||= []).push([m.date, t.r + (REG[t.region] || 0) * P.regW]); // rating after each series, for the learning page
-  }
+      }
   const gl = log.filter((x) => x.warm), late = gl.slice(Math.floor(gl.length * 0.7)), lateBrier = late.reduce((a, x) => a + (x.pS - (x.m.score[0] > x.m.score[1] ? 1 : 0)) ** 2, 0) / Math.max(1, late.length);
   const fin = (x) => ({ series: x.sn ? x.sb / x.sn : null, nSeries: x.sn, gamesDraft: x.gn ? x.gbD / x.gn : null, nGames: x.gn, intlCross: x.inn ? x.ib / x.inn : null, nIntl: x.inn });
   return { older: fin(O), newer: fin(N), EH, ehDate, lateBrier, lateN: late.length, T, REG, D, PLR, SGc, ibrier: inn ? ib / inn : 0, inn, brier: sb / sn, ll: sll / sn, acc: sright / sn, n: sn, gBrier: gb / gn, gBrierDraft: gbD / gn, gn, log };
@@ -245,7 +255,9 @@ function replay(P, record = false) {
 // (was kr 0.04, cx 0.1). In rc-m3 it lowered the newer-period series Brier by 0.0116 (bootstrap: better in 100% of draws).
 // FINAL CONFIG (Dec 14 2026, decide-mlbb.json): the settings are no longer grid-searched here; the decider chose them on
 // older series in one common replay and confirmed them on newer ones (cx 0.1 + PH/ID/MY bonus 0.3, Elo k 0.1, carry 0.9).
-const grid = [{ k: FINAL.k, carry: FINAL.carry, kr: FINAL.kr, regW: 1, wd: FINAL.wd, cx: FINAL.cx, bonus: FINAL.bonus }];
+// Dec 30 2026: the rating itself is now rating.mjs (settings in KF); these Elo settings are kept only for the before/after check.
+const ELO = { k: FINAL.k, carry: FINAL.carry, kr: FINAL.kr, regW: 1, wd: FINAL.wd, cx: FINAL.cx, bonus: FINAL.bonus };
+const grid = [{ kf: KF, regW: 1, wd: FINAL.wd, k: 0, carry: 1, kr: 0, cx: 1, bonus: 0 }];
 // FORMULA SWEEP (MLBB_SWEEP=1, a test run that changes nothing): each variant replays every series walk-forward; it is CHOSEN on
 // the older 70% of graded series and JUDGED only on the newest 30% (lateBrier), against the current frozen settings.
 if (process.env.MLBB_SWEEP) {
@@ -271,12 +283,15 @@ if (fzOk) best = { P: FZ.P }; else { for (const P of grid) { const r = replay(P)
 const FROZEN_AT = fzOk ? FZ.date : new Date(now).toISOString();
 console.log(fzOk ? `settings frozen since ${FZ.date} (reused)` : "settings re-tuned and frozen for 7 days");
 const P = best.P, R = replay(P, true);
-// BEFORE / AFTER CHECK on the newer series (never used to choose): the old setup (BetBoom read as a CIS league, cx 0.1,
-// kr 0.04, the settings frozen on Nov 21) against the new one. Also each change alone.
-const MODELCHECK = (() => { const BEFORE = { k: 0.16, carry: 1, kr: 0.04, regW: 1, wd: 0.5, cx: 0.1 }, pick = (r) => ({ older: r3(r.older.series), newer: r3(r.newer.series), newerGamesDraft: r3(r.newer.gamesDraft), newerCross: r.newer.intlCross == null ? null : r3(r.newer.intlCross), nNewer: r.newer.nSeries, nNewerCross: r.newer.nIntl });
-  const b = replay({ ...BEFORE, bbOld: true }), bbOnly = replay(BEFORE), f18Only = replay({ ...BEFORE, kr: 0.15, cx: 0.5, bbOld: true }), a = R;
-  const out = { cut: CUT, chosenOnOlder: P, before: { P: BEFORE, ...pick(b) }, betboomFixOnly: pick(bbOnly), f18Only: pick(f18Only), after: pick(a), newerGain: Math.round((b.newer.series - a.newer.series) * 10000) / 10000 };
-  console.log("model check (newer series Brier)", JSON.stringify(out)); return out; })();
+// BEFORE / AFTER CHECK: the Elo rating used until Dec 30 2026 (cross-region pull, PH/ID/MY bonus) against the new rating, on the
+// same series. Settings were chosen on series before CUT; the newer ones were also looked at in earlier rounds, so they are a
+// check, not a clean holdout.
+const MODELCHECK = (() => { const pick = (r) => ({ older: r3(r.older.series), newer: r3(r.newer.series), newerGamesDraft: r3(r.newer.gamesDraft), newerCross: r.newer.intlCross == null ? null : r3(r.newer.intlCross), nNewer: r.newer.nSeries, nNewerCross: r.newer.nIntl });
+  // the same graded series for both: winners called and Brier score, all of them and international ones only
+  const b = replay(ELO), y = (x) => (x.m.score[0] > x.m.score[1] ? 1 : 0), side = (r, f) => { const v = r.log.filter((x) => x.warm && x.m.score[0] !== x.m.score[1] && x.m.date >= "2025-09-01" && f(x)); return { n: v.length, hit: v.length ? r3(v.filter((x) => (x.pS >= 0.5) === (y(x) === 1)).length / v.length) : null, brier: v.length ? Math.round((v.reduce((t, x) => t + (x.pS - y(x)) ** 2, 0) / v.length) * 10000) / 10000 : null }; };
+  const old = (x) => x.m.date < CUT, intl = (x) => x.m.kind === "intl", cmp = (f) => ({ before: side(b, f), after: side(R, f) });
+  const out = { cut: CUT, chosenOnOlder: P, before: { P: ELO, ...pick(b) }, after: pick(R), sameSeries: { older: cmp(old), olderInternational: cmp((x) => old(x) && intl(x)), newer: cmp((x) => !old(x)), newerInternational: cmp((x) => !old(x) && intl(x)) }, newerGain: Math.round((b.newer.series - R.newer.series) * 10000) / 10000 };
+  console.log("model check", JSON.stringify(out)); return out; })();
 // SERIES CALIBRATION (decide-mlbb finalConfig.seriesWidening "band5pp_k40", copied from decide-mlbb.mjs bandFit): the
 // favourite's plain best-of chance q is mapped to how often favourites at that chance won on OLDER series: 5-point bands
 // from 50%, each band's win rate pulled toward its mean chance with k 40, made non-decreasing (PAV), read off by linear
@@ -286,12 +301,15 @@ function interp(pts, q) { if (!pts.length) return q; if (q <= pts[0].x) return p
 function bandFit(rows, w, k) { const bands = []; for (let lo = 0.5; lo < 1 - 1e-9; lo += w) { const hi = lo + w + 1e-9, in_ = rows.filter((r) => r.q >= lo && r.q < hi); const mq = in_.length ? in_.reduce((s0, r) => s0 + r.q, 0) / in_.length : lo + w / 2; const ys = in_.reduce((s0, r) => s0 + r.y, 0); bands.push({ x: mq, y: (ys + k * mq) / (in_.length + k), w: in_.length + k }); }
   const pts = pav(bands).map((b) => ({ x: b.x, y: Math.min(0.98, Math.max(0.02, b.y)) })); const f = (q) => interp(pts, q); f.pts = pts.map((p) => [r3(p.x), r3(p.y)]); return f; }
 const BANDF = (() => { const rows = R.log.filter((x) => x.warm && x.m.date >= "2024-01-01" && x.m.date < CUT && x.m.score[0] !== x.m.score[1]).map((x) => ({ q: Math.max(x.pS, 1 - x.pS), y: (x.pS >= 0.5) === (x.m.score[0] > x.m.score[1]) ? 1 : 0 })); return bandFit(rows, 0.05, 40); })();
-function widen(p) { return p >= 0.5 ? BANDF(p) : 1 - BANDF(1 - p); }
+// Dec 30 2026: with the new rating the correction no longer helps (walk-forward on older series: plain 0.1718, corrected 0.1722),
+// so the plain chance is published. BANDF is still computed and reported (accuracy.json) as a check.
+const BAND_ON = false;
+function widen(p) { return !BAND_ON ? p : p >= 0.5 ? BANDF(p) : 1 - BANDF(1 - p); }
 const BANDW = (() => { const G = R.log.filter((x) => x.warm && x.m.score[0] !== x.m.score[1]), y = (x) => (x.m.score[0] > x.m.score[1] ? 1 : 0);
   const old = G.filter((x) => x.m.date >= "2024-01-01" && x.m.date < CUT), nw = G.filter((x) => x.m.date >= CUT);
-  const br = (rows, f) => rows.reduce((a, x) => a + (f(x.pS) - y(x)) ** 2, 0) / Math.max(1, rows.length), id = (p) => p;
+  const bandW = (p) => (p >= 0.5 ? BANDF(p) : 1 - BANDF(1 - p)), br = (rows, f) => rows.reduce((a, x) => a + (f(x.pS) - y(x)) ** 2, 0) / Math.max(1, rows.length), id = (p) => p;
   const band = (rows) => { const b = rows.filter((x) => { const f = Math.max(x.pS, 1 - x.pS); return f >= 0.55 && f < 0.6; }); return { n: b.length, favWon: b.length ? r3(b.filter((x) => (x.pS >= 0.5) === (y(x) === 1)).length / b.length) : null, said: b.length ? r3(b.reduce((a, x) => a + Math.max(x.pS, 1 - x.pS), 0) / b.length) : null }; };
-  const out = { method: "band5pp_k40 (decide-mlbb.json finalConfig.seriesWidening)", points: BANDF.pts, fittedOn: `warm series 2024-01-01 to ${CUT}`, older: { base: r3(br(old, id)), widened: r3(br(old, widen)), band55to60: band(old) }, newer: { base: Math.round(br(nw, id) * 10000) / 10000, widened: Math.round(br(nw, widen) * 10000) / 10000, band55to60: band(nw) } };
+  const out = { published: BAND_ON, method: "band5pp_k40 (decide-mlbb.json finalConfig.seriesWidening)", points: BANDF.pts, fittedOn: `warm series 2024-01-01 to ${CUT}`, older: { base: r3(br(old, id)), widened: r3(br(old, bandW)), band55to60: band(old) }, newer: { base: Math.round(br(nw, id) * 10000) / 10000, widened: Math.round(br(nw, bandW) * 10000) / 10000, band55to60: band(nw) } };
   console.log("series calibration (band5pp_k40)", JSON.stringify(out)); return out; })();
 // PUBLISHED GAME CHANCE AFTER THE DRAFT = sigmoid(S + d), see SKILL FIRST above. D = sum of e_h for side 1's heroes minus
 // side 2's. The numbers are fixed; the newer games are only reported (against the old draft layer).
@@ -539,7 +557,7 @@ if (process.env.DMG_CSV) {
   const cut = "2026-06-01", tr = G.filter((g) => g.date < cut), te = G.filter((g) => g.date >= cut), fb = fit(tr, sign);
   console.log("  out of sample: fit before", cut, JSON.stringify(fb), "n", tr.length, "| test n", te.length, "log loss ratings only", loss(te, 0, sign).toFixed(4), "with damage mix", loss(te, fb.b, sign).toFixed(4), "| test more-physical", JSON.stringify(more(te)), "expected", mix(te) + "%");
 }
-console.log("learned", JSON.stringify(P), `series Brier ${R.brier.toFixed(4)} (latest 30%: ${R.lateBrier.toFixed(4)} on ${R.lateN}) log-loss ${R.ll.toFixed(4)} (cross-region ${r3(R.ibrier)} on ${R.inn}) winner ${(R.acc * 100).toFixed(1)}% (${R.n}); games Brier team-only ${R.gBrier.toFixed(4)} with draft ${R.gBrierDraft.toFixed(4)} (${R.gn})`, "regions", JSON.stringify(Object.fromEntries(Object.entries(R.REG).map(([k, v]) => [k, r3(v)]))));
+console.log("learned", JSON.stringify(P), `series Brier ${R.brier.toFixed(4)} (latest 30%: ${R.lateBrier.toFixed(4)} on ${R.lateN}) log-loss ${R.ll.toFixed(4)} (cross-region ${r3(R.ibrier)} on ${R.inn}) winner ${(R.acc * 100).toFixed(1)}% (${R.n}); games Brier team-only ${R.gBrier.toFixed(4)} with draft ${R.gBrierDraft.toFixed(4)} (${R.gn})`, "regions", JSON.stringify(Object.fromEntries(Object.entries(RT.regions).map(([k, v]) => [k, r3(v)]))));
 
 // ---------------------------------------------------------------- heroes, players, teams (from all history)
 const D = R.D, HERO = [];
@@ -726,15 +744,15 @@ const OFFTEAMS = new Set(done.flatMap((m) => [m.a, m.b]));
 const offTeam = new Map(); for (const o of OFF) for (const t of o.teams) { const fixed = OFFNAME[`${o.league}|${String(t.team).split(" ")[0]}`]; if (fixed && OFFTEAMS.has(fixed)) { offTeam.set(fixed, { ...t, league: o.league, season: o.season, fetched: o.fetched }); continue; } const cands = abbr[`${o.league}|${t.team}`]; const name = cands ? Object.entries(cands).sort((a, b) => b[1] - a[1])[0][0] : [...new Set(done.map((m) => m.a))].find((n) => nk(n) === nk(t.team)); if (name) offTeam.set(name, { ...t, league: o.league, season: o.season, fetched: o.fetched }); }
 // games and minutes behind each official total (season games up to the day it was read, playoffs included)
 for (const [name, o] of offTeam) { let g = 0, sc = 0; for (const m of done) if ((m.a === name || m.b === name) && m.league === o.league && String(m.page).includes(`Season ${o.season}`) && !(Date.parse(m.date) > Date.parse(o.fetched))) for (const x of m.games) { g++; const [a, b] = String(x.len || "").split(":").map(Number); sc += a ? a * 60 + (b || 0) : 0; } o.games = g; o.minutes = Math.round(sc / 60); }
-const crossOf = (a, b) => { const ra = R.T.get(a)?.region, rb = R.T.get(b)?.region; return ra && rb && ra !== rb ? P.cx : 1; };
-// PH/ID/MY region bonus (decide-mlbb finalConfig.crossRegion): +0.3 logit for a PH, ID or MY team against another region
-const bonusPair = (a, b) => { const ra = R.T.get(a)?.region, rb = R.T.get(b)?.region; return ra && rb ? bonusOf(P, ra, rb) : 0; };
-const ratingOf = (name) => { const t = R.T.get(name); return t ? t.r + (R.REG[t.region] || 0) * P.regW + formOf(t) : 0; };
+// single-game logit for a over b from the team rating, already pulled toward 50% by how unsure we are of the two teams
+const pairD = (a, b) => RT.pair(a, b).d;
+const ratingOf = (name) => RT.mean(name) ?? 0;
+for (const [n, t] of R.T) t.hist = (RT.hist.get(n) || []).map(([d, v]) => [d, v - RT.mid]); // rating after each series, for the learning page
 // M8: a team that has never played a team from another region is rated only inside its own league
-const LOWCONF = "low confidence: rated only inside its own league";
+const LOWCONF = "less sure: no games against other regions in our match list";
 // M8 (World Championship, cross-region): every chance is labelled low confidence (decide-mlbb.json m8Note: the M8 title
 // chances moved by up to 27 points between two reasonable settings, and international picks hit about 61% in the back-test)
-const M8LOW = "Low confidence: M8 World Championship (cross-region). In the settings back-test (series after Oct 16), international picks hit about 61% of 23 (small sample), against about 81% of 189 in domestic leagues.";
+const M8LOW = (() => { const q = MODELCHECK.sameSeries, i = q.newerInternational.after, a = q.newer.after, dn = a.n - i.n; return `Low confidence: M8 World Championship. Teams from different regions rarely meet. Counting every series, not only 65%+ picks, our back-test since Oct 16 called ${Math.round(i.hit * 100)}% of ${i.n} international series, against ${Math.round((100 * (a.hit * a.n - i.hit * i.n)) / Math.max(1, dn))}% of ${dn} in domestic leagues.`; })();
 // DATA FIX (bs2-m05 audit: MCT SEA and M8 pages list no lineups): a team's roster comes from its newest match page that has
 // one, then from the owner-supplied fives (data/mlbb/rosters-supplied.json)
 const SUPR = readJSON(path.join(MD, "rosters-supplied.json"), { teams: {} }).teams;
@@ -824,7 +842,7 @@ const LAB = (() => {
   const flagged = Object.values(meta).filter((m) => m.tier).length, rated = Object.values(meta).filter((m) => m.picks >= 20).length;
   const tn = new Set(teamsOut.map((t) => t.name)), dx = DX.today({ team: (k) => tn.has(k), hero: (k) => LPSET.has(k) });
   const gt = { ...GTIME, official: Object.fromEntries([...offTeam].filter(([, o]) => o.games >= 10).map(([n, o]) => [n, { lg: o.league, g: o.games, min: o.minutes, k: o.kills, d: o.deaths, lord: o.lord, turtle: o.turtle, tower: o.towers }])) };
-  return { eh, ...dx, gt, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, crossNote: "Draft doesn't help cross-region picks: in the back-test, cross-region games stayed close to a coin flip with or without the draft." };
+  return { eh, ...dx, gt, formula: DSHADOW, window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], games, meta, tiers: { rated, flagged, expectedByChance: r1(rated * 0.05) }, patchFx, crossNote: "Different regions: these teams rarely meet, so the number is less certain and is pulled closer to even." };
 })();
 // hero skill kits for the Draft lab (descriptive: control skills, ultimate cooldowns); slot, name, tags, cooldown, control, area
 const KITS = Object.fromEntries(HERO.map((h) => [h.id, (LP.heroes[h.id] || LP.heroes[h.id.replace(/ & /g, " and ")])?.kit]).filter(([, k]) => k?.length));
@@ -880,7 +898,7 @@ function scoreDistM03(Q, L, bo) { const k = Math.ceil(bo / 2), score = {}; const
 const seriesV9 = (L, bo) => { const pg = lg(L), base = series(pg, bo); return bo >= 3 ? { win: base.win, scores: scoreDistM03(Q_V9, L, bo) } : base; };
 const SWEEP_SIG = { 3: 0.8, 5: 0.5 }; // old day-form spread, kept only for the SWEEP TEST printout above
 function project(a, b, bo, page, nudge = 0) {
-  const TA = R.T.get(a), TB = R.T.get(b), L0 = (bo === 7 ? BO7T : 1) * ((ratingOf(a) - ratingOf(b)) * crossOf(a, b) + bonusPair(a, b) + (TA && TB ? cwEdge(R.PLR, R.SGc, TA, TB, lineupOf(a, page), lineupOf(b, page), seasonOf(page)) : 0) + nudge), pg = lg(L0), s = seriesV9(L0, bo), pa = profile(a), pb = profile(b), sa = sigEffect(a, pa), sb2 = sigEffect(b, pb), scen = [];
+  const TA = R.T.get(a), TB = R.T.get(b), L0 = (bo === 7 ? BO7T : 1) * (pairD(a, b) + (TA && TB ? cwEdge(R.PLR, R.SGc, TA, TB, lineupOf(a, page), lineupOf(b, page), seasonOf(page)) : 0) + nudge), pg = lg(L0), s = seriesV9(L0, bo), pa = profile(a), pb = profile(b), sa = sigEffect(a, pa), sb2 = sigEffect(b, pb), scen = [];
   // scenarios: signature hero banned, likely ban targets, side, early vs late games
   for (const [t, sig, other] of [[a, sa, b], [b, sb2, a]]) if (sig && sig.with[1] >= 3) { const pBan = (t === a ? pb : pa).bansTheyMake.find((x) => x.h === sig.hero); const adj = Math.max(-0.15, Math.min(0.15, -sig.delta * 0.5)); const p2 = Math.min(0.97, Math.max(0.03, pg + (t === a ? adj : -adj))); scen.push({ k: "sigban", team: t, hero: sig.hero, role: sig.role, text: `If ${other} bans ${t}'s ${sig.role} ${sig.hero} (${sig.with[0]}-${sig.with[1] - sig.with[0]} with it, ${sig.without[0]}-${sig.without[1] - sig.without[0]} without): ${a} wins a game ${Math.round(p2 * 100)}% (from ${Math.round(pg * 100)}%)`, pGame: r3(p2), pSeries: r3(series(p2, bo).win), banRate: pBan ? pBan.share : 0 }); }
   const sideTxt = (t, p) => p.side.blue && p.side.red ? `${t}: ${p.side.blue.w}-${p.side.blue.n - p.side.blue.w} on blue, ${p.side.red.w}-${p.side.red.n - p.side.red.w} on red` : null;
@@ -910,7 +928,7 @@ const confOf = (p, n, m) => { const c = confOf0(p, n); if (!m || /^low/.test(c))
 // PICK RULE (t70-portfolio.mjs, provisional): publish a pick when our chance is 65% or more, on the series winner, game 1
 // winner and total maps; the map handicap is shown for reference only (it tested weaker). Every pick carries the counts
 // behind it. Sportsbook prices are never an input; they are only recorded next to a saved pick to grade it later.
-const PICK_T = FINAL.pickT, PICK_RULE = "Published when our chance is 65% or more (series winner on the calibrated chance, game 1 winner, total maps). The map handicap is reference only. No extra rule for cross-region matches. Settings from the Dec 2026 back-test (decide-mlbb).";
+const PICK_T = FINAL.pickT, PICK_RULE = "Published when our chance is 65% or more (series winner, game 1 winner, total maps). The map handicap is reference only. Chances between regions are pulled closer to 50% when few past results link them.";
 const COUNTS = (() => { const g = new Map(), g120 = new Map(), intl = new Map(), h2h = new Map(), sr = new Map(), c120 = new Date(now - 120 * DAY).toISOString(), add = (M, k, v) => M.set(k, (M.get(k) || 0) + v);
   for (const m of done) { const n = m.games.length; for (const t of [m.a, m.b]) { add(g, t, n); add(sr, t, 1); if (m.date >= c120) add(g120, t, n); if (m.kind === "intl") add(intl, t, n); } add(h2h, [m.a, m.b].sort().join("|"), n); }
   return (a, b) => { const c = { gamesA: g.get(a) || 0, gamesB: g.get(b) || 0, games120A: g120.get(a) || 0, games120B: g120.get(b) || 0, intlGamesA: intl.get(a) || 0, intlGamesB: intl.get(b) || 0, h2hGames: h2h.get([a, b].sort().join("|")) || 0, seriesA: sr.get(a) || 0, seriesB: sr.get(b) || 0 }; return { basedOnGames: c.gamesA + c.gamesB, counts: c }; }; })();
@@ -923,14 +941,14 @@ for (const m of upcoming) {
   const prN = ndg.arch ? project(m.a, m.b, m.bo, m.page, ndg.total - ndg.arch) : pr, noArch = { pGame: prN.pGame, pSeries: prN.pSeries, scores: prN.scores, expMaps: prN.expMaps };
   // the parts of the single-game chance (logits), so the site's analysis switches can rebuild the odds: ratings, career win
   // rate while ratings settle, big-stage experience, archetype matchups
-  const TA0 = R.T.get(m.a), TB0 = R.T.get(m.b), parts = { base: Math.round(((ratingOf(m.a) - ratingOf(m.b)) * crossOf(m.a, m.b) + bonusPair(m.a, m.b)) * 10000) / 10000, cw: TA0 && TB0 ? Math.round(cwEdge(R.PLR, R.SGc, TA0, TB0, lineupOf(m.a, m.page), lineupOf(m.b, m.page), seasonOf(m.page)) * 10000) / 10000 : 0, exp: ndg.exp, arch: ndg.arch };
+  const TA0 = R.T.get(m.a), TB0 = R.T.get(m.b), parts = { base: Math.round(pairD(m.a, m.b) * 10000) / 10000, cw: TA0 && TB0 ? Math.round(cwEdge(R.PLR, R.SGc, TA0, TB0, lineupOf(m.a, m.page), lineupOf(m.b, m.page), seasonOf(m.page)) * 10000) / 10000 : 0, exp: ndg.exp, arch: ndg.arch };
   // game 1 with a known side: +0.15 logit to the blue side (decide-mlbb finalConfig.game1BlueSide); unknown side: no change
   const s1 = m.games?.[0]?.side1, sideA = s1 === "blue" ? 1 : s1 === "red" ? -1 : 0, pG1 = r3(lg(logit(Math.min(0.999, Math.max(0.001, pr.pGame))) + FINAL.g1Blue * sideA)), isM8 = /^M8\b/.test(m.league);
   const rec = { m8: isM8, m8Low: isM8 ? M8LOW : null, pGame1: pG1, game1Side: sideA ? (sideA > 0 ? m.a : m.b) + " on blue" : null, lowConf: [m.a, m.b].filter((t) => !R.T.get(t)?.xg), lowConfText: LOWCONF, orb: { a: orbM(m.a, m.page), b: orbM(m.b, m.page), typical: ORBM.typical, hero: ORBM.hero }, warn: warn0, context: rec0ctx, noArch, parts, id: m.id, date: m.date, timed: m.timed, league: m.league, stage: m.stage, bo: m.bo, a: m.a, b: m.b, ...pr, confidence: isM8 ? "low (M8 World Championship, cross-region)" : confOf(pr.pSeries, n, m), records: [R.T.get(m.a)?.w + "-" + R.T.get(m.a)?.l, R.T.get(m.b)?.w + "-" + R.T.get(m.b)?.l] };
   writeJSON(path.join(OUT, "matches", `${m.id}.json`), rec);
   upOut.push({ m8: isM8, lowConf: [m.a, m.b].filter((t) => !R.T.get(t)?.xg), warn: warn0, noArch: { pSeries: noArch.pSeries, pGame: noArch.pGame, expMaps: noArch.expMaps }, parts, id: m.id, date: m.date, timed: m.timed, league: m.league, stage: m.stage, bo: m.bo, a: m.a, b: m.b, pSeries: pr.pSeries, pGame: pr.pGame, expMaps: pr.expMaps, confidence: rec.confidence });
   { const base = { id: m.id, date: m.date, league: m.league, game: `${m.a} vs ${m.b}`, ...COUNTS(m.a, m.b), lowConf: [m.a, m.b].filter((t) => !R.T.get(t)?.xg), ...(isM8 ? { m8: true, m8Low: M8LOW } : {}) }, fav = pr.pSeries >= 0.5 ? m.a : m.b, g1 = pG1 >= 0.5 ? m.a : m.b, out = [];
-    out.push({ ...base, kind: "series", market: "SW", side: fav, pick: `${fav} to win the series`, p: r3(Math.min(0.9, Math.max(pr.pSeries, 1 - pr.pSeries))) });
+    out.push({ ...base, kind: "series", market: "SW", side: fav, pick: `${fav} to win the ${m.bo === 1 ? "match" : "series"}`, p: r3(Math.min(0.9, Math.max(pr.pSeries, 1 - pr.pSeries))) });
     if (m.bo >= 2) out.push({ ...base, kind: "game1", market: "G1", side: g1, pick: `${g1} to win game 1`, p: r3(Math.min(0.9, Math.max(pG1, 1 - pG1))), ...(sideA ? { side1: rec.game1Side } : {}) });
     if (pr.over != null) out.push({ ...base, kind: "maps", market: "TOT", side: pr.over >= 0.5 ? "over" : "under", line: pr.mapsLine, pick: `${pr.over >= 0.5 ? "Over" : "Under"} ${pr.mapsLine} maps`, p: r3(Math.min(0.85, Math.max(pr.over, 1 - pr.over))) });
     if (m.bo >= 3) { const need = Math.ceil(m.bo / 2), favA = fav === m.a, p2 = Object.entries(pr.scores).filter(([k]) => { const [x, y] = k.split("-").map(Number); return favA ? x === need && x - y >= 2 : y === need && y - x >= 2; }).reduce((a2, [, v]) => a2 + v, 0), dog = fav === m.a ? m.b : m.a;
@@ -1010,21 +1028,23 @@ writeJSON(path.join(OUT, "picks.json"), { note: "Our own lines from the series m
     const main = M8.main.map(row), wild = M8.wildcard.map(row);
     // Wildcard simulation (seeded so a refresh without new data gives the same numbers)
     let seed = 777; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const field = wild.map((w, i) => ({ key: w.team || `TBD (${w.via}) #${i + 1}`, r: w.rating ?? 0, reg: w.region || `?${i}`, adv: 0 }));
+    const field = wild.map((w, i) => ({ key: (w.team && known(w.team)) || w.team || `TBD (${w.via}) #${i + 1}`, r: w.rating ?? 0, reg: w.region || `?${i}`, adv: 0 }));
+    // same pair chance as every projection; a slot still to be decided counts as an average team, with a wide pull toward 50%
+    const memoP = new Map(), simP = (x, y) => { const k = x.key + "|" + y.key; if (!memoP.has(k)) memoP.set(k, lg(RT.has(x.key) && RT.has(y.key) ? pairD(x.key, y.key) : (x.r - y.r) * 0.6)); return memoP.get(k); };
     const N = 20000;
     for (let it = 0; it < N; it++) {
       const order = field.map((x) => [rnd(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); let runners = null;
       for (const grp of [order.slice(0, 5), order.slice(5, 10)]) {
         const wins = new Map(grp.map((x) => [x, 0]));
-        for (let i = 0; i < grp.length; i++) for (let j = i + 1; j < grp.length; j++) { const p = lg((grp[i].r - grp[j].r) * (grp[i].reg !== grp[j].reg ? P.cx : 1) + bonusOf(P, grp[i].reg, grp[j].reg)); /* same cross-region pull and PH/ID/MY bonus as every projection */ if (rnd() < p) wins.set(grp[i], wins.get(grp[i]) + 1); else wins.set(grp[j], wins.get(grp[j]) + 1); }
+        for (let i = 0; i < grp.length; i++) for (let j = i + 1; j < grp.length; j++) { const p = simP(grp[i], grp[j]); if (rnd() < p) wins.set(grp[i], wins.get(grp[i]) + 1); else wins.set(grp[j], wins.get(grp[j]) + 1); }
         const ranked = [...grp].sort((a, b) => wins.get(b) - wins.get(a) || rnd() - 0.5); ranked[0].adv++; (runners ||= []).push([ranked[1], wins.get(ranked[1])]);
       }
       // third slot (Moonton: 3 of 10 advance): the stronger runner-up, as an approximation of the decider match
-      const [r1x, r2x] = runners; const pR = lg((r1x[0].r - r2x[0].r) * (r1x[0].reg !== r2x[0].reg ? P.cx : 1) + bonusOf(P, r1x[0].reg, r2x[0].reg)); (rnd() < pR ? r1x[0] : r2x[0]).adv++;
+      const [r1x, r2x] = runners; const pR = simP(r1x[0], r2x[0]); (rnd() < pR ? r1x[0] : r2x[0]).adv++;
     }
     wild.forEach((w, i) => (w.pAdvance = r3(field[i].adv / N)));
     writeJSON(path.join(OUT, "m8.json"), { fetched: M8.fetched, format: M8.wildcardFormat, main, wildcard: wild, alsoListed: unplaced.map((t) => row({ team: t, via: "listed on Liquipedia's M8 page; qualifying slot not confirmed" })),
-      cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, lowConfidence: M8LOW, note: "Ratings are earned inside each team's own league, so they do not compare across regions: teams from different regions have rarely met, and in our back-test cross-region results were close to coin flips. Head-to-head chances between regions are therefore pulled most of the way to 50%. Ratings come from each team's games in our data. Slots still to be decided, and teams without games in our data, start at an average rating; Wildcard groups are drawn at random in each simulated run until the real draw is published." });
+      lowConfidence: M8LOW, note: "Regions are linked by past international events (M5 to M8, MSC, ESL, Games of the Future, regional qualifiers), so ratings compare across regions, but less surely than inside one league: the fewer the links, the closer a chance is pulled to 50%. Ratings come from each team's games in our data. Slots still to be decided, and teams without games in our data, start at an average rating; Wildcard groups are drawn at random in each simulated run until the real draw is published." });
     console.log(`M8: main ${main.filter((x) => x.team).length}/${main.length}, wildcard ${wild.filter((x) => x.team).length}/${wild.length}`);
   }
 }
@@ -1115,19 +1135,19 @@ writeJSON(path.join(OUT, "results.json"), results.slice(0, 400));
   const moverCut = new Date(now - 7 * DAY).toISOString(), movers = [...R.T.values()].filter((t) => t.hist?.length && t.hist.at(-1)[0] >= moverCut).map((t) => { const before = [...t.hist].reverse().find(([d]) => d < moverCut)?.[1] ?? 0, after = t.hist.at(-1)[1]; return { team: t.name, region: t.region, from: Math.round(1500 + before * 173.7), to: Math.round(1500 + after * 173.7), change: Math.round((after - before) * 173.7) }; }).filter((x) => x.change).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 10);
   const lessons = results.filter((x) => x.graded && !x.right).slice(0, 10).map((x) => ({ date: x.date, league: x.league, a: x.a, b: x.b, score: x.score, pSeries: x.pSeries, why: x.why }));
   const today = new Date(now).toISOString().slice(0, 10), HF = path.join(MD, "learning-history.json"), hist = readJSON(HF, []).filter((h) => h.date !== today);
-  hist.push({ date: today, k: P.k, carry: P.carry, cx: P.cx, wd: P.wd, cw: CW, series: R.n, games: R.gn, brier: r3(R.brier), acc: r3(R.acc), gBrier: r3(R.gBrierDraft), regions: Object.fromEntries(Object.entries(R.REG).map(([k, v]) => [k, r3(v)])) });
+  hist.push({ date: today, rating: "kf", older: RT.older, wd: P.wd, cw: CW, series: R.n, games: R.gn, brier: r3(R.brier), acc: r3(R.acc), gBrier: r3(R.gBrierDraft), regions: Object.fromEntries(Object.entries(RT.regions).map(([k, v]) => [k, r3(v)])) });
   writeJSON(HF, hist.slice(-120));
   // teams running above or below our numbers: wins minus expected wins over their last 10 graded series in the last 60 days (6+)
   const cutOU = new Date(now - 60 * DAY).toISOString(), OU = []; { const per = new Map(); for (const x of G) { if (x.m.date < cutOU) continue; for (const [t, isA] of [[x.A, true], [x.B, false]]) { const p0 = isA ? x.pS : 1 - x.pS, w0 = (x.m.score[0] > x.m.score[1]) === isA ? 1 : 0; (per.get(t) || per.set(t, []).get(t)).push(w0 - p0); } }
     for (const [t, v] of per) { const l10 = v.slice(-10); if (l10.length >= 6) OU.push({ team: t, n: l10.length, diff: r3(l10.reduce((a, b) => a + b, 0)) }); } }
   const overrated = [...OU].sort((a, b) => a.diff - b.diff).slice(0, 6).filter((x) => x.diff <= -1), underrated = [...OU].sort((a, b) => b.diff - a.diff).slice(0, 6).filter((x) => x.diff >= 1);
-  writeJSON(path.join(OUT, "learning.json"), { overrated, underrated, built: new Date(now).toISOString(), series: R.n, games: R.gn, acc: r3(R.acc), brier: r3(R.brier), gBrier: r3(R.gBrierDraft), heroes: HERO.length, last7: last(7), last30: last(30), timeline, calibration: cal, leagues, movers, lessons, history: hist.slice(-30) }); }
+  writeJSON(path.join(OUT, "learning.json"), { ratedOn: RT.series, overrated, underrated, built: new Date(now).toISOString(), series: R.n, games: R.gn, acc: r3(R.acc), brier: r3(R.brier), gBrier: r3(R.gBrierDraft), heroes: HERO.length, last7: last(7), last30: last(30), timeline, calibration: cal, leagues, movers, lessons, history: hist.slice(-30) }); }
 const cal = Array.from({ length: 5 }, (_, i) => ({ lo: 50 + i * 10, hi: 60 + i * 10, n: 0, won: 0 }));
 for (const x of R.log.filter((x) => x.warm)) { const p = Math.max(x.pS, 1 - x.pS), won = (x.pS >= 0.5) === (x.m.score[0] > x.m.score[1]), b = cal[Math.min(4, Math.floor((p - 0.5) * 10))]; b.n++; if (won) b.won++; }
 const byL = {}; for (const x of R.log.filter((x) => x.warm)) { const c = (byL[x.m.league] ||= { league: x.m.league, n: 0, right: 0, bs: 0 }); c.n++; c.bs += (x.pS - (x.m.score[0] > x.m.score[1] ? 1 : 0)) ** 2; if ((x.pS >= 0.5) === (x.m.score[0] > x.m.score[1])) c.right++; }
 const SF = (() => { const rows = R.log.filter((x) => x.warm && x.m.date >= FROZEN_AT && Math.max(x.pS, 1 - x.pS) >= 0.6); const right = rows.filter((x) => (x.pS >= 0.5) === (x.m.score[0] > x.m.score[1])).length; return { since: FROZEN_AT, n: rows.length, right, brier: rows.length ? r3(rows.reduce((a, x) => a + (x.pS - (x.m.score[0] > x.m.score[1] ? 1 : 0)) ** 2, 0) / rows.length) : null }; })();
 writeJSON(path.join(OUT, "accuracy.json"), { finalConfig: FINAL, dataFixes: FIXLOG, modelCheck: MODELCHECK, bandWidening: BANDW, draftShadow: DSHADOW, backtest: true, sinceFreeze: SF, graded: R.n, brier: r3(R.brier), logloss: r3(R.ll), winner: r3(R.acc), games: { n: R.gn, brierTeam: r3(R.gBrier), brierDraft: r3(R.gBrierDraft) }, calibration: cal.map((b) => ({ ...b, rate: b.n ? r3(b.won / b.n) : null })),
-  byLeague: Object.values(byL).map(({ bs, ...c }) => ({ ...c, winner: r3(c.right / c.n), brier: r3(bs / c.n), low: c.n < 20 })), learned: { ...P, regions: Object.fromEntries(Object.entries(R.REG).map(([k, v]) => [k, r3(v)])), note: "k = how fast team ratings react to each game; carry = share of a team's rating kept into a new season; kr = how fast international results move the region offsets; wd = weight of the draft layer (hero strength, combos, counters) once drafts are known." }, grid: grid.length,
+  byLeague: Object.values(byL).map(({ bs, ...c }) => ({ ...c, winner: r3(c.right / c.n), brier: r3(bs / c.n), low: c.n < 20 })), learned: { ...P, regions: Object.fromEntries(Object.entries(RT.regions).map(([k, v]) => [k, r3(v)])), note: "kf = the team rating's settings (scripts/mlbb/rating.mjs): starting spread of regions and teams, drift per day, new season and roster-change uncertainty, series noise. regions = each region's level in log-odds. wd = weight of the reference draft layer." }, grid: grid.length,
   rule: "Each series is projected only from games before it, then graded. A series counts once both teams have 4+ series in our data." });
 // ---------------------------------------------------------------- HIT RATE (hitrate.json) and the priced-pick ledger
 // Walk-forward back-test of the pick rule over the past three months: every graded series and game, each chance made
@@ -1141,7 +1161,7 @@ writeJSON(path.join(OUT, "accuracy.json"), { finalConfig: FINAL, dataFixes: FIXL
   // TOT and HC from the V9 score model, caps SW/G1 90%, TOT/HC 85%
   for (const x of R.log.filter((x) => x.warm && x.m.date >= WIN0 && dec(x) && Math.min(x.nA, x.nB) >= FINAL.minSeries)) { const m = x.m, aWon = m.score[0] > m.score[1], tag = { intl: m.kind === "intl", m8: /^M8\b/.test(m.league), cross: !!x.cross, date: m.date, newer: m.date >= CUT, sid: m.id };
     const pS = widen(x.pS); rows.push({ mk: "SW", p: Math.min(FINAL.caps.SW, Math.max(pS, 1 - pS)), hit: (pS >= 0.5) === aWon, ...tag });
-    for (const g of m.games) { const gx = GAMEX.get(g); if (!gx || (g.w !== 1 && g.w !== 2)) continue; const sd = g.n === 1 ? (g.side1 === "blue" ? 1 : g.side1 === "red" ? -1 : 0) : 0, p = lg(gx.pre + FINAL.g1Blue * sd); rows.push({ mk: g.n === 1 ? "G1" : "GN", p: Math.min(FINAL.caps.G1, Math.max(p, 1 - p)), hit: (p >= 0.5) === (g.w === 1), ...tag }); }
+    for (const g of m.games) { if (m.bo < 2) break; /* best of 1: game 1 is the series pick, never counted twice */ const gx = GAMEX.get(g); if (!gx || (g.w !== 1 && g.w !== 2)) continue; const sd = g.n === 1 ? (g.side1 === "blue" ? 1 : g.side1 === "red" ? -1 : 0) : 0, p = lg(gx.pre + FINAL.g1Blue * sd); rows.push({ mk: g.n === 1 ? "G1" : "GN", p: Math.min(FINAL.caps.G1, Math.max(p, 1 - p)), hit: (p >= 0.5) === (g.w === 1), ...tag }); }
     if (m.bo >= 3) { const sc = seriesV9(x.d, m.bo).scores, L = m.bo === 3 ? 2.5 : m.bo === 5 ? 4.5 : 5.5, tot = m.score[0] + m.score[1], over = Object.entries(sc).filter(([k]) => k.split("-").reduce((a2, b2) => +a2 + +b2, 0) > L).reduce((a2, [, v]) => a2 + v, 0);
       rows.push({ mk: "TOT", p: Math.min(FINAL.caps.TOT, Math.max(over, 1 - over)), hit: (over >= 0.5) === (tot > L), ...tag });
       const need = Math.ceil(m.bo / 2), favA = x.pS >= 0.5, p2 = Object.entries(sc).filter(([k]) => { const [a2, b2] = k.split("-").map(Number); return favA ? a2 === need && a2 - b2 >= 2 : b2 === need && b2 - a2 >= 2; }).reduce((a2, [, v]) => a2 + v, 0), favMargin = favA ? m.score[0] - m.score[1] : m.score[1] - m.score[0];
@@ -1170,15 +1190,14 @@ writeJSON(path.join(OUT, "accuracy.json"), { finalConfig: FINAL, dataFixes: FIXL
   const fw = Object.values(LED.picks).filter((x) => x.hit === true || x.hit === false), priced = fw.filter((x) => x.price >= 1.55), fr = (xs) => ({ hit: xs.filter((x) => x.hit).length, rate: xs.length ? r3(xs.filter((x) => x.hit).length / xs.length) : null, n: xs.length });
   const sampleGames = R.log.filter((x) => x.warm && x.m.date >= WIN0).reduce((a2, x) => a2 + x.m.games.length, 0);
   writeJSON(path.join(OUT, "hitrate.json"), { all: hr(counted), priced155: { ...fr(priced), note: BOOKS.fixtures?.length ? "saved picks with a book price of 1.55+ at save time, graded" : "no sportsbook prices recorded yet (data/mlbb/books.json missing or empty)" },
-    byMarket, domestic: hr(counted.filter((r) => !r.intl)), international: hr(counted.filter((r) => r.intl)), crossRegion: hr(counted.filter((r) => r.cross)), m8: { ...hr(counted.filter((r) => r.m8)), note: "M8 games graded so far (the Wildcard starts Dec 17, 2026)", lowConfidence: M8LOW }, forward: fr(fw),
-    headline: (() => { const xs = counted.filter((r) => r.newer), o = hr(xs), b = boot(xs); return o.n ? { hits: o.hit, picks: o.n, rate: o.rate, from: CUT.slice(0, 10), to: new Date(now).toISOString().slice(0, 10), short: "Out-of-sample (after the settings cut)", label: "Picks after " + CUT.slice(0, 10) + ", the date the settings were chosen on (back-test)", notTrackRecord: true, ci95: b.ci95, ci95Method: "series-cluster bootstrap, " + b.B + " resamples, seed " + b.seed + ", " + b.series + " series" } : null; })(),
-    newerOnly: { since: CUT.slice(0, 10), label: "out-of-sample (series after the settings cut)", all: hrb(counted.filter((r) => r.newer)), domestic: hrb(counted.filter((r) => r.newer && !r.intl)), international: hrb(counted.filter((r) => r.newer && r.intl)) },
-    windows: { outOfSample: "series after " + CUT.slice(0, 10) + " (the settings never saw them); this build's own replay", decider: "the settings back-test (decide-mlbb) on series after " + CUT.slice(0, 10) + ", including newer site series; a separate run, so its count differs", whole: "whole window " + WIN0.slice(0, 10) + " onward, including the period the settings were chosen on (in-sample)" },
-    // the decider's back-test of the final settings on newer series (decide-mlbb.json expectedHitRate.final.newer), shown next to ours
-    decider: (() => { const E = readJSON(path.join(MD, "decide-mlbb.json"), null)?.expectedHitRate?.final?.newer; if (!E) return null; const o = (x) => ({ hit: x.hit, n: x.picks, said: x.said, ci95: x.ci95 }); return { label: "back-test", period: "series after 2026-10-16 (newer part, settings chosen on older series)", all: o(E.all), domestic: o(E.domestic), international: o(E.international), crossRegion: o(E.crossRegion), note: "International sample is small (23 picks): treat as a rough figure." }; })(),
+    byMarket, domestic: hr(counted.filter((r) => !r.intl)), international: hr(counted.filter((r) => r.intl)), crossRegion: hr(counted.filter((r) => r.cross)), m8: { ...hr(counted.filter((r) => r.m8)), note: "M8 picks in the back-test so far (small sample)", lowConfidence: M8LOW }, forward: fr(fw),
+    headline: (() => { const xs = counted.filter((r) => r.newer), o = hr(xs), b = boot(xs); return o.n ? { hits: o.hit, picks: o.n, rate: o.rate, from: CUT.slice(0, 10), to: new Date(now).toISOString().slice(0, 10), short: "Back-test, newer matches", label: "Picks after " + CUT.slice(0, 10) + ", the date the settings were chosen on (back-test)", notTrackRecord: true, ci95: b.ci95, ci95Method: "series-cluster bootstrap, " + b.B + " resamples, seed " + b.seed + ", " + b.series + " series" } : null; })(),
+    newerOnly: { since: CUT.slice(0, 10), label: "newer matches, back-test (series after the settings cut)", all: hrb(counted.filter((r) => r.newer)), domestic: hrb(counted.filter((r) => r.newer && !r.intl)), international: hrb(counted.filter((r) => r.newer && r.intl)) },
+    windows: { outOfSample: "series after " + CUT.slice(0, 10) + " (settings were chosen on older series); this build's own replay", whole: "whole window " + WIN0.slice(0, 10) + " onward, including the period the settings were chosen on (in-sample)" },
+    decider: null, // the Dec 14 settings back-test described the previous rating, so it is no longer shown
     label: "back-test",
     window: [WIN0.slice(0, 10), new Date(now).toISOString().slice(0, 10)], sampleGames, sampleSeries: R.log.filter((x) => x.warm && x.m.date >= WIN0).length, threshold: PICK_T, rule: PICK_RULE,
-    basis: "walk-forward: every chance was made before the game or series it grades. Settings and the band calibrator (band5pp_k40) widening are fitted on series before " + CUT.slice(0, 10) + ".", updated: new Date(now).toISOString(), note: "Statistical analysis only, not betting advice." });
+    basis: "walk-forward: every chance was made before the game or series it grades. Settings were chosen on series before " + CUT.slice(0, 10) + ".", updated: new Date(now).toISOString(), note: "Statistical analysis only, not betting advice." });
   console.log("hit rate", JSON.stringify({ all: hr(counted), byMarket: Object.fromEntries(Object.entries(byMarket).map(([k, v]) => [k, [v.hit, v.n]])), intl: hr(counted.filter((r) => r.intl)), m8: hr(counted.filter((r) => r.m8)), priced155: fr(priced), forward: fr(fw), sampleGames }));
 }
 // ---------------------------------------------------------------- STATS WINDOWS: team and player profiles per window
@@ -1263,10 +1282,11 @@ const nextEvents = all.filter((m) => !m.done && m.date && Date.parse(m.date) > n
 { const SHT = readJSON(path.join(MD, "team-short.json"), {}), out = {}; for (const t of teamsOut) { const s2 = SHT[t.name] || Object.entries(SHT).find(([k]) => k.toLowerCase() === t.name.toLowerCase())?.[1]; if (s2) out[t.name] = s2; } writeJSON(path.join(OUT, "short.json"), out); }
 // Player Stats tab: derived files from scripts/mlbb/derive-pstats.mjs, copied as they are
 { const PS = path.join(ROOT, "derived", "mlbb", "pstats"); if (fs.existsSync(PS)) { fs.rmSync(path.join(OUT, "pstats"), { recursive: true, force: true }); fs.cpSync(PS, path.join(OUT, "pstats"), { recursive: true }); } }
-// DATA GAPS (bs2-m11 audit): the 2026 seasons of MPL MM, MPL LATAM and MPL BR are not in our data, so the page must not say
-// these leagues are covered up to date. Their last series date is published with the gap note.
-const GAPS = ["MPL MM", "MPL LATAM", "MPL BR"].map((lg0) => { const last = done.filter((m) => m.league === lg0).map((m) => m.date).sort().at(-1) || null; return { league: lg0, last: last ? last.slice(0, 10) : null, note: "2026 season missing from our data: older seasons only, not up to date" }; });
-writeJSON(path.join(OUT, "meta.json"), { gaps: GAPS, cx: P.cx, bonus: { logit: P.bonus || 0, regions: FINAL.bonusRegions }, band: BANDF.pts, scoreModel: { id: "V9", ...Q_V9 }, bo7Shrink: BO7T, g1Blue: FINAL.g1Blue, momentum: momFit, patch: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release, changes: lastPatch.changes } : null, patches: LP.patches.slice(-8).reverse().map((p) => ({ patch: p.patch, release: p.release, changes: p.changes.length })), built: new Date().toISOString(), series: done.length, games: totalGames, teams: teamsOut.length, players: playersOut.length, heroes: HERO.length, upcoming: upOut.length, leagues: [...new Set(EVENTS.map((e) => e.league))], ratingScale: "Elo-style: 1500 average, 100 points = about 64% in a single game",
+// DATA GAPS: none known. Myanmar, Brazil and Latin America moved to new circuits in 2026 (MSL Myanmar, MCT Americas), which are followed.
+const GAPS = [];
+// how far each pair's chance is pulled toward even (100 = not at all), for Versus and the Draft lab: k[i][j], j < i
+{ const t = teamsOut.map((x) => x.name); fs.writeFileSync(path.join(OUT, "pairs.json"), JSON.stringify({ t, k: t.map((a, i) => t.slice(0, i).map((b) => Math.round(RT.pair(a, b).k * 100))) })); }
+writeJSON(path.join(OUT, "meta.json"), { gaps: GAPS, cx: 1, bonus: { logit: 0, regions: [] }, band: BAND_ON ? BANDF.pts : [], scoreModel: { id: "V9", ...Q_V9 }, bo7Shrink: BO7T, g1Blue: FINAL.g1Blue, momentum: momFit, patch: lastPatch ? { patch: lastPatch.patch, release: lastPatch.release, changes: lastPatch.changes } : null, patches: LP.patches.slice(-8).reverse().map((p) => ({ patch: p.patch, release: p.release, changes: p.changes.length })), built: new Date().toISOString(), series: done.length, games: totalGames, teams: teamsOut.length, players: playersOut.length, heroes: HERO.length, upcoming: upOut.length, leagues: [...new Set(EVENTS.map((e) => e.league))], ratingScale: "1500 = the average active team; 100 points = up to 64% in a single game, less when we are unsure of a team",
   roles: ROLES, source: "Liquipedia (CC-BY-SA) for matches, drafts and rosters; mlbb.io for ranked-game hero rates and counters. No betting data." });
 // RANKED META CARD (Draft lab, test-mlcounters.json draftLabCard): the slice of the newest mlcounters.app snapshot the page
 // needs (ranked solo-queue, all players, NOT pro play). Descriptive only: nothing here enters any chance above.

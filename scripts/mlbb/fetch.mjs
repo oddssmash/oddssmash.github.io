@@ -41,15 +41,23 @@ function params(block) {
     if (c === "|" && d === 0) { push(); cur = ""; continue; } cur += c; }
   push(); return out;
 }
-const TZ = { MMT: 6.5, IST: 5.5, SGT: 8, PHT: 8, PST: 8, MYT: 8, WIB: 7, WITA: 8, WIT: 9, ICT: 7, KST: 9, JST: 9, CST: 8, CET: 1, CEST: 2, EET: 2, EEST: 3, TRT: 3, GST: 4, AST: 3, MSK: 3, UTC: 0, GMT: 0, BST: 1, EST: -5, EDT: -4, CDT: -5, PDT: -7, BRT: -3 };
+// CT, ET, PT and CLT are written without saying winter or summer time, so the month decides (US rules; Chile the other way round).
+const TZ = { MMT: 6.5, IST: 5.5, SGT: 8, HKT: 8, PHT: 8, PST: 8, MYT: 8, MNT: 8, ULAT: 8, WIB: 7, WITA: 8, WIT: 9, ICT: 7, KST: 9, JST: 9, CST: 8, CET: 1, CEST: 2, EET: 2, EEST: 3, TRT: 3, GST: 4, AST: 3, MSK: 3, UZT: 5, KZT: 5, UTC: 0, GMT: 0, BST: 1, EST: -5, EDT: -4, CDT: -5, PDT: -7, BRT: -3, ART: -3, PET: -5, COT: -5 };
+const usSummer = (y, mo, d) => { const sun = (m, n) => 1 + ((7 - new Date(Date.UTC(y, m, 1)).getUTCDay()) % 7) + 7 * (n - 1), k = mo * 100 + d; return k >= 200 + sun(2, 2) && k < 1000 + sun(10, 1); };
+const zoneOf = (tz, y, mo, d) => { const us = { CT: -6, ET: -5, PT: -8 }[tz]; if (us != null) return us + (usSummer(y, mo, d) ? 1 : 0);
+  if (tz === "CLT") { const k = mo * 100 + d, sun = (m) => m * 100 + 1 + ((7 - new Date(Date.UTC(y, m, 1)).getUTCDay()) % 7); return k >= sun(8) || k < sun(3) ? -3 : -4; }
+  return TZ[tz] ?? 8; };
+// Editors write dates many ways: "August 28 , 2026 - 17:00", "October 5th, 2025 20:00", "October 18, 2026 - 16.30", "2026-10-08, 17:00", "2026-1009, 19:30", "17th October 2024 - 15:00".
 function parseDate(s) {
-  if (!s) return null; const tz = ((s.match(/abbr\/(\w+)/i) || [])[1] || "SGT").toUpperCase(), clean = s.replace(/\{\{[^}]*\}\}/g, "").replace(/,(\d)/, ", $1").trim();
-  const iso = clean.match(/(\d{4})-(\d{2})-(\d{2})(?:\s*-\s*(\d{1,2}):(\d{2}))?/); // "2026-11-12 - 13:00"
-  if (iso) { const t = Date.UTC(+iso[1], +iso[2] - 1, +iso[3], +(iso[4] ?? 12), +(iso[5] ?? 0)) - (TZ[tz] ?? 8) * 3600000; return { iso: new Date(t).toISOString(), timed: iso[4] != null }; }
-  const m = clean.match(/([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4})(?:\s*-\s*(\d{1,2}):(\d{2}))?/); if (!m) return null;
-  const mon = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[1].slice(0, 3).toLowerCase()); if (mon < 0) return null;
-  const t = Date.UTC(+m[3], mon, +m[2], +(m[4] ?? 12), +(m[5] ?? 0)) - (TZ[tz] ?? 8) * 3600000;
-  return { iso: new Date(t).toISOString(), timed: m[4] != null };
+  if (!s) return null; const tz = ((s.match(/abbr\/(\w+)/i) || [])[1] || "SGT").toUpperCase(), clean = s.split("|")[0].replace(/\{\{[^}]*\}\}/g, " ").replace(/(\d)(st|nd|rd|th)\b/gi, "$1").replace(/\b(\d{1,2})\s+([A-Za-z]{3,})\s*,?\s*(\d{4})/, "$2 $1, $3").trim();
+  const T = "(?:[\\s,T-]*(\\d{1,2})[:.](\\d{2}))?"; let y, mo, d, h, mi;
+  const iso = clean.match(new RegExp("(\\d{4})-(\\d{2})-?(\\d{1,2})" + T));
+  if (iso) [y, mo, d, h, mi] = [+iso[1], +iso[2] - 1, +iso[3], iso[4], iso[5]];
+  else { const m = clean.match(new RegExp("([A-Za-z]+)\\s+(\\d{1,2})\\s*,?\\s*(\\d{4})" + T)); if (!m) return null;
+    mo = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[1].slice(0, 3).toLowerCase()); if (mo < 0) return null; [y, d, h, mi] = [+m[3], +m[2], m[4], m[5]]; }
+  if (h != null && /\d\s*pm\b/i.test(clean) && +h < 12) h = +h + 12; else if (h != null && /\d\s*am\b/i.test(clean) && +h === 12) h = 0;
+  if (mo > 11 || d < 1 || d > 31) return null;
+  return { iso: new Date(Date.UTC(y, mo, d, +(h ?? 12), +(mi ?? 0)) - zoneOf(tz, y, mo, d) * 3600000).toISOString(), timed: h != null };
 }
 const teamOf = (v) => { const m = (v || "").match(/TeamOpponent\s*\|\s*([^|}]+)/); return m ? m[1].trim() : null; };
 const scoreOf = (v) => { const m = (v || "").match(/\|\s*score\s*=\s*(\w+)/); return m ? m[1] : null; };
@@ -79,14 +87,14 @@ function parseSquad(text) {
 // 1) which pages changed (one batched revision query per 40 titles)
 const titles = EVENTS.map((e) => e.page), rev = {};
 for (let i = 0; i < titles.length; i += 40) { const j = await api({ action: "query", prop: "revisions", rvprop: "ids", titles: titles.slice(i, i + 40).join("|") }); for (const pg of Object.values(j?.query?.pages || {})) if (pg.revisions) rev[pg.title] = pg.revisions[0].revid; }
-let fetched = 0;
-for (const ev of EVENTS) {
-  const f = path.join(PD, `${safe(ev.page)}.json`), old = readJSON(f);
-  if (!rev[ev.page]) continue; // stage not on Liquipedia for this season (or not created yet)
-  if (old && old.revid === rev[ev.page]) continue;
-  const j = await api({ action: "query", prop: "revisions", rvprop: "content", rvslots: "main", titles: ev.page });
-  const text = Object.values(j?.query?.pages || {})[0]?.revisions?.[0]?.slots?.main?.["*"]; if (!text) continue;
-  const matches = parseMatches(text, ev); writeJSON(f, { page: ev.page, revid: rev[ev.page], fetched: new Date().toISOString(), matches }); fetched++;
+// PV = version of the page reader above: raise it after a change to parseMatches or parseDate, so every saved page is read again once.
+let fetched = 0; const PV = 2, fileOf = (ev) => path.join(PD, `${safe(ev.page)}.json`);
+// a page missing on Liquipedia (stage not in this season, or not created yet) has no revision and is skipped
+const need = EVENTS.filter((ev) => { if (!rev[ev.page]) return false; const old = readJSON(fileOf(ev)); return !(old && old.revid === rev[ev.page] && old.pv === PV); }), texts = new Map();
+for (let i = 0; i < need.length; i += 10) { const j = await api({ action: "query", prop: "revisions", rvprop: "ids|content", rvslots: "main", titles: need.slice(i, i + 10).map((e) => e.page).join("|") }); for (const pg of Object.values(j?.query?.pages || {})) { const r = pg.revisions?.[0], t = r?.slots?.main?.["*"]; if (t) texts.set(pg.title, { t, revid: r.revid }); } }
+for (const ev of need) {
+  const got = texts.get(ev.page); if (!got) continue; // not answered this time: the saved page stays and is asked for again next run
+  const matches = parseMatches(got.t, ev); writeJSON(fileOf(ev), { page: ev.page, revid: got.revid, pv: PV, fetched: new Date().toISOString(), matches }); fetched++;
   console.log(`${ev.page}: ${matches.length} matches (${matches.filter((m) => m.done).length} done, ${matches.reduce((a, m) => a + m.games.length, 0)} games with drafts)`);
 }
 console.log(`MLBB: ${fetched} stage pages updated`);
