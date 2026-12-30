@@ -15,11 +15,12 @@ for (const d of [PD, TD]) fs.mkdirSync(d, { recursive: true });
 const UA = { "user-agent": "OddssmashAnalyzer/1.0 (https://oddssmash.github.io/; non-commercial research)", "accept-encoding": "gzip" };
 const API = "https://liquipedia.net/mobilelegends/api.php";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let last = 0;
+let last = 0, down = 0; // down = calls in a row with no answer; after 3 the rest of this run is skipped (saved files stay, the next run catches up)
 async function api(params) {
+  if (down >= 3) return null;
   const wait = last + 2100 - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
-  for (let i = 0; i < 3; i++) { try { const r = await fetch(API + "?" + new URLSearchParams({ format: "json", ...params }), { headers: UA, signal: AbortSignal.timeout(30000) }); if (r.ok) return await r.json(); if (r.status === 429) await sleep(30000); } catch { await sleep(5000); } }
-  return null;
+  for (let i = 0; i < 3; i++) { try { const r = await fetch(API + "?" + new URLSearchParams({ format: "json", ...params }), { headers: UA, signal: AbortSignal.timeout(30000) }); if (r.ok) { const j = await r.json(); down = 0; return j; } if (r.status === 429) await sleep(30000); } catch { await sleep(5000); } }
+  if (++down === 3) console.log("Liquipedia is not answering: the rest of this MLBB fetch is skipped"); return null;
 }
 const safe = (t) => t.replace(/[^A-Za-z0-9]+/g, "_");
 

@@ -5,6 +5,7 @@
 // The key is read from the environment only and never logged or written. Writes data/dota2/books.json and odds-status.json.
 import path from "node:path";
 import { DATA, readJSON, writeJSON } from "../lib/util.mjs";
+import { planOf, allowance } from "../lib/oddsquota.mjs";
 
 const KEY = process.env.ODDSPAPI_KEY, GAME = process.env.ODDS_GAME === "mlbb" ? "mlbb" : "dota2", D = path.join(DATA, GAME), API = "https://api.oddspapi.io/v4/";
 const SPORT_RE = GAME === "mlbb" ? /mobile.?legends|mlbb/i : /dota/i, LABEL = GAME === "mlbb" ? "MLBB" : "Dota 2";
@@ -14,39 +15,41 @@ const status = { run: new Date().toISOString(), ok: false, calls: 0, note: "" };
 const done = (note) => { status.note = note; writeJSON(STATUS_F, status); console.log(`OddsPapi: ${note}`); process.exit(0); };
 if (!KEY) done("no key in this environment (set the ODDSPAPI_KEY secret); estimated lines only");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let lastCall = 0;
+let lastCall = 0, budget = 0;
 async function get(p, params = {}, metered = true) {
+  if (metered && status.calls >= budget) { status.capped = true; return null; } // never past this game's share of the month
   const wait = lastCall + 2100 - Date.now(); if (wait > 0) await sleep(wait); lastCall = Date.now();
   const u = API + p + "?" + new URLSearchParams({ ...params, apiKey: KEY });
-  try { const r = await fetch(u, { headers: { "user-agent": "OddssmashAnalyzer/1.0 (https://oddssmash.github.io/)" } }); if (metered) status.calls++;
+  try { const r = await fetch(u, { headers: { "user-agent": "OddssmashAnalyzer/1.0 (https://oddssmash.github.io/)" } }); if (metered) { status.calls++; meta.month.calls++; }
     if (r.status === 429) { status.limited = true; return null; } if (!r.ok) { (status.errors ||= []).push(`${p} HTTP ${r.status}`); return null; } return await r.json(); }
   catch (e) { (status.errors ||= []).push(`${p} ${e.message.replace(KEY, "***")}`); return null; }
 }
 const meta = readJSON(META_F, {}), DAY = 86400000, now = Date.now();
-// Pace: the site refreshes every 20-60 minutes, more often than the odds need, so the book is asked at most once an hour
-// when a Dota 2 match starts within 12 hours, otherwise every 6 hours, and nothing for 12 hours after a "too many requests"
-// reply. That keeps it to about 24 metered calls on a busy day. The previous status file is kept when a run is skipped.
+// Pace: the site refreshes every 20-60 minutes, more often than the odds need, so the book is asked at most every 6 hours
+// when a match starts within 12 hours, otherwise once a day (and never past this game's share of the month, lib/oddsquota.mjs), and nothing for 12 hours after a "too many requests"
+// reply. The free plan has 250 requests a month for all games together. The previous status file is kept when a run is skipped.
 { const up = (() => { const u = readJSON(UPCOMING_F, { matches: [] }); return Array.isArray(u) ? u : u.matches || []; })(), soon = up.some((m) => { const t = Date.parse(m.date); return t > now - 3 * 3600000 && t < now + 12 * 3600000; });
-  const last = Date.parse(meta.lastOddsAt || 0) || 0, gap = soon ? 3600000 : 6 * 3600000;
+  const last = Date.parse(meta.lastOddsAt || 0) || 0, gap = soon ? 6 * 3600000 : 24 * 3600000;
   if (meta.pauseUntil && Date.parse(meta.pauseUntil) > now) { console.log(`OddsPapi: paused after a rate-limit reply until ${meta.pauseUntil}`); process.exit(0); }
   if (now - last < gap - 120000) { console.log(`OddsPapi: not due (last call ${Math.round((now - last) / 60000)} min ago, every ${gap / 3600000} h now)`); process.exit(0); } }
 meta.lastOddsAt = new Date(now).toISOString();
 // 1) quota (unmetered)
 const acct = await get("account", {}, false);
-const limit = +(acct?.request_limit ?? acct?.requestLimit ?? 0), used = +(acct?.request_count ?? acct?.requestCount ?? 0);
-status.quota = { limit: limit || null, used: used || null };
-const d = new Date(), daysLeft = Math.max(1, new Date(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - d) / DAY;
-const runBudget = limit ? Math.max(0, Math.floor((limit - used) / (daysLeft * 24))) : 2; // at most 24 odds calls a day (see the pace above)
-status.runBudget = runBudget;
+const plan = planOf(acct); budget = allowance(GAME, plan, meta, now);
+const limit = plan?.limit ?? null, used = plan?.used ?? null, runBudget = Math.min(budget, 3);
+status.quota = { limit, used }; status.runBudget = budget; writeJSON(META_F, meta);
+if (!plan) done("the plan's limit could not be read: no request made");
+if (used >= limit) done(`monthly limit used up (${used}/${limit}); prices start again when it resets on the 1st`);
+if (budget < 1) done(`${LABEL}'s share is used for now (${meta.month.calls} this month; ${used}/${limit} on the plan)`);
 // 2) cached sport id, markets and tournaments
-if (!meta.sportId || now - Date.parse(meta.sportsAt || 0) > 14 * DAY) { const sp = await get("sports"); const ds = (sp || []).find((x) => SPORT_RE.test(`${x.sportName} ${x.slug}`)); if (ds) { meta.sportId = ds.sportId; meta.sportsAt = new Date().toISOString(); } }
+if (!meta.sportId || now - Date.parse(meta.sportsAt || 0) > 45 * DAY) { const sp = await get("sports"); const ds = (sp || []).find((x) => SPORT_RE.test(`${x.sportName} ${x.slug}`)); if (ds) { meta.sportId = ds.sportId; meta.sportsAt = new Date().toISOString(); } }
 if (!meta.sportId) { writeJSON(META_F, meta); done(`${LABEL} not found in /v4/sports`); }
-if (!meta.markets || now - Date.parse(meta.marketsAt || 0) > 14 * DAY) { const mk = await get("markets"); if (Array.isArray(mk)) { meta.markets = Object.fromEntries(mk.filter((x) => x.sportId === meta.sportId).map((x) => [x.marketId, { name: x.marketName, type: x.marketType, line: x.handicap, period: x.period, outcomes: Object.fromEntries((x.outcomes || []).map((o) => [o.outcomeId, o.outcomeName])) }])); meta.marketsAt = new Date().toISOString(); } }
-if (!meta.tours || now - Date.parse(meta.toursAt || 0) > 0.5 * DAY) { const tt = await get("tournaments", { sportId: meta.sportId }); if (Array.isArray(tt)) { meta.tours = tt.filter((t) => (t.upcomingFixtures || 0) + (t.liveFixtures || 0) > 0).map((t) => ({ id: t.tournamentId, name: t.tournamentName })); meta.toursAt = new Date().toISOString(); } }
+if (!meta.markets || now - Date.parse(meta.marketsAt || 0) > 45 * DAY) { const mk = await get("markets"); if (Array.isArray(mk)) { meta.markets = Object.fromEntries(mk.filter((x) => x.sportId === meta.sportId).map((x) => [x.marketId, { name: x.marketName, type: x.marketType, line: x.handicap, period: x.period, outcomes: Object.fromEntries((x.outcomes || []).map((o) => [o.outcomeId, o.outcomeName])) }])); meta.marketsAt = new Date().toISOString(); } }
+if (!meta.tours || now - Date.parse(meta.toursAt || 0) > 3 * DAY) { const tt = await get("tournaments", { sportId: meta.sportId }); if (Array.isArray(tt)) { meta.tours = tt.filter((t) => (t.upcomingFixtures || 0) + (t.liveFixtures || 0) > 0).map((t) => ({ id: t.tournamentId, name: t.tournamentName })); meta.toursAt = new Date().toISOString(); } }
 writeJSON(META_F, meta);
 status.sportId = meta.sportId; status.markets = Object.keys(meta.markets || {}).length; status.tournaments = (meta.tours || []).length;
 if (!meta.tours?.length) done(`no ${LABEL} tournament with upcoming fixtures`);
-if (runBudget < 1 && status.calls >= 1) done(`quota share used up for this run (${used}/${limit} this month)`);
+if (status.calls >= budget) done(`${LABEL}'s share is used for now (${used}/${limit} on the plan)`);
 // 3) odds for every upcoming fixture of those tournaments, one bookmaker (Pinnacle first; another is tried on a later run if empty)
 const BOOKS = (process.env.ODDSPAPI_BOOKMAKERS || "pinnacle,ggbet,1xbet,bet365,betway,unibet").split(","), bk = meta.book || BOOKS[meta.bookTry || 0] || BOOKS[0];
 // the API takes at most 5 tournament ids per call (more returns an error); prices come back decimal by default
