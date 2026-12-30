@@ -41,6 +41,7 @@ for (const v of Object.values(ALIAS)) { const k = v.toLowerCase(); (cnt[k] ||= {
 const disp = Object.fromEntries(Object.entries(cnt).map(([k, v]) => [k, Object.entries(v).sort((a, b) => (/[A-Z]/.test(b[0]) - /[A-Z]/.test(a[0])) || b[1] - a[1])[0][0]])); // most common spelling that has capitals
 // a name only ever written in lowercase ("vigor apex") takes Liquipedia's own spelling ("Vigor Apex") when it is the same name
 { const TN2 = readJSON(path.join(MD, "team-names.json"), {}); for (const [k, v] of Object.entries(disp)) if (!/[A-Z]/.test(v)) disp[k] = TN2[k] && TN2[k].toLowerCase() === k ? TN2[k] : v.split(" ").map((w) => (w.length <= 3 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join(" "); }
+Object.assign(disp, { "pro esports": "PRO Esports", "navi junior": "NAVI Junior" }); // the teams' own spelling, so their page links never change
 const canon = (n) => { const x = ALIAS[String(n).toLowerCase()] || n; return disp[String(x).toLowerCase()] || x; };
 // DATA FIXES (decide-mlbb.json dataFixes, from the bs2-m05 roster audit, Dec 2026), applied exactly as the decider did:
 // (1) splits: teams that only share a short name are never merged (Alter Ego CN is not Alter Ego ID; Bigetron Sons and

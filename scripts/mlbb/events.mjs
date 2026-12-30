@@ -40,6 +40,7 @@ export const EVENTS = [
   ...ev("Esports Nations Cup/2026", "Esports Nations Cup 2026", "INTL", "intl", ["", "Group Stage", "Playoffs"]),
   ...ev("Global Esports Games/2026/Open", "GEG 2026", "INTL", "intl", ["", "Group Stage", "Playoffs"]),
   ...ev("IESF/World Esports Championship/2026", "IESF WEC 2026", "INTL", "intl", ["", "Group Stage", "Playoffs"]),
+  ...ev("EPL/World Series/Southeast Asia/Season 1", "EPL World Series SEA", "INTL", "intl", ["Group Stage", "Playoffs"]), // European Pro League, Dec 21-30 2026
 ];
 // Liquipedia lists each game's five picks in role order.
 export const ROLES = ["EXP", "Jungle", "Mid", "Gold", "Roam"];
