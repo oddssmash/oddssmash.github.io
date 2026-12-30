@@ -12,6 +12,7 @@ on:
       - "public-fiba/*"
       - "public-mlbb/*"
       - "public-dota2/*"
+      - "public-euroleague/*"
       - "web/home/**"
       - "scripts/site-code.mjs"
   workflow_dispatch:

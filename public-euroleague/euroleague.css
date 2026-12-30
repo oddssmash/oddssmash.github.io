@@ -1,0 +1,28 @@
+/* EuroLeague app: additions on top of the shared ODDSSMASH styles.css (same tokens, both themes). */
+.brand .on-light { display: none; }
+:root[data-theme="light"] .brand .on-dark { display: none; }
+:root[data-theme="light"] .brand .brand-full.on-light { display: block; }
+.top .icon-btn { margin-left: auto; }
+.nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.eg-grid { display: grid; gap: 12px; } .eg-grid .card { margin: 0; }
+@media (min-width: 860px) { .eg-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+.eg-t { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; margin: 6px 0 8px; }
+.eg-t b { font-size: 17px; } .eg-t .num { font-size: 22px; font-weight: 750; text-align: right; }
+.eg-t .sc { color: var(--muted); font-size: 14px; font-weight: 500; margin-left: 6px; }
+.eg-bar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; background: var(--surface-2); margin-bottom: 12px; } .eg-bar i { background: var(--pos); }
+.eg-pk { border-top: 1px solid var(--line); padding: 10px 0; } .eg-pk h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: .04em; color: var(--muted); font-weight: 650; }
+.eg-l { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 3px 0; font-size: 15px; } .eg-l b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eg-l.main { font-size: 17px; font-weight: 700; } .eg-l span small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
+.eg-tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); }
+.eg-tag.hi { background: var(--silver-metal); color: #0b0b0b; }
+.eg-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; } @media (min-width: 760px) { .eg-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.eg-stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; } .eg-stats b { display: block; font-size: 24px; } .eg-stats span { font-size: 13px; color: var(--ink-2); display: block; }
+.tw { overflow-x: auto; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
+table.ft { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.ft th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.ft td { padding: 9px 6px; border-bottom: 1px solid var(--line); } table.ft tr:last-child td { border-bottom: 0; }
+table.ft .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.good { color: var(--good-ink); font-weight: 650; } .bad { color: var(--crit-ink); font-weight: 650; }
+.eg-why { margin: 0; padding-left: 18px; } .eg-why li { margin: 3px 0; font-size: 14px; color: var(--ink-2); }
+details.eg-d { border-top: 1px solid var(--line); } details.eg-d summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; }
+details.eg-d summary::before { content: "\25B8"; margin-right: 8px; color: var(--muted); } details.eg-d[open] summary::before { content: "\25BE"; }

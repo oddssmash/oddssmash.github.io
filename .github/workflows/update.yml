@@ -198,6 +198,21 @@ jobs:
           node scripts/dota2/model.mjs
           node scripts/dota2/news.mjs
 
+      # EuroLeague: results and schedule from Wikipedia (changed pages only), then moneyline, handicap and total. Prices from
+      # OddsPapi (shared monthly limit) are for display and grading; the second model run puts them beside the picks.
+      - name: EuroLeague
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          ODDS_GAME: euroleague
+          NODE_OPTIONS: --import ./scripts/lib/fetch-timeout.mjs
+        run: |
+          node scripts/euroleague/fetch.mjs
+          node scripts/euroleague/model.mjs
+          node scripts/dota2/odds.mjs || true
+          node scripts/euroleague/model.mjs
+
       # One site: homepage at the root, NBA under /nba/, FIBA under /fiba/. The version tag makes phones
       # load the new code right after a deploy.
       # Safety net: the last published site is restored first, so a sport whose model did not finish this run keeps its last
@@ -213,7 +228,7 @@ jobs:
           v="${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}"
           if [ -d site ]; then mv site prev-site; fi
           node scripts/site.mjs "$v"
-          for app in nba fiba mlbb dota2; do
+          for app in nba fiba mlbb dota2 euroleague; do
             if [ ! -f "site/$app/data/meta.json" ] && [ -f "prev-site/$app/data/meta.json" ]; then rm -rf "site/$app/data"; cp -r "prev-site/$app/data" "site/$app/data"; echo "::warning::$app model did not publish this run: kept its last published data"; fi
           done
           rm -rf prev-site
@@ -233,7 +248,7 @@ jobs:
           git fetch --depth=1 origin main
           new=$(git rev-parse FETCH_HEAD)
           if [ "$new" = "$GITHUB_SHA" ]; then echo "already the newest code"; exit 0; fi
-          git ls-tree --name-only FETCH_HEAD public/ public-fiba/ public-mlbb/ public-dota2/ web/home/ | grep -E '\.[a-z0-9]+$' > /tmp/code-files
+          git ls-tree --name-only FETCH_HEAD public/ public-fiba/ public-mlbb/ public-dota2/ public-euroleague/ web/home/ | grep -E '\.[a-z0-9]+$' > /tmp/code-files
           git checkout FETCH_HEAD -- scripts/site-code.mjs $(cat /tmp/code-files)
           node scripts/site-code.mjs "${new::7}-n${GITHUB_RUN_NUMBER}"
 

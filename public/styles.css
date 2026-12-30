@@ -1224,3 +1224,11 @@ td.n .be-tag, .pick-alt + .be-tag { display: inline-block; }
 /* round-3 QA: inferred over/under note on prop prices, scope line on the main-line track record */
 .inf-note { margin-top: 2px; font-size: 11px; }
 .ml-scope { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+
+/* five sports in the switcher (EuroLeague added): the NBA header also has three buttons, so it tightens on phones; on very
+   narrow screens the switcher itself scrolls sideways instead of pushing a button off the screen */
+@media (max-width: 420px) {
+  .top .lg-switch { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } .top .lg-switch a { flex: none; } .top .icon-btn { flex: none; }
+  .top:has(#bell) { gap: 3px; padding-left: 8px; padding-right: 8px; } .top:has(#bell) .lg-switch { padding: 2px; } .top:has(#bell) .lg-switch a { padding: 0 3px; font-size: 11px; }
+  .top:has(#bell) .icon-btn { width: 34px; } .top:has(#bell) .brand img.brand-full { height: 26px; }
+}

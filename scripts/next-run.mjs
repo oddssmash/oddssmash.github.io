@@ -15,7 +15,7 @@ const SITE = path.join(ROOT, "site"), now = Date.now(), MIN = 60000, H = 60 * MI
 const read = (p) => { try { return JSON.parse(fs.readFileSync(path.join(SITE, p), "utf8")); } catch { return null; } };
 const list = (j) => (Array.isArray(j) ? j : j?.matches || j?.games || []);
 const starts = [];
-for (const [sport, file] of [["NBA", "nba/data/upcoming.json"], ["FIBA", "fiba/data/upcoming.json"], ["MLBB", "mlbb/data/upcoming.json"], ["Dota 2", "dota2/data/upcoming.json"]])
+for (const [sport, file] of [["NBA", "nba/data/upcoming.json"], ["FIBA", "fiba/data/upcoming.json"], ["MLBB", "mlbb/data/upcoming.json"], ["Dota 2", "dota2/data/upcoming.json"], ["EuroLeague", "euroleague/data/upcoming.json"]])
   for (const g of list(read(file))) { const t = Date.parse(g.date || g.start || g.time || ""); if (Number.isFinite(t) && g.timed !== false) starts.push({ sport, t }); }
 const live = starts.filter((s) => s.t > now - 3 * H && s.t < now + 45 * MIN), next = starts.filter((s) => s.t > now).sort((a, b) => a.t - b.t)[0];
 let mode, wait;

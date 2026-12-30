@@ -4,7 +4,7 @@
 :root[data-theme="light"] .brand .brand-full.on-light { display: block; }
 .top .icon-btn { margin-left: auto; }
 .nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.lg-switch a { padding: 0 10px; }
+.lg-switch a { padding: 0 10px; } @media (max-width: 440px) { .lg-switch a { padding: 0 5px; font-size: 11.5px; } }
 .grid.two { display: grid; gap: 12px; } @media (min-width: 760px) { .grid.two { grid-template-columns: 1fr 1fr; } }
 .fgc { display: flex; flex-direction: column; gap: 8px; color: inherit; margin-bottom: 10px; } .fgc:hover { text-decoration: none; }
 .tb { display: inline-grid; place-items: center; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-weight: 700; box-shadow: 0 0 0 1px var(--line); flex: none; vertical-align: middle; }
