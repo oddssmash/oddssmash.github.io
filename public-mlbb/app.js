@@ -818,7 +818,7 @@ async function vVersus() {
   const teams = await load("teams.json"), qs = new URLSearchParams(location.hash.split("?")[1] || "");
   const st = (S.vs ||= { a: teams.find((t) => t.name === qs.get("a")) || teams[0], b: teams.find((t) => t.name === qs.get("b")) || teams[1], bo: +(qs.get("bo") || 5) });
   if (qs.get("a")) st.a = teams.find((t) => t.name === qs.get("a")) || st.a; if (qs.get("b")) st.b = teams.find((t) => t.name === qs.get("b")) || st.b; if (qs.get("bo")) st.bo = +qs.get("bo");
-  app.innerHTML = `${subHead("#/matches", "MATCHES", "Versus")}<p class="small muted">Any team against any team. Pick two and a series length.</p>
+  app.innerHTML = `${subHead("#/matches", "MATCHES", "Versus")}<p class="small muted">Any team against any team. Pick two and a series length. Uses team ratings only; a scheduled match also counts the announced lineups, so its page can differ a little.</p>
     <div class="vs-pick2"><div class="vs-t a">${tb(st.a.name, 40)}${pickBox("va", "Change team", sn(st.a.name))}</div><button class="ds-ib" type="button" id="vs-swap" aria-label="Swap sides">⇄</button><div class="vs-t b">${tb(st.b.name, 40)}${pickBox("vb", "Change team", sn(st.b.name))}</div></div>
     <div class="filters" role="group" aria-label="Series length">${[1, 3, 5, 7].map((n) => `<button class="fbtn" type="button" data-bo="${n}" aria-pressed="${st.bo === n}">Best of ${n}</button>`).join("")}</div><div id="vs-out"></div>`;
   const draw = async () => { const out = document.getElementById("vs-out"); if (!st.a || !st.b || st.a === st.b) { out.innerHTML = `<p class="empty">Pick two different teams.</p>`; return; }

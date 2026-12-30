@@ -658,3 +658,4 @@ details.np > summary { cursor: pointer; }
 .pd-un { margin: 0 0 6px; } .pd-why { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 12px; } .pd-why summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; } .pd-why summary::-webkit-details-marker { display: none; } .pd-why summary::before { content: "+"; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; } .pd-why[open] summary::before { content: "−"; } .pd-why > div { padding: 0 12px 10px; } .pd-why p { margin: 0 0 8px; } .pd-c .pd-why, .dd-one .pd-why { margin: 12px 0 0; }
 
 .pk-card>.mc-warn,.mc>.mc-warn{padding:10px 12px 0}
+.ev-row img{max-width:36px;max-height:36px;object-fit:contain}

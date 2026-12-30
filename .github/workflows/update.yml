@@ -161,6 +161,7 @@ jobs:
         env:
           NODE_OPTIONS: --import ./scripts/lib/fetch-timeout.mjs
         run: |
+          node scripts/mlbb/profiles.mjs || echo "MLBB profiles skipped" # stats windows (past 3 months and so on)
           node scripts/mlbb/model.mjs
           node scripts/mlbb/images.mjs
       # MLBB sportsbook prices (OddsPapi, same script as Dota 2): saved for display and for the 1.55 price floor in the
